@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -31,7 +31,7 @@ interface VillageData {
   landmarks_json: string;
 }
 
-export default function NewOrderPage() {
+function NewOrderContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const repeatRideId = searchParams.get('repeat');
@@ -700,5 +700,19 @@ export default function NewOrderPage() {
         </button>
       </form>
     </div>
+  );
+}
+
+export default function NewOrderPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className='rounded-2xl glass-panel p-8 text-center text-slate-300 text-sm'>
+          Loading Order Form...
+        </div>
+      }
+    >
+      <NewOrderContent />
+    </Suspense>
   );
 }
