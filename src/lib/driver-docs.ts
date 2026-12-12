@@ -6,6 +6,7 @@ export interface DriverCardPayload {
   fullName: string;
   phone: string;
   nationalIdLast4: string;
+  nationalIdFull?: string | null;
   villageName: string;
   vehicleType: string;
   profileUrl: string;
@@ -18,19 +19,19 @@ export interface DriverCardPayload {
 export async function mergeAndCompressIdCard(
   frontFile: File,
   backFile: File,
-  maxWidth = 1000,
-  targetMaxBytes = 230_000
+  maxWidth = 900,
+  targetMaxBytes = 220_000
 ): Promise<{ dataUrl: string; blob: Blob }> {
   const [frontImg, backImg] = await Promise.all([
     loadImageFromFile(frontFile),
     loadImageFromFile(backFile),
   ]);
 
-  const gap = 24;
-  const halfHeight = Math.round((maxWidth * 0.32));
+  const gap = 20;
+  const cardHeight = Math.round(maxWidth * 0.34);
   const canvas = document.createElement("canvas");
   canvas.width = maxWidth;
-  canvas.height = halfHeight * 2 + gap;
+  canvas.height = cardHeight * 2 + gap;
 
   const ctx = canvas.getContext("2d");
   if (!ctx) {
@@ -40,27 +41,25 @@ export async function mergeAndCompressIdCard(
   ctx.fillStyle = "#1c2135";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  drawFittedImage(ctx, frontImg, 16, 16, canvas.width - 32, halfHeight - 20);
+  drawFittedImage(ctx, frontImg, 12, 12, canvas.width - 24, cardHeight - 16);
   drawFittedImage(
     ctx,
     backImg,
-    16,
-    halfHeight + gap / 2,
-    canvas.width - 32,
-    halfHeight - 20
+    12,
+    cardHeight + gap / 2,
+    canvas.width - 24,
+    cardHeight - 16
   );
 
-  let quality = 0.85;
+  let quality = 0.82;
   let dataUrl = canvas.toDataURL("image/jpeg", quality);
 
-  while (estimateBase64Bytes(dataUrl) > targetMaxBytes && quality > 0.35) {
+  while (estimateBase64Bytes(dataUrl) > targetMaxBytes && quality > 0.3) {
     quality -= 0.08;
     dataUrl = canvas.toDataURL("image/jpeg", quality);
   }
 
-  const res = await fetch(dataUrl);
-  const blob = await res.blob();
-
+  const blob = dataUrlToBlob(dataUrl);
   return { dataUrl, blob };
 }
 
@@ -215,10 +214,14 @@ export async function generateDriverArchivePdf(
   ctx.lineTo(canvas.width - 70, 135);
   ctx.stroke();
 
+  const nationalIdValue = payload.nationalIdFull?.trim()
+    ? payload.nationalIdFull.trim()
+    : `****${payload.nationalIdLast4}`;
+
   const lines = [
     `الاسم الكامل: ${payload.fullName}`,
     `رقم الهاتف: ${payload.phone}`,
-    `آخر 4 أرقام من الرقم القومي: ****${payload.nationalIdLast4}`,
+    `الرقم القومي: ${nationalIdValue}`,
     `القرية: ${payload.villageName}`,
     `نوع المركبة: ${payload.vehicleType}`,
     `تاريخ إصدار الملف: ${new Date().toLocaleString("ar-EG")}`,
@@ -251,22 +254,43 @@ export async function generateDriverArchivePdf(
     format: "a4",
   });
   pdf.addImage(imgData, "JPEG", 0, 0, 210, 297);
-  pdf.save(`Driver-Archive-${payload.phone}.pdf`);
+
+  const safeName = (payload.fullName || "Driver")
+    .trim()
+    .replace(/[\\/:*?"<>|]/g, "")
+    .replace(/\s+/g, "-");
+  const safePhone = (payload.phone || "NoPhone").trim().replace(/\s+/g, "");
+
+  pdf.save(`Driver-Archive-${safeName}-${safePhone}.pdf`);
 }
 
 function loadImageFromFile(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result !== "string") {
-        reject(new Error("تعذر قراءة الملف."));
-        return;
-      }
-      loadImageFromSrc(reader.result).then(resolve).catch(reject);
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(img);
     };
-    reader.onerror = () => reject(new Error("خطأ أثناء قراءة الصورة."));
-    reader.readAsDataURL(file);
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("صيغة الصورة غير مدعومة في المتصفح؛ اختر صورة JPG أو PNG."));
+    };
+    img.src = objectUrl;
   });
+}
+
+function dataUrlToBlob(dataUrl: string): Blob {
+  const parts = dataUrl.split(",");
+  const mimeMatch = parts[0].match(/:(.*?);/);
+  const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+  const binary = atob(parts[1] || "");
+  const len = binary.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mime });
 }
 
 function loadImageFromSrc(src: string): Promise<HTMLImageElement> {

@@ -35,6 +35,7 @@ export default function RootLayout({
       lang='ar'
       dir='rtl'
       className={`${cairo.variable} ${jakarta.variable}`}
+      suppressHydrationWarning
     >
       <body className='antialiased flex flex-col min-h-screen selection:bg-purple-500/30 selection:text-white'>
         <Navbar />

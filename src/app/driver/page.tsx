@@ -1,6 +1,12 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from 'react';
 import Link from 'next/link';
 import {
   Truck,
@@ -11,6 +17,9 @@ import {
   RefreshCw,
   Send,
   AlertTriangle,
+  XCircle,
+  MessageCircle,
+  ArrowUp,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -28,22 +37,100 @@ interface VillageOption {
   id: string;
   name: string;
   telegram_chat_id: string | null;
+  telegram_group_url?: string | null;
 }
+
+type VehicleType = 'toktok' | 'motorcycle' | 'car';
+type ApprovalStatus =
+| 'pending'
+  | 'approved'
+  | 'rejected'
+  | 'suspended'
+  | 'blocked'
+  | 'cancelled';
 
 interface DriverRecord {
   id: string;
   village_id: string;
   national_id_last4: string;
-  vehicle_type: 'toktok' | 'motorcycle' | 'car';
+  vehicle_type: VehicleType;
   vehicle_plate: string | null;
-  approval_status: 'pending' | 'approved' | 'rejected' | 'suspended';
+  approval_status: ApprovalStatus;
   telegram_linked: boolean;
   telegram_connect_code: string | null;
   id_card_cloudinary_url: string | null;
   created_at: string;
 }
 
+const ALLOWED_IMAGE_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'image/heif',
+]);
+
+const MAX_RAW_FILE_SIZE_BYTES = 12 * 1024 * 1024; // 12MB لكل صورة قبل الضغط
+const MAX_MERGED_BLOB_SIZE_BYTES = 6 * 1024 * 1024; // 6MB بعد الدمج والضغط
+
+function formatDetailedError(err: unknown, fallbackMessage: string): string {
+  if (!err || typeof err !== 'object') {
+    return typeof err === 'string' && err.trim() ? err : fallbackMessage;
+  }
+
+  const e = err as {
+    message?: string;
+    code?: string;
+    details?: string;
+    hint?: string;
+  };
+
+  const parts = [
+    e.message?.trim() || fallbackMessage,
+    e.code ? `code=${e.code}` : null,
+    e.details ? `details=${e.details}` : null,
+    e.hint ? `hint=${e.hint}` : null,
+  ].filter(Boolean);
+
+  return parts.join(' | ');
+}
+
+function generateSecureConnectCode(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = new Uint8Array(8);
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    window.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  let code = 'DRV-';
+  for (let i = 0; i < bytes.length; i += 1) {
+    code += alphabet[bytes[i] % alphabet.length];
+  }
+  return code;
+}
+
+function validateCardImageFile(
+  file: File | null,
+  sideLabel: string,
+): string | null {
+  if (!file) {
+    return `يجب إرفاق ${sideLabel}.`;
+  }
+  if (file.size <= 0 || file.size > MAX_RAW_FILE_SIZE_BYTES) {
+    return `حجم ${sideLabel} يجب أن يكون أكبر من 0 وأقل من 12 ميجابايت.`;
+  }
+  if (file.type && !ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase())) {
+    return `صيغة ${sideLabel} غير مدعومة؛ اختر صورة JPG أو PNG أو WEBP.`;
+  }
+  return null;
+}
+
 export default function DriverPortalPage() {
+  const supabase = useMemo(() => createClient(), []);
+
   const [userId, setUserId] = useState<string | null>(null);
   const [userName, setUserName] = useState<string>('');
   const [userPhone, setUserPhone] = useState<string>('');
@@ -51,13 +138,10 @@ export default function DriverPortalPage() {
   const [driver, setDriver] = useState<DriverRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-
   // حقول التقديم
   const [villageId, setVillageId] = useState('');
   const [nationalId, setNationalId] = useState('');
-  const [vehicleType, setVehicleType] = useState<
-    'toktok' | 'motorcycle' | 'car'
-  >('toktok');
+  const [vehicleType, setVehicleType] = useState<VehicleType>('toktok');
   const [vehiclePlate, setVehiclePlate] = useState('');
   const [frontCardFile, setFrontCardFile] = useState<File | null>(null);
   const [backCardFile, setBackCardFile] = useState<File | null>(null);
@@ -67,74 +151,144 @@ export default function DriverPortalPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [isCancelling, setIsCancelling] = useState(false);
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  const loadDriverData = useCallback(
+    async (isManualRefresh = false) => {
+      if (isManualRefresh) {
+        setRefreshing(true);
+      }
 
-  async function loadDriverData(isManualRefresh = false) {
-    if (isManualRefresh) setRefreshing(true);
-    else setLoading(true);
+      setErrorMsg(null);
+      try {
+        const {
+          data: { user },
+          error: authError,
+        } = await supabase.auth.getUser();
 
-    setErrorMsg(null);
-    try {
-      const supabase = createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+        const isMissingSession =
+          authError?.name === 'AuthSessionMissingError' ||
+          /auth session missing/i.test(authError?.message || '');
 
-      if (!user) {
-        setUserId(null);
+        if (authError && !isMissingSession) {
+          console.error('Auth getUser error in loadDriverData:', authError);
+          setErrorMsg(formatDetailedError(authError, 'تعذر التحقق من الجلسة.'));
+          setUserId(null);
+          setDriver(null);
+          return;
+        }
+
+        if (!user) {
+          setUserId(null);
+          setDriver(null);
+          return;
+        }
+
+        setUserId(user.id);
+
+        const [profileRes, villagesRes, driverRes] = await Promise.all([
+          supabase
+            .from('profiles')
+            .select('full_name, phone')
+            .eq('id', user.id)
+            .maybeSingle(),
+          supabase
+            .from('villages')
+            .select('id, name, telegram_group_url, telegram_chat_id')
+            .eq('is_active', true)
+            .order('name', { ascending: true }),
+          supabase
+            .from('drivers')
+            .select(
+              'id, village_id, national_id_last4, vehicle_type, vehicle_plate, approval_status, telegram_linked, telegram_connect_code, id_card_cloudinary_url, created_at',
+            )
+            .eq('user_id', user.id)
+            .maybeSingle(),
+        ]);
+
+        if (profileRes.error) {
+          console.error('Profile fetch error:', profileRes.error);
+        }
+        if (villagesRes.error) {
+          console.error('Villages fetch error:', villagesRes.error);
+        }
+        if (driverRes.error) {
+          console.error('Driver row fetch error:', driverRes.error);
+          setErrorMsg(
+            formatDetailedError(driverRes.error, 'تعذر جلب بيانات السائق.'),
+          );
+          return;
+        }
+
+        const profile = profileRes.data;
+        setUserName(
+          profile?.full_name ||
+            (user.user_metadata?.full_name as string | undefined) ||
+            user.email?.split('@')[0] ||
+            'Driver',
+        );
+        setUserPhone((prev) => profile?.phone || prev || '');
+
+        const list = villagesRes.data || [];
+        setVillages(list);
+        setVillageId((prev) => {
+          if (prev && list.some((v) => v.id === prev)) return prev;
+          return list.length > 0 ? list[0].id : '';
+        });
+
+        const fetchedDriver = (driverRes.data as DriverRecord | null) || null;
+        if (!fetchedDriver || fetchedDriver.approval_status === 'cancelled') {
+          setDriver(null);
+        } else {
+          setDriver(fetchedDriver);
+        }
+      } catch (err) {
+        console.error('Unexpected error in loadDriverData:', err);
+        setErrorMsg(
+          formatDetailedError(err, 'تعذر تحميل بيانات السائق حالياً.'),
+        );
+      } finally {
         setLoading(false);
         setRefreshing(false);
-        return;
       }
-
-      setUserId(user.id);
-
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('full_name, phone')
-        .eq('id', user.id)
-        .maybeSingle();
-
-      setUserName(
-        profile?.full_name ||
-          (user.user_metadata?.full_name as string | undefined) ||
-          user.email?.split('@')[0] ||
-          'Driver',
-      );
-      setUserPhone(profile?.phone || '');
-
-      const { data: villageRows } = await supabase
-        .from('villages')
-        .select('id, name, telegram_chat_id')
-        .eq('is_active', true)
-        .order('name', { ascending: true });
-
-      const list = villageRows || [];
-      setVillages(list);
-      if (list.length > 0 && !villageId) {
-        setVillageId(list[0].id);
-      }
-
-      const { data: driverRow } = await supabase
-        .from('drivers')
-        .select(
-          'id, village_id, national_id_last4, vehicle_type, vehicle_plate, approval_status, telegram_linked, telegram_connect_code, id_card_cloudinary_url, created_at',
-        )
-        .eq('user_id', user.id)
-        .maybeSingle();
-
-      setDriver((driverRow as DriverRecord | null) || null);
-    } catch {
-      setErrorMsg('تعذر تحميل بيانات السائق حالياً.');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }
+    },
+    [supabase],
+  );
 
   useEffect(() => {
-    loadDriverData(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    let active = true;
+
+    Promise.resolve().then(() => {
+      if (active) {
+        void loadDriverData(false);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [loadDriverData]);
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  // ==============
 
   async function handleCardFilesChange(
     nextFront: File | null,
@@ -144,13 +298,33 @@ export default function DriverPortalPage() {
     setBackCardFile(nextBack);
     setErrorMsg(null);
 
-    if (nextFront && nextBack) {
-      try {
-        const merged = await mergeAndCompressIdCard(nextFront, nextBack);
-        setMergedCardPreview(merged.dataUrl);
-      } catch {
-        setErrorMsg('تعذر دمج صورتي البطاقة؛ تأكد من اختيار صورتين واضحتين.');
-      }
+    if (!nextFront || !nextBack) {
+      return;
+    }
+
+    const frontErr = validateCardImageFile(nextFront, 'صورة وجه البطاقة');
+    if (frontErr) {
+      setErrorMsg(frontErr);
+      return;
+    }
+
+    const backErr = validateCardImageFile(nextBack, 'صورة ظهر البطاقة');
+    if (backErr) {
+      setErrorMsg(backErr);
+      return;
+    }
+
+    try {
+      const merged = await mergeAndCompressIdCard(nextFront, nextBack);
+      setMergedCardPreview(merged.dataUrl);
+    } catch (err) {
+      console.error('mergeAndCompressIdCard preview error:', err);
+      setErrorMsg(
+        formatDetailedError(
+          err,
+          'تعذر دمج صورتي البطاقة؛ تأكد من اختيار صورتين واضحتين.',
+        ),
+      );
     }
   }
 
@@ -162,29 +336,41 @@ export default function DriverPortalPage() {
   }
 
   async function uploadMergedToCloudinary(blob: Blob): Promise<string | null> {
-    const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-    const preset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
+    const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME?.trim();
+    const preset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET?.trim();
     if (!cloudName || !preset) return null;
 
-    const formData = new FormData();
-    formData.append('file', blob, 'id-card.jpg');
-    formData.append('upload_preset', preset);
+    if (blob.size <= 0 || blob.size > MAX_MERGED_BLOB_SIZE_BYTES) {
+      return null;
+    }
 
-    const res = await fetch(
-      `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
-      {
-        method: 'POST',
-        body: formData,
-      },
-    );
+    try {
+      const formData = new FormData();
+      formData.append('file', blob, `driver-id-${Date.now()}.jpg`);
+      formData.append('upload_preset', preset);
 
-    if (!res.ok) return null;
-    const json = (await res.json()) as { secure_url?: string };
-    return json.secure_url || null;
+      const res = await fetch(
+        `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`,
+        {
+          method: 'POST',
+          body: formData,
+        },
+      );
+
+      if (!res.ok) return null;
+      const json = (await res.json()) as { secure_url?: string };
+      const url = json.secure_url?.trim();
+      if (!url || !url.startsWith('https://')) return null;
+      return url;
+    } catch {
+      return null;
+    }
   }
 
   async function handleSubmitApplication(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (submitting) return;
+
     setErrorMsg(null);
     setSuccessMsg(null);
 
@@ -193,97 +379,357 @@ export default function DriverPortalPage() {
       return;
     }
 
-    if (!villageId) {
+    if (!villageId || !villages.some((v) => v.id === villageId)) {
       setErrorMsg('اختر القرية التي ستعمل بها.');
       return;
     }
 
-    const nidCheck = validateEgyptianNationalId(nationalId);
+    const cleanNationalId = nationalId.replace(/\D/g, '').trim();
+    const nidCheck = validateEgyptianNationalId(cleanNationalId);
     if (!nidCheck.isValid || !nidCheck.last4) {
       setErrorMsg(nidCheck.error || 'الرقم القومي غير صحيح.');
       return;
     }
 
-    const phoneCheck = validateEgyptianPhone(userPhone);
+    const phoneCheck = validateEgyptianPhone(userPhone.trim());
     if (!phoneCheck.isValid || !phoneCheck.normalized) {
       setErrorMsg(phoneCheck.error || 'رقم الهاتف غير صحيح.');
       return;
     }
 
-    if (!frontCardFile || !backCardFile) {
-      setErrorMsg('يجب إرفاق صورة وجه البطاقة وصورة ظهر البطاقة.');
+    const frontErr = validateCardImageFile(frontCardFile, 'صورة وجه البطاقة');
+    if (frontErr) {
+      setErrorMsg(frontErr);
+      return;
+    }
+
+    const backErr = validateCardImageFile(backCardFile, 'صورة ظهر البطاقة');
+    if (backErr) {
+      setErrorMsg(backErr);
       return;
     }
 
     setSubmitting(true);
     try {
-      const merged = await mergeAndCompressIdCard(frontCardFile, backCardFile);
+      const merged = await mergeAndCompressIdCard(
+        frontCardFile as File,
+        backCardFile as File,
+      );
       setMergedCardPreview(merged.dataUrl);
 
-      const cloudinaryUrl = await uploadMergedToCloudinary(merged.blob);
-      const nidHash = await hashNationalId(nationalId);
-      const connectCode = `DRV-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+      let cloudinaryUrl: string | null = null;
+      try {
+        cloudinaryUrl = await uploadMergedToCloudinary(merged.blob);
+      } catch {
+        cloudinaryUrl = null;
+      }
 
-      const supabase = createClient();
+      const nidHash = await hashNationalId(cleanNationalId);
+      const connectCode = generateSecureConnectCode();
+      const normalizedPlate = vehiclePlate.trim().slice(0, 32) || null;
 
-      await supabase
+      const { error: profileError } = await supabase
         .from('profiles')
         .update({ phone: phoneCheck.normalized, role: 'driver' })
         .eq('id', userId);
 
-      const { data: inserted, error } = await supabase
-        .from('drivers')
-        .insert({
-          user_id: userId,
-          village_id: villageId,
-          national_id_hash: nidHash,
-          national_id_last4: nidCheck.last4,
-          vehicle_type: vehicleType,
-          vehicle_plate: vehiclePlate.trim() || null,
-          approval_status: 'pending',
-          is_available: false,
-          telegram_connect_code: connectCode,
-          id_card_cloudinary_url: cloudinaryUrl,
-        })
-        .select(
-          'id, village_id, national_id_last4, vehicle_type, vehicle_plate, approval_status, telegram_linked, telegram_connect_code, id_card_cloudinary_url, created_at',
-        )
-        .single();
-
-      if (error || !inserted) {
+      if (profileError) {
+        console.error('Profile update error:', profileError);
         setErrorMsg(
-          'تعذر إرسال طلب التسجيل؛ تأكد من عدم وجود طلب سابق لنفس الحساب.',
+          formatDetailedError(
+            profileError,
+            'تعذر تحديث بيانات الملف الشخصي ورقم الهاتف.',
+          ),
         );
-        setSubmitting(false);
         return;
       }
+
+      const driverSelectColumns =
+        'id, village_id, national_id_last4, vehicle_type, vehicle_plate, approval_status, telegram_linked, telegram_connect_code, id_card_cloudinary_url, created_at';
+
+      // التحقق هل للمستخدم سجل سابق في جدول drivers (مثلاً بحالة cancelled أو rejected أو suspended)
+      const { data: existingDriver, error: existingErr } = await supabase
+        .from('drivers')
+        .select('id, approval_status')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (existingErr) {
+        console.error('Existing driver check error:', existingErr);
+        setErrorMsg(
+          formatDetailedError(existingErr, 'تعذر التحقق من سجل السائق.'),
+        );
+        return;
+      }
+
+      let savedDriver: DriverRecord | null = null;
+
+      const canResubmitExisting =
+        Boolean(existingDriver) &&
+        ['rejected', 'cancelled', 'suspended'].includes(
+          String(existingDriver?.approval_status || '').toLowerCase(),
+        );
+
+      if (canResubmitExisting && existingDriver) {
+        const { error: rpcError } = await supabase.rpc(
+          'resubmit_driver_application',
+          {
+            p_village_id: villageId,
+            p_national_id_hash: nidHash,
+            p_national_id_last4: nidCheck.last4,
+            p_vehicle_type: vehicleType,
+            p_vehicle_plate: normalizedPlate,
+            p_telegram_connect_code: connectCode,
+            p_id_card_cloudinary_url: cloudinaryUrl,
+          },
+        );
+
+        if (rpcError) {
+          console.error('resubmit_driver_application RPC error:', rpcError);
+          setErrorMsg(
+            formatDetailedError(rpcError, 'تعذر إعادة إرسال طلب التقديم.'),
+          );
+          return;
+        }
+
+        const { data: refreshedDriver, error: refreshError } = await supabase
+          .from('drivers')
+          .select(driverSelectColumns)
+          .eq('id', existingDriver.id)
+          .single();
+
+        if (refreshError || !refreshedDriver) {
+          console.error('Refresh driver after resubmit error:', refreshError);
+          setErrorMsg(
+            formatDetailedError(
+              refreshError,
+              'تم تحديث الطلب ولكن تعذر جلب بياناته.',
+            ),
+          );
+          return;
+        }
+
+        savedDriver = refreshedDriver as DriverRecord;
+      } else {
+        const { data: insertedDriver, error: insertError } = await supabase
+          .from('drivers')
+          .insert({
+            user_id: userId,
+            village_id: villageId,
+            national_id_hash: nidHash,
+            national_id_last4: nidCheck.last4,
+            vehicle_type: vehicleType,
+            vehicle_plate: normalizedPlate,
+            approval_status: 'pending',
+            is_available: false,
+            telegram_connect_code: connectCode,
+            id_card_cloudinary_url: cloudinaryUrl,
+          })
+          .select(driverSelectColumns)
+          .single();
+
+        if (insertError || !insertedDriver) {
+          console.error('Insert driver error:', insertError);
+          setErrorMsg(
+            formatDetailedError(insertError, 'تعذر حفظ بيانات السائق.'),
+          );
+          return;
+        }
+
+        savedDriver = insertedDriver as DriverRecord;
+      }
+
+      // حفظ أو تحديث الرقم القومي الكامل في الجدول المنفصل المحمي للإدارة فقط
+      if (cleanNationalId && savedDriver?.id) {
+        const { error: nidSaveError } = await supabase
+          .from('driver_national_ids')
+          .upsert(
+            {
+              driver_id: savedDriver.id,
+              user_id: userId,
+              national_id_full: cleanNationalId,
+            },
+            { onConflict: 'driver_id' },
+          );
+
+        if (nidSaveError) {
+          console.error(
+            'Failed to save full national ID:',
+            nidSaveError.message,
+            nidSaveError.code,
+            nidSaveError.details,
+            nidSaveError.hint,
+          );
+        }
+      }
+
+      setNationalId('');
+      setUserPhone(phoneCheck.normalized);
 
       const selectedVillageName =
         villages.find((v) => v.id === villageId)?.name || 'القرية';
 
-      // تنزيل نسخة أرشيفية PDF محلياً للمراجعة
       await generateDriverArchivePdf({
-        driverId: inserted.id,
+        driverId: savedDriver.id,
         fullName: userName,
         phone: phoneCheck.normalized,
         nationalIdLast4: nidCheck.last4,
+        nationalIdFull: cleanNationalId,
         villageName: selectedVillageName,
         vehicleType,
         profileUrl: `${window.location.origin}/driver`,
         idCardDataUrl: merged.dataUrl,
       });
 
-      setDriver(inserted as DriverRecord);
-      setSuccessMsg(
-        'تم تسجيل طلبك بنجاح وتم تنزيل ملف الأرشيف. اضغط الآن على زر Telegram لربط حسابك وطلب الانضمام لجروب القرية.',
+      setDriver(savedDriver);
+
+      const baseSuccessMessage =
+        'تم تسجيل طلبك بنجاح وتم تنزيل ملف الأرشيف. اضغط الآن على زر Telegram لربط حسابك وطلب الانضمام لجروب القرية.';
+
+      if (!cloudinaryUrl) {
+        setSuccessMsg(
+          `${baseSuccessMessage} تنبيه: تم حفظ البيانات النصية وملف الـ PDF بنجاح، لكن تعذر رفع صورة البطاقة إلى Cloudinary (id_card_cloudinary_url محفوظ كـ null)؛ يرجى مراجعة إعدادات Upload Preset في Cloudinary.`,
+        );
+      } else {
+        setSuccessMsg(baseSuccessMessage);
+      }
+    } catch (err) {
+      console.error('Unexpected error in handleSubmitApplication:', err);
+      setErrorMsg(
+        formatDetailedError(err, 'حدث خطأ أثناء معالجة البيانات أو الصورة.'),
       );
-    } catch {
-      setErrorMsg('حدث خطأ أثناء معالجة البيانات أو الصورة.');
     } finally {
       setSubmitting(false);
     }
   }
 
+  async function handleCancelApplication() {
+    if (!driver?.id || isCancelling) return;
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    if (driver.approval_status === 'cancelled') {
+      setDriver(null);
+      return;
+    }
+
+    setIsCancelling(true);
+    try {
+      const { data: rpcData, error: rpcError } = await supabase.rpc(
+        'cancel_driver_application',
+      );
+
+      if (rpcError) {
+        console.error('RPC cancel_driver_application error:', {
+          message: rpcError.message,
+          code: rpcError.code,
+          details: rpcError.details,
+          hint: rpcError.hint,
+          driverSnapshot: driver,
+        });
+        setErrorMsg(
+          `فشل الإلغاء (RPC): ${formatDetailedError(rpcError, 'تعذر إلغاء الطلب.')}`,
+        );
+        return;
+      }
+
+      const { data: updatedRow, error: fetchError } = await supabase
+        .from('drivers')
+        .select('*')
+        .eq('id', driver.id)
+        .maybeSingle();
+
+      if (fetchError) {
+        console.error('Fetch cancelled driver error:', fetchError);
+        setErrorMsg(
+          `تم الإلغاء ولكن فشل جلب السجل: ${formatDetailedError(fetchError, 'تعذر جلب السجل.')}`,
+        );
+        return;
+      }
+
+      if (!updatedRow) {
+        const debugInfo = `driver.id=${driver.id}, oldStatus=${driver.approval_status}, rpcData=${JSON.stringify(rpcData)}`;
+        console.warn('No updatedRow returned after cancel:', {
+          driver,
+          rpcData,
+        });
+        setErrorMsg(
+          `لم يتم العثور على طلب قابل للإلغاء بحالته الحالية (${debugInfo})`,
+        );
+        return;
+      }
+
+      const { data: nidRow, error: nidError } = await supabase
+        .from('driver_national_ids')
+        .select('national_id_full')
+        .eq('driver_id', driver.id)
+        .maybeSingle();
+
+      if (nidError) {
+        console.error('Failed to read national ID before archive:', nidError);
+      }
+
+      if (userId) {
+        const { error: archiveError } = await supabase
+          .from('driver_cancelled_applications')
+          .insert({
+            original_driver_id: driver.id,
+            user_id: userId,
+            village_id: driver.village_id,
+            national_id_last4: driver.national_id_last4,
+            national_id_full: nidRow?.national_id_full ?? null,
+            vehicle_type: driver.vehicle_type,
+            vehicle_plate: driver.vehicle_plate,
+            id_card_cloudinary_url: driver.id_card_cloudinary_url,
+            telegram_linked: driver.telegram_linked,
+            cancelled_at: new Date().toISOString(),
+            created_at: driver.created_at,
+          });
+
+        if (archiveError) {
+          console.error('Failed to archive cancelled application:', {
+            message: archiveError.message,
+            code: archiveError.code,
+            details: archiveError.details,
+            hint: archiveError.hint,
+          });
+        }
+      }
+
+      if ((updatedRow as DriverRecord).approval_status === 'cancelled') {
+        setDriver(null);
+      } else {
+        setDriver(updatedRow as DriverRecord);
+      }
+    } catch (err) {
+      console.error('Unexpected error in handleCancelApplication:', err);
+      setErrorMsg(formatDetailedError(err, 'خطأ غير متوقع أثناء الإلغاء.'));
+    } finally {
+      setIsCancelling(false);
+    }
+  }
+  // ========
+  // ========
+  // ========
+  // ========
+  // ========
+const [justJoinedKey, setJustJoinedKey] = useState('');
+  // ========
+  // ========
+  // ========
+  // ========
+  // ========
+  // ========
+  // ========
+  // ========
+  // ========
+  // ========
+  // ========
+  // ========
+  // ========
+  // ========
+  // ========
+  // ========
   if (loading) {
     return (
       <div className='rounded-2xl glass-panel p-8 text-center text-slate-300 text-sm'>
@@ -314,17 +760,59 @@ export default function DriverPortalPage() {
   const currentVillageName =
     villages.find((v) => v.id === (driver?.village_id || villageId))?.name ||
     'القرية';
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  const activeVillageId = driver?.village_id || villageId;
+  const selectedVillage = villages.find((v) => v.id === activeVillageId);
+  const rawGroupUrl = (selectedVillage?.telegram_group_url || '').trim();
+  const villageTelegramGroupUrl = /^https?:\/\/(t\.me|telegram\.me)\//i.test(
+    rawGroupUrl,
+  )
+    ? rawGroupUrl
+    : '';
 
-  const telegramDeepLink = driver?.telegram_connect_code
-    ? `https://t.me/WasalnyNowBot?start=${driver.telegram_connect_code}`
-    : 'https://t.me';
+  const telegramStorageKey =
+    userId && activeVillageId
+      ? `wasalny_tg_joined_${userId}_${activeVillageId}`
+      : '';
 
+  const telegramJoined = Boolean(
+    telegramStorageKey &&
+    (justJoinedKey === telegramStorageKey ||
+      (typeof window !== 'undefined' &&
+        window.localStorage.getItem(telegramStorageKey) === '1')),
+  );
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
   return (
     <div className='space-y-6'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <div>
           <h1 className='text-2xl sm:text-3xl font-extrabold text-white'>
-            Driver Portal
+            بوابة السائق
           </h1>
           <p className='text-sm text-slate-300'>
             إدارة حساب السائق، ربط الإشعارات، وطباعة بطاقة الكود الخاصة
@@ -332,32 +820,57 @@ export default function DriverPortalPage() {
           </p>
         </div>
 
-        <button
-          type='button'
-          onClick={() => loadDriverData(true)}
-          className='px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-slate-100 flex items-center gap-1.5 cursor-pointer'
-        >
-          <RefreshCw
-            className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`}
-          />
-          <span>Refresh</span>
-        </button>
+        <div className='flex items-center gap-2'>
+          <Link
+            href='/track'
+            className='px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-slate-100'
+          >
+            البروفايل ورحلاتي
+          </Link>
+          <button
+            type='button'
+            disabled={refreshing || submitting}
+            onClick={() => loadDriverData(true)}
+            className='px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-slate-100 flex items-center gap-1.5 cursor-pointer disabled:opacity-60'
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`}
+            />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
       {errorMsg ? (
-        <div className='p-4 rounded-2xl bg-rose-500/15 border border-rose-400/30 text-rose-200 text-sm flex items-center gap-2'>
+        <div
+          role='alert'
+          className='p-4 rounded-2xl bg-rose-500/15 border border-rose-400/30 text-rose-200 text-sm flex items-center gap-2'
+        >
           <AlertTriangle className='w-4 h-4 shrink-0' />
           <span>{errorMsg}</span>
         </div>
       ) : null}
 
       {successMsg ? (
-        <div className='p-4 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 text-sm flex items-center gap-2'>
+        <div
+          role='status'
+          className='p-4 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 text-sm flex items-center gap-2'
+        >
           <CheckCircle2 className='w-4 h-4 shrink-0' />
           <span>{successMsg}</span>
         </div>
       ) : null}
-
+      {/* ================ */}
+      {/* ================ */}
+      {/* ================ */}
+      {/* ================ */}
+      {/* ================ */}
+      {/* ================ */}
+      {/* ================ */}
+      {/* ================ */}
+      {/* ================ */}
+      {/* ================ */}
+      {/* ================ */}
       {driver ? (
         <div className='rounded-3xl glass-panel p-6 sm:p-8 space-y-6'>
           <div className='flex flex-wrap items-center justify-between gap-4 border-b border-slate-400/15 pb-5'>
@@ -366,35 +879,121 @@ export default function DriverPortalPage() {
                 <h2 className='text-xl font-extrabold text-white'>
                   {userName}
                 </h2>
-                <span
-                  dir='ltr'
-                  className={`px-3 py-1 rounded-full text-xs font-extrabold uppercase ${
-                    driver.approval_status === 'approved'
-                      ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/35'
-                      : driver.approval_status === 'pending'
-                        ? 'bg-amber-500/20 text-amber-200 border border-amber-400/35'
-                        : 'bg-rose-500/20 text-rose-200 border border-rose-400/35'
-                  }`}
-                >
-                  {driver.approval_status}
-                </span>
+
+                {driver.approval_status === 'approved' ? (
+                  <div className='rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-emerald-200'>
+                    تم قبول حسابك كسائق بنجاح، يمكنك الآن استقبال الطلبات في
+                    قريتك.
+                  </div>
+                ) : driver.approval_status === 'pending' ? (
+                  <div className='rounded-xl bg-blue-500/15 border border-blue-400/35 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-blue-200'>
+                    طلبك قيد المراجعة حالياً من الإدارة، سيتم إشعارك فور
+                    التفعيل.
+                  </div>
+                ) : (driver.approval_status as string) === 'blocked' ||
+                  driver.approval_status === 'suspended' ? (
+                  <div className='rounded-xl bg-rose-600/20 border border-rose-500/40 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-rose-200'>
+                    تم حظر حسابك كسائق من قِبل الإدارة، ولن تتمكن من استقبال
+                    الطلبات حالياً. في حال وجود أي استفسار يرجى التواصل مع
+                    الإدارة.
+                  </div>
+                ) : (
+                  <div className='rounded-xl bg-rose-500/15 border border-rose-400/35 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-rose-200'>
+                    تم رفض طلب الانضمام كسائق، يرجى مراجعة البيانات أو التواصل
+                    مع الإدارة.
+                  </div>
+                )}
               </div>
+
               <p className='text-xs text-slate-300'>
                 القرية: {currentVillageName} • آخر 4 أرقام للبطاقة: ****
                 {driver.national_id_last4}
               </p>
             </div>
 
-            {/* خطوة ربط تيليجرام وطلب الانضمام لجروب القرية */}
-            <a
-              href={telegramDeepLink}
-              target='_blank'
-              rel='noopener noreferrer'
-              className='px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm inline-flex items-center gap-2 transition-colors'
-            >
-              <Send className='w-4 h-4' />
-              <span>Telegram Join</span>
-            </a>
+            {/* زر الانضمام لجروب تيليجرام يظهر فقط لغير المحظورين */}
+            {(driver.approval_status as string) !== 'blocked' &&
+              driver.approval_status !== 'suspended' &&
+              (villageTelegramGroupUrl ? (
+                <div className='flex flex-col items-start gap-2.5'>
+                  {!telegramJoined ? (
+                    <>
+                      <a
+                        href={villageTelegramGroupUrl}
+                        target='_blank'
+                        rel='noopener noreferrer'
+                        onClick={() => {
+                          if (telegramStorageKey) {
+                            setJustJoinedKey(telegramStorageKey);
+                            if (typeof window !== 'undefined') {
+                              window.localStorage.setItem(
+                                telegramStorageKey,
+                                '1',
+                              );
+                            }
+                          }
+                        }}
+                        className='px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm inline-flex items-center gap-2 shadow-sm transition-colors'
+                      >
+                        <Send className='w-4 h-4' />
+                        <span>
+                          الانضمام لجروب تيليجرام (
+                          {selectedVillage?.name || 'القرية'})
+                        </span>
+                      </a>
+
+                      <p className='text-xs sm:text-sm text-gray-100 font-medium leading-relaxed flex items-center gap-1.5'>
+                        <ArrowUp className='w-4 h-4 text-blue-400 animate-bounce shrink-0' />
+                        <span>
+                          انضم للجروب حتى تصلك إشعارات فورية بكل طلب توصيل جديد
+                          في المنطقة.
+                        </span>
+                      </p>
+                    </>
+                  ) : (
+                    <div className='w-full sm:w-auto rounded-2xl bg-emerald-500/15 border border-emerald-400/35 px-4 py-3 space-y-2.5'>
+                      <div className='flex items-center gap-2 text-emerald-200 text-xs sm:text-sm font-bold'>
+                        <CheckCircle2 className='w-4 h-4 text-emerald-400 shrink-0' />
+                        <span>
+                          تم الانضمام بنجاح إلى جروب (
+                          {selectedVillage?.name || 'القرية'})!
+                        </span>
+                      </div>
+
+                      <p className='text-xs text-slate-200 leading-relaxed'>
+                        ستصلك الآن إشعارات فورية بطلبات التوصيل الجديدة في
+                        قريتك.
+                      </p>
+
+                      <div className='flex flex-wrap items-center gap-2'>
+                        <a
+                          href={villageTelegramGroupUrl}
+                          target='_blank'
+                          rel='noopener noreferrer'
+                          className='px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs inline-flex items-center gap-1.5 transition-colors'
+                        >
+                          <Send className='w-3.5 h-3.5' />
+                          <span>معاينة / فتح الجروب</span>
+                        </a>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className='space-y-1'>
+                  <button
+                    type='button'
+                    disabled
+                    className='px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-400 font-bold text-sm inline-flex items-center gap-2 opacity-60 cursor-not-allowed'
+                  >
+                    <Send className='w-4 h-4' />
+                    <span>Telegram Join</span>
+                  </button>
+                  <p className='text-[11px] text-rose-300'>
+                    لم يتم إضافة رابط جروب تليجرام لهذه القرية بعد.
+                  </p>
+                </div>
+              ))}
           </div>
 
           {driver.approval_status === 'approved' ? (
@@ -425,7 +1024,7 @@ export default function DriverPortalPage() {
                       nationalIdLast4: driver.national_id_last4,
                       villageName: currentVillageName,
                       vehicleType: driver.vehicle_type,
-                      profileUrl: `${window.location.origin}/driver?d=${driver.id}`,
+                      profileUrl: `${window.location.origin}/driver?d=${encodeURIComponent(driver.id)}`,
                       idCardDataUrl: mergedCardPreview,
                     })
                   }
@@ -441,18 +1040,85 @@ export default function DriverPortalPage() {
                 villageId={driver.village_id}
               />
             </div>
+          ) : (driver.approval_status as string) === 'blocked' ||
+            driver.approval_status === 'suspended' ? (
+            <div className='p-5 rounded-2xl bg-rose-600/10 border border-rose-500/35 space-y-4'>
+              <div className='flex items-start gap-3'>
+                <XCircle className='w-5 h-5 text-rose-400 shrink-0 mt-0.5' />
+                <div className='space-y-1 text-sm text-slate-200'>
+                  <p className='font-bold text-white'>
+                    حساب السائق محظور حالياً
+                  </p>
+                  <p>
+                    تم إيقاف استقبال الطلبات والتشغيل على هذا الحساب بواسطة
+                    الإدارة. إذا كنت ترى أن هناك خطأ، يمكنك التواصل مع الإدارة
+                    للاستفسار.
+                  </p>
+                </div>
+              </div>
+
+              <div className='flex flex-wrap items-center gap-3'>
+                <a
+                  href={`https://wa.me/201016605189?text=${encodeURIComponent(
+                    `السلام عليكم، أنا سائق (${
+                      userName || 'سائق'
+                    } - ${currentVillageName || 'قريتي'}) وأستفسر بخصوص حالة حظر حسابي على موقع وصلني ناو.`,
+                  )}`}
+                  target='_blank'
+                  rel='noopener noreferrer'
+                  className='px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm inline-flex items-center gap-2 transition-colors'
+                >
+                  <MessageCircle className='w-4 h-4' />
+                  <span>تواصل واتساب مع الإدارة</span>
+                </a>
+              </div>
+            </div>
           ) : (
-            <div className='p-5 rounded-2xl bg-amber-500/10 border border-amber-400/30 flex items-start gap-3'>
-              <Clock className='w-5 h-5 text-amber-300 shrink-0 mt-0.5' />
-              <div className='space-y-1 text-sm text-slate-200'>
-                <p className='font-bold text-white'>
-                  طلبك قيد المراجعة من الإدارة
-                </p>
-                <p>
-                  تأكد من الضغط على زر <strong>Telegram Join</strong> لإرسال طلب
-                  انضمام لجروب قريتك، وسيتم تفعيل حسابك فور مراجعة البيانات
-                  ومطابقة الصورة.
-                </p>
+            <div className='p-5 rounded-2xl bg-amber-500/10 border border-amber-400/30 space-y-4'>
+              <div className='flex items-start gap-3'>
+                <Clock className='w-5 h-5 text-amber-300 shrink-0 mt-0.5' />
+                <div className='space-y-1 text-sm text-slate-200'>
+                  <p className='font-bold text-white'>
+                    {driver.approval_status === 'rejected'
+                      ? 'لم يتم اعتماد طلبك بعد'
+                      : 'طلبك قيد المراجعة من الإدارة'}
+                  </p>
+                  <p>
+                    {driver.approval_status === 'rejected'
+                      ? 'يمكنك التواصل مع الإدارة لمعرفة سبب الرفض أو إلغاء الطلب الحالي وإعادة التقديم ببيانات صحيحة.'
+                      : 'تأكد من الضغط على زر Telegram Join لإرسال طلب انضمام لجروب قريتك، وسيتم تفعيل حسابك فور مراجعة البيانات ومطابقة الصورة.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className='flex flex-wrap items-center gap-3'>
+                <a
+                  href={`https://wa.me/201016605189?text=${encodeURIComponent(
+                    `السلام عليكم، أنا سائق وقدمت طلب تسجيل على موقع وصلني ناو (${
+                      userName || 'سائق'
+                    } - ${currentVillageName || 'قريتي'})، ومستني مراجعة الطلب واعتماده. شكرًا لحضراتكم.`,
+                  )}`}
+                  target='_blank'
+                  rel='noopener noreferrer'
+                  className='px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm inline-flex items-center gap-2 transition-colors'
+                >
+                  <MessageCircle className='w-4 h-4' />
+                  <span>تواصل واتساب مع الإدارة</span>
+                </a>
+
+                <button
+                  type='button'
+                  onClick={handleCancelApplication}
+                  disabled={isCancelling}
+                  className='px-4 py-2.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-400/30 text-red-200 font-bold text-sm inline-flex items-center gap-2 transition-colors disabled:opacity-50 cursor-pointer'
+                >
+                  <XCircle className='w-4 h-4' />
+                  <span className='whitespace-nowrap'>
+                    {isCancelling
+                      ? 'جاري الإلغاء...'
+                      : 'إلغاء طلب التقديم وإعادة المحاولة'}
+                  </span>
+                </button>
               </div>
             </div>
           )}
@@ -482,7 +1148,12 @@ export default function DriverPortalPage() {
         </div>
       ) : (
         <form
+          // ==============
+          // ==============
+          // ==============
+          // ==============
           onSubmit={handleSubmitApplication}
+          noValidate
           className='rounded-3xl glass-panel p-6 sm:p-8 space-y-5'
         >
           <h2 className='text-xl font-extrabold text-white'>
@@ -491,12 +1162,19 @@ export default function DriverPortalPage() {
 
           <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
             <div className='space-y-1.5'>
-              <label className='text-xs font-bold text-slate-200'>القرية</label>
+              <label
+                htmlFor='village-select'
+                className='text-xs font-bold text-slate-200'
+              >
+                القرية <span className='text-rose-400'>*</span>
+              </label>
               <select
+                id='village-select'
                 value={villageId}
                 onChange={(e) => setVillageId(e.target.value)}
                 required
-                className='w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-400/20 text-white text-sm'
+                disabled={villages.length === 0 || submitting}
+                className='w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-400/20 text-white text-sm disabled:opacity-60'
               >
                 {villages.length === 0 ? (
                   <option value=''>لا توجد قرى مضافة بعد من الأدمن</option>
@@ -511,17 +1189,18 @@ export default function DriverPortalPage() {
             </div>
 
             <div className='space-y-1.5'>
-              <label className='text-xs font-bold text-slate-200'>
-                نوع المركبة
+              <label
+                htmlFor='vehicle-type-select'
+                className='text-xs font-bold text-slate-200'
+              >
+                نوع المركبة <span className='text-rose-400'>*</span>
               </label>
               <select
+                id='vehicle-type-select'
                 value={vehicleType}
-                onChange={(e) =>
-                  setVehicleType(
-                    e.target.value as 'toktok' | 'motorcycle' | 'car',
-                  )
-                }
-                className='w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-400/20 text-white text-sm'
+                onChange={(e) => setVehicleType(e.target.value as VehicleType)}
+                disabled={submitting}
+                className='w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-400/20 text-white text-sm disabled:opacity-60'
               >
                 <option value='toktok'>توك توك</option>
                 <option value='motorcycle'>موتوسيكل</option>
@@ -530,85 +1209,117 @@ export default function DriverPortalPage() {
             </div>
 
             <div className='space-y-1.5'>
-              <label className='text-xs font-bold text-slate-200'>
-                الرقم القومي (14 رقماً)
+              <label
+                htmlFor='national-id-input'
+                className='text-xs font-bold text-slate-200'
+              >
+                الرقم القومي (14 رقماً) <span className='text-rose-400'>*</span>
               </label>
               <input
+                id='national-id-input'
                 type='text'
+                inputMode='numeric'
+                autoComplete='off'
                 dir='ltr'
                 maxLength={14}
                 required
+                disabled={submitting}
                 value={nationalId}
                 onChange={(e) =>
-                  setNationalId(e.target.value.replace(/\D/g, ''))
+                  setNationalId(e.target.value.replace(/\D/g, '').slice(0, 14))
                 }
                 placeholder='30001011234567'
-                className='w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-400/20 text-white text-sm text-right'
+                className='w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-400/20 text-white text-sm text-right disabled:opacity-60'
               />
             </div>
 
             <div className='space-y-1.5'>
-              <label className='text-xs font-bold text-slate-200'>
-                رقم الموبايل (11 رقماً)
+              <label
+                htmlFor='phone-input'
+                className='text-xs font-bold text-slate-200'
+              >
+                رقم الموبايل (11 رقماً) <span className='text-rose-400'>*</span>
               </label>
               <input
+                id='phone-input'
                 type='tel'
+                inputMode='tel'
+                autoComplete='tel'
                 dir='ltr'
                 maxLength={11}
                 required
+                disabled={submitting}
                 value={userPhone}
-                onChange={(e) => setUserPhone(e.target.value)}
+                onChange={(e) =>
+                  setUserPhone(e.target.value.replace(/\D/g, '').slice(0, 11))
+                }
                 placeholder='010xxxxxxxx'
-                className='w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-400/20 text-white text-sm text-right'
+                className='w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-400/20 text-white text-sm text-right disabled:opacity-60'
               />
             </div>
 
             <div className='space-y-1.5 sm:col-span-2'>
-              <label className='text-xs font-bold text-slate-200'>
+              <label
+                htmlFor='vehicle-plate-input'
+                className='text-xs font-bold text-slate-200'
+              >
                 رقم اللوحة / كود المركبة (اختياري)
               </label>
               <input
+                id='vehicle-plate-input'
                 type='text'
+                maxLength={32}
+                disabled={submitting}
                 value={vehiclePlate}
                 onChange={(e) => setVehiclePlate(e.target.value)}
                 placeholder='مثال: أ ب ج 123'
-                className='w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-400/20 text-white text-sm'
+                className='w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-400/20 text-white text-sm disabled:opacity-60'
               />
             </div>
 
             <div className='space-y-1.5'>
-              <label className='text-xs font-bold text-slate-200'>
-                صورة وجه البطاقة
+              <label
+                htmlFor='front-card-input'
+                className='text-xs font-bold text-slate-200'
+              >
+                صورة وجه البطاقة <span className='text-rose-400'>*</span>
               </label>
               <input
+                id='front-card-input'
                 type='file'
-                accept='image/*'
+                accept='image/jpeg,image/png,image/webp,image/heic,image/heif'
                 required
+                disabled={submitting}
                 onChange={(e) =>
                   handleCardFilesChange(
                     e.target.files?.[0] || null,
                     backCardFile,
                   )
                 }
-                className='w-full text-xs text-slate-200 file:ml-3 file:px-3 file:py-2 file:rounded-lg file:border-0 file:bg-purple-600 file:text-white file:font-bold'
+                className='w-full text-xs text-slate-200 file:ml-3 file:px-3 file:py-2 file:rounded-lg file:border-0 file:bg-purple-600 file:text-white file:font-bold disabled:opacity-60'
               />
             </div>
 
             <div className='space-y-1.5'>
-              <label className='text-xs font-bold text-slate-200'>
-                صورة ظهر البطاقة
+              <label
+                htmlFor='back-card-input'
+                className='text-xs font-bold text-slate-200'
+              >
+                صورة ظهر البطاقة <span className='text-rose-400'>*</span>
               </label>
               <input
+                id='back-card-input'
                 type='file'
-                accept='image/*'
+                accept='image/jpeg,image/png,image/webp,image/heic,image/heif'
                 required
+                disabled={submitting}
                 onChange={(e) =>
                   handleCardFilesChange(
                     frontCardFile,
                     e.target.files?.[0] || null,
                   )
                 }
-                className='w-full text-xs text-slate-200 file:ml-3 file:px-3 file:py-2 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white file:font-bold'
+                className='w-full text-xs text-slate-200 file:ml-3 file:px-3 file:py-2 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white file:font-bold disabled:opacity-60'
               />
             </div>
           </div>
@@ -629,7 +1340,7 @@ export default function DriverPortalPage() {
 
           <button
             type='submit'
-            disabled={submitting}
+            disabled={submitting || villages.length === 0}
             className='w-full py-3 rounded-xl font-bold text-white bg-gradient-to-r from-purple-600 via-blue-600 to-emerald-600 hover:opacity-95 disabled:opacity-60 transition-all cursor-pointer'
           >
             {submitting ? 'Submitting...' : 'Submit Application'}

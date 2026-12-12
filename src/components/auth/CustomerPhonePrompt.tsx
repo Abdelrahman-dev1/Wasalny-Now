@@ -98,8 +98,11 @@ export default function CustomerPhonePrompt() {
 
   if (savedNotice) {
     return (
-      <div className='p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 text-xs sm:text-sm flex items-center gap-2'>
-        <CheckCircle2 className='w-4 h-4 shrink-0' />
+      <div
+        dir='rtl'
+        className='p-3.5 sm:px-4 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 text-xs sm:text-sm flex items-center gap-2.5 shadow-sm'
+      >
+        <CheckCircle2 className='w-4 h-4 text-emerald-400 shrink-0' />
         <span>تم حفظ رقم الموبايل بنجاح وأصبح حسابك جاهزاً للطلب.</span>
       </div>
     );
@@ -109,16 +112,17 @@ export default function CustomerPhonePrompt() {
 
   return (
     <form
+      dir='rtl'
       onSubmit={handleSavePhone}
-      className='rounded-2xl glass-panel border border-blue-400/30 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4'
+      className='rounded-2xl glass-panel border border-blue-400/30 p-4 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4 shadow-lg'
     >
-      <div className='space-y-1'>
+      <div className='space-y-1 min-w-0'>
         <div className='flex items-center gap-2 text-sm font-extrabold text-white'>
-          <PhoneCall className='w-4 h-4 text-blue-400' />
+          <PhoneCall className='w-4 h-4 text-blue-400 shrink-0' />
           <span>أكمل رقم الموبايل لتأكيد الطلبات والتواصل السريع</span>
         </div>
         {errorMsg ? (
-          <p className='text-xs text-rose-300'>{errorMsg}</p>
+          <p className='text-xs font-medium text-rose-300'>{errorMsg}</p>
         ) : (
           <p className='text-xs text-slate-300'>
             يُطلب مرة واحدة فقط بعد الدخول بحساب Google.
@@ -126,20 +130,22 @@ export default function CustomerPhonePrompt() {
         )}
       </div>
 
-      <div className='flex items-center gap-2 shrink-0'>
+      <div className='flex items-center gap-2 w-full sm:w-auto shrink-0'>
         <input
           type='tel'
+          inputMode='numeric'
           dir='ltr'
           maxLength={11}
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
           placeholder='010xxxxxxxx'
-          className='w-36 sm:w-40 px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-400/25 text-white text-sm text-right'
+          aria-label='رقم الموبايل المصري'
+          className='flex-1 sm:w-44 px-3.5 py-2 rounded-xl bg-slate-900/75 border border-slate-400/25 focus:border-blue-400/60 focus:outline-none text-white text-sm text-left tracking-wider transition-colors'
         />
         <button
           type='submit'
           disabled={saving}
-          className='px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-xs sm:text-sm font-bold cursor-pointer'
+          className='px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-xs sm:text-sm font-bold whitespace-nowrap transition-all active:scale-95 cursor-pointer'
         >
           {saving ? 'Saving...' : 'Save'}
         </button>

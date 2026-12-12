@@ -18,6 +18,7 @@ interface VillageItem {
   subscription_enforced: boolean;
   monthly_driver_fee_egp: number;
   telegram_chat_id: string | null;
+  telegram_group_url?: string | null;
   whatsapp_group_url: string | null;
   landmarks_json: string;
 }
@@ -128,6 +129,8 @@ export default function AdminVillagesPage() {
         subscription_enforced: editingVillage.subscription_enforced,
         monthly_driver_fee_egp: Number(editingVillage.monthly_driver_fee_egp),
         telegram_chat_id: editingVillage.telegram_chat_id?.trim() || null,
+        telegram_group_url:
+          (editingVillage.telegram_group_url || '').trim() || null,
         whatsapp_group_url: editingVillage.whatsapp_group_url?.trim() || null,
         landmarks_json: editingVillage.landmarks_json,
         updated_at: new Date().toISOString(),
@@ -509,6 +512,12 @@ export default function AdminVillagesPage() {
                   className='w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-400/20 text-white text-sm'
                 />
               </div>
+              {/* ==================================== */}
+              {/* ==================================== */}
+              {/* ==================================== */}
+              {/* ==================================== */}
+              {/* ==================================== */}
+              {/* ==================================== */}
 
               <div className='space-y-1'>
                 <label className='text-slate-300 font-bold'>
@@ -527,8 +536,36 @@ export default function AdminVillagesPage() {
                   className='w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-400/20 text-white text-sm text-right'
                 />
               </div>
-
+              {/* ==================================== */}
+              {/* ==================================== */}
+              {/* ==================================== */}
               <div className='space-y-1'>
+                <label className='text-slate-300 font-bold'>
+                  Telegram Group Link
+                </label>
+                <input
+                  type='url'
+                  dir='ltr'
+                  placeholder='https://t.me/+...'
+                  value={editingVillage.telegram_group_url || ''}
+                  onChange={(e) =>
+                    setEditingVillage({
+                      ...editingVillage,
+                      telegram_group_url: e.target.value,
+                    })
+                  }
+                  className='w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-400/20 text-white text-sm text-right'
+                />
+              </div>
+              {/* ==================================== */}
+              {/* ==================================== */}
+              {/* ==================================== */}
+              {/* ==================================== */}
+              {/* ==================================== */}
+              {/* ==================================== */}
+              {/* ==================================== */}
+              {/* ==================================== */}
+              {/* <div className='space-y-1'>
                 <label className='text-slate-300 font-bold'>
                   WhatsApp Group URL (احتياطي للمستقبل)
                 </label>
@@ -545,7 +582,7 @@ export default function AdminVillagesPage() {
                   placeholder='https://chat.whatsapp.com/...'
                   className='w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-400/20 text-white text-sm text-right'
                 />
-              </div>
+              </div> */}
 
               <div className='space-y-1 sm:col-span-2'>
                 <label className='text-slate-300 font-bold'>

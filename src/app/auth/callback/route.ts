@@ -30,19 +30,44 @@ export async function GET(request: Request) {
       const metaPhone =
         (data.user.user_metadata?.phone as string | undefined) || null;
 
+      // قراءة البروفايل الحالي أولاً للحفاظ على رقم الهاتف والدور إن وُجدا
+      const { data: existingProfile } = await supabase
+        .from("profiles")
+        .select("phone, full_name, role")
+        .eq("id", data.user.id)
+        .maybeSingle();
+
+      const resolvedPhone = existingProfile?.phone || metaPhone || null;
+      const resolvedName = existingProfile?.full_name || metaName;
+      const resolvedRole = isAdmin
+        ? "admin"
+        : existingProfile?.role === "admin" || existingProfile?.role === "driver"
+          ? existingProfile.role
+          : "customer";
+
       await supabase.from("profiles").upsert(
         {
           id: data.user.id,
           email,
-          full_name: metaName,
-          phone: metaPhone,
-          role: isAdmin ? "admin" : "customer",
+          full_name: resolvedName,
+          phone: resolvedPhone,
+          role: resolvedRole,
         },
         { onConflict: "id" }
       );
 
       if (isAdmin) {
         return NextResponse.redirect(`${origin}/admin`);
+      }
+
+      // لو الحساب بدون رقم موبايل، حوّله فوراً لخطوة إكمال الرقم الإجبارية
+      if (!resolvedPhone) {
+        const completePhoneUrl = new URL("/login", origin);
+        completePhoneUrl.searchParams.set("step", "complete-phone");
+        if (nextPath && nextPath !== "/") {
+          completePhoneUrl.searchParams.set("next", nextPath);
+        }
+        return NextResponse.redirect(completePhoneUrl.toString());
       }
 
       if (nextPath) {
