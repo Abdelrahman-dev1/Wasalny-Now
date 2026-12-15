@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Navigation,
   ShieldCheck,
@@ -12,8 +12,8 @@ import {
   UserCheck,
   SlidersHorizontal,
   ChevronDown,
-  Home,
   Route,
+  Megaphone,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { SITE_CONFIG } from '@/app/config/site';
@@ -29,6 +29,7 @@ interface NavUserState {
 
 export default function Navbar() {
   const router = useRouter();
+  const pathname = usePathname();
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
 
   const [navUser, setNavUser] = useState<NavUserState | null>(null);
@@ -165,6 +166,8 @@ export default function Navbar() {
     customer: 'bg-blue-500/20 text-blue-200 border-blue-400/35',
   };
 
+  const isAdsRoute = pathname?.startsWith('/ads');
+
   return (
     <header className='sticky top-0 z-40 glass-panel border-b border-slate-400/15'>
       <div
@@ -187,15 +190,19 @@ export default function Navbar() {
 
         {/* 2. الروابط الأساسية: في الفون أيقونات فقط، وفي الشاشات الأكبر أيقونة + نص */}
         <nav className='flex items-center gap-1 sm:gap-1.5 shrink-0'>
-          {/* <Link
-            href='/'
-            title='الرئيسية'
-            aria-label='الرئيسية'
-            className='p-2 sm:px-3 sm:py-2 rounded-xl text-sm font-semibold text-slate-200 hover:text-white hover:bg-white/10 transition-colors flex items-center gap-1.5'
+          <Link
+            href='/ads'
+            title='الإعلانات والعروض'
+            aria-label='الإعلانات والعروض'
+            className={`group p-2 sm:px-3 sm:py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-1.5 border ${
+              isAdsRoute
+                ? 'bg-gradient-to-r from-amber-500/25 to-emerald-500/25 text-amber-200 border-amber-400/45 shadow-sm shadow-amber-950/40'
+                : 'text-amber-200/90 hover:text-white bg-amber-500/10 hover:bg-amber-500/20 border-amber-400/25 hover:border-amber-400/45'
+            }`}
           >
-            <Home className='w-4 h-4 text-slate-300 shrink-0' />
-            <span className='hidden md:inline'>Home</span>
-          </Link> */}
+            <Megaphone className='w-4 h-4 text-amber-300 shrink-0 transition-transform duration-200 group-hover:-rotate-12 group-hover:scale-110' />
+            <span className='hidden md:inline whitespace-nowrap'>Ads</span>
+          </Link>
 
           <Link
             href='/track'
@@ -217,16 +224,6 @@ export default function Navbar() {
             <span className='hidden md:inline'>Drivers</span>
           </Link>
         </nav>
-        {/* ===================== */}
-        {/* ===================== */}
-        {/* ===================== */}
-        {/* ===================== */}
-        {/* ===================== */}
-        {/* ===================== */}
-        {/* ===================== */}
-        {/* ===================== */}
-        {/* ===================== */}
-        {/* ===================== */}
 
         {/* 3. الجزء المتغير (Admin Dev + بروفايل المستخدم / دخول) */}
         <div
@@ -351,20 +348,6 @@ export default function Navbar() {
             </Link>
           )}
         </div>
-        {/* ===================== */}
-        {/* ===================== */}
-        {/* ===================== */}
-        {/* ===================== */}
-        {/* ===================== */}
-        {/* ===================== */}
-        {/* ===================== */}
-        {/* ===================== */}
-        {/* ===================== */}
-        {/* ===================== */}
-        {/* ===================== */}
-        {/* ===================== */}
-        {/* ===================== */}
-        {/* ===================== */}
       </div>
     </header>
   );

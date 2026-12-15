@@ -1626,18 +1626,42 @@ function NewOrderContent() {
         .select('id')
         .single();
 
-      if (error || !insertedRide) {
-        console.error('Supabase ride insert error:', {
-          message: error?.message,
-          code: error?.code,
-          details: error?.details,
-          hint: error?.hint,
-          raw: error,
-        });
+if (error || !insertedRide) {
+  const errObj =
+    error && typeof error === 'object'
+      ? (error as Record<string, unknown>)
+      : null;
 
-        setErrorMsg('تعذر تسجيل الطلب حالياً؛ تأكد من اتصالك وحاول مرة أخرى.');
-        return;
-      }
+  const message =
+    (typeof errObj?.message === 'string' && errObj.message) ||
+    (error instanceof Error ? error.message : null) ||
+    (!insertedRide && !error
+      ? 'تم رفض أو إخفاء الصف المُدرج (تحقق من سياسات RLS الخاصة بـ INSERT و SELECT على جدول الرحلات).'
+      : 'خطأ غير معروف من Supabase');
+
+  const code = typeof errObj?.code === 'string' ? errObj.code : undefined;
+  const details =
+    typeof errObj?.details === 'string' ? errObj.details : undefined;
+  const hint = typeof errObj?.hint === 'string' ? errObj.hint : undefined;
+
+  console.error(
+    'Supabase ride insert error:',
+    message,
+    '| code:',
+    code ?? 'none',
+    '| details:',
+    details ?? 'none',
+    '| hint:',
+    hint ?? 'none',
+    '| insertedRide:',
+    insertedRide,
+  );
+
+  setErrorMsg(
+    `تعذر تسجيل الطلب: ${message}${code ? ` [${code}]` : ''}${hint ? ` — ${hint}` : ''}`,
+  );
+  return;
+}
 
       // 8. تحديث القرية والكاش المحلي وإرسال إشعار تيليجرام في الخلفية دون تعطيل التوجيه
       void supabase

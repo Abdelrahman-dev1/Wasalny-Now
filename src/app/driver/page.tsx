@@ -32,6 +32,7 @@ import {
   mergeAndCompressIdCard,
 } from '@/lib/driver-docs';
 import DriverLiveDispatch from '@/components/driver/DriverLiveDispatch';
+import UnifiedAdBanner from '@/components/ads/UnifiedAdBanner';
 
 interface VillageOption {
   id: string;
@@ -809,6 +810,8 @@ const [justJoinedKey, setJustJoinedKey] = useState('');
   // ===============
   return (
     <div className='space-y-6'>
+      {/* بانر إعلانات ورعاة بوابة السائق */}
+      <UnifiedAdBanner placement='searching_orders' maxItems={10} />
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <div>
           <h1 className='text-2xl sm:text-3xl font-extrabold text-white'>

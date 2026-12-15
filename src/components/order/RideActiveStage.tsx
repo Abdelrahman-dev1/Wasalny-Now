@@ -22,6 +22,7 @@ import {
   Award,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import UnifiedAdBanner from '../ads/UnifiedAdBanner';
 
 export interface ActiveDriverProfile {
   id: string;
@@ -375,10 +376,24 @@ export function RideActiveStage({
 
       {/* شريط مراحل الرحلة */}
       <div className='rounded-3xl glass-panel p-4 sm:p-5 border border-emerald-400/25 space-y-3.5'>
-        <div className='flex flex-wrap items-center justify-between gap-2'>
-          <span className='font-extrabold text-sm sm:text-base text-white'>
-            حالة الرحلة المباشرة
+        {/* بانر إعلانات ورعاة حالة الرحلة المباشرة */}
+        <UnifiedAdBanner placement='trip_completed' maxItems={10} />
+        {/* ========== */}
+        {/* ========== */}
+        {/* ========== */}
+        {/* ========== */}
+        {/* ========== */}
+        {/* ========== */}
+        {/* ========== */}
+        <div className='flex flex-wrap items-center justify-between gap-2 mt-10'>
+          <span className='inline-flex items-center gap-2 font-extrabold text-sm sm:text-base text-white'>
+            <span>حالة الرحلة المباشرة</span>
+            <span
+              aria-hidden='true'
+              className='h-4 w-4 rounded-full border-2 border-emerald-400/30 border-t-emerald-400 animate-spin'
+            />
           </span>
+
           <span
             dir='ltr'
             className='px-3 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 text-xs font-black uppercase'
@@ -386,6 +401,12 @@ export function RideActiveStage({
             {ride.status} • {ride.tracking_code}
           </span>
         </div>
+        {/* ========== */}
+
+        {/* ========== */}
+        {/* ========== */}
+        {/* ========== */}
+        {/* ========== */}
 
         {/* رسالة الحالة الواضحة للخطوة الجارية */}
         <div className='p-3 rounded-2xl bg-emerald-500/10 border border-emerald-400/30 text-emerald-100 text-xs sm:text-sm font-bold'>

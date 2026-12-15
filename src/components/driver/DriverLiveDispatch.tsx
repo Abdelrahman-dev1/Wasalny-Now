@@ -23,6 +23,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import UnifiedAdBanner from '../ads/UnifiedAdBanner';
 
 interface DriverLiveDispatchProps {
   driverId: string;
@@ -1201,6 +1202,8 @@ export default function DriverLiveDispatch({
       {/* ==================== */}
 
       <div className='flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/90 pb-4'>
+        {/* بانر إعلانات ورعاة الرحلة الجارية
+        <UnifiedAdBanner placement='trip_completed' maxItems={10} /> */}
         <div className='space-y-1'>
           <div className='flex flex-wrap items-center gap-2'>
             <h2 className='text-base sm:text-lg font-extrabold text-white'>
@@ -1253,6 +1256,14 @@ export default function DriverLiveDispatch({
           ) : null}
         </div>
       </div>
+      {/* ======================= */}
+      {/* ======================= */}
+      {/* ======================= */}
+      {/* ======================= */}
+      {/* ======================= */}
+      {/* ======================= */}
+      {/* ======================= */}
+      {/* ======================= */}
       {/* ======================= */}
       {/* ======================= */}
       {/* ======================= */}
@@ -1382,14 +1393,6 @@ export default function DriverLiveDispatch({
                 </span>
               ) : null}
             </div>
-
-            {/* <Link
-              href={`/orders/${activeRide.id}`}
-              className='text-xs text-sky-300 hover:underline inline-flex items-center gap-1 font-bold'
-            >
-              <span>صفحة الطلب</span>
-              <ExternalLink className='w-3.5 h-3.5' />
-            </Link> */}
           </div>
 
           {/* تنبيه إلغاء الطلب للسائق */}
@@ -1772,25 +1775,6 @@ export default function DriverLiveDispatch({
             </div>
           </div>
 
-          {/* {activeRide.ride_type === 'parcel' ? (
-            <div className='p-3.5 rounded-xl bg-amber-950/25 border border-amber-400/30 space-y-2'>
-              <label className='text-xs font-bold text-amber-300 flex items-center gap-1.5'>
-                <ShieldCheck className='w-4 h-4' />
-                <span>
-                  أدخل كود أمان الأمانة (4 أرقام) من المستلم لإنهاء التسليم:
-                </span>
-              </label>
-              <input
-                type='text'
-                dir='ltr'
-                maxLength={4}
-                value={pinInput}
-                onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ''))}
-                placeholder='1234'
-                className='w-36 px-3.5 py-2 rounded-xl bg-slate-950 border border-amber-400/40 text-white text-base font-black tracking-widest text-center outline-none'
-              />
-            </div>
-          ) : null} */}
           {/* =================== */}
           {/* =================== */}
           {/* =================== */}

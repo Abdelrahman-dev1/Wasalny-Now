@@ -1,13 +1,14 @@
 'use client';
 
 import {
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
   useState,
   type FormEvent,
 } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
   Search,
@@ -22,7 +23,6 @@ import {
   Truck,
   LayoutDashboard,
   AlertCircle,
-  Sparkles,
   CheckCircle2,
   XCircle,
   Clock,
@@ -31,10 +31,15 @@ import {
   Pencil,
   X,
   Check,
+  MessageCircle,
+  AlertTriangle,
+  ArrowRight,
+  ShieldAlert,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { TelegramConnectBanner } from '@/components/TelegramConnectBanner';
 import { SITE_CONFIG } from '../config/site';
+import UnifiedAdBanner from '@/components/ads/UnifiedAdBanner';
 
 interface UserProfileInfo {
   id: string;
@@ -44,12 +49,16 @@ interface UserProfileInfo {
   role: string;
   is_banned?: boolean | null;
   ban_reason?: string | null;
+  warning_message?: string | null;
+  warning_at?: string | null;
+  strikes_count?: number | null;
   created_at?: string;
 }
 
 interface DriverSummaryInfo {
   id: string;
   vehicle_type: string;
+  vehicle_plate?: string | null;
   approval_status: string;
   subscription_active: boolean;
   rating_avg: number;
@@ -73,28 +82,23 @@ interface HistoryRideRow {
   roleTag?: 'customer' | 'driver';
 }
 
-type FilterBoxKey =
-  | 'all'
-  | 'active'
-  | 'completed'
-  | 'cancelled'
-  | 'as_driver'
-  | 'hidden';
-
 const ACTIVE_RIDE_STATUSES = ['open', 'accepted', 'arrived', 'in_progress'];
+const ADMIN_WHATSAPP_NUMBER = '201016605189';
 
 function getHiddenStorageKey(userId: string) {
   return `wasalny_hidden_rides_${userId}`;
 }
 
-export default function ProfileAndRidesPage() {
+function ProfileAndRidesContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const inspectedUserIdParam = searchParams.get('userId');
 
   const [codeInput, setCodeInput] = useState('');
   const [listSearch, setListSearch] = useState('');
-  // const [activeFilter, setActiveFilter] = useState<FilterBoxKey>('all');
 
   const [userId, setUserId] = useState<string | null>(null);
+  const [isAdminInspecting, setIsAdminInspecting] = useState(false);
   const [profile, setProfile] = useState<UserProfileInfo | null>(null);
   const [isEditingPhone, setIsEditingPhone] = useState(false);
   const [phoneInput, setPhoneInput] = useState('');
@@ -108,110 +112,73 @@ export default function ProfileAndRidesPage() {
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  // =======================
-  // =======================
-
-  // =======================
-  // =======================
-  // =======================
-  // =======================
   const [isEditingName, setIsEditingName] = useState(false);
   const [nameInput, setNameInput] = useState('');
   const [savingName, setSavingName] = useState(false);
 
   const handleStartEditName = () => {
+    if (isAdminInspecting || profile?.is_banned) return;
     setNameInput(profile?.full_name || '');
     setIsEditingName(true);
   };
 
   const handleSaveName = async () => {
     const trimmedName = nameInput.trim();
-    if (!trimmedName || trimmedName === profile?.full_name) {
+    if (!trimmedName || trimmedName === profile?.full_name || !profile?.id) {
       setIsEditingName(false);
       return;
     }
 
     try {
       setSavingName(true);
-      const supabase = createClient(); // <-- تأكد من استيرادها أو استخدم نفس المتغير الموجود في الملف
+      const supabase = createClient();
       const { error } = await supabase
         .from('profiles')
         .update({ full_name: trimmedName })
-
         .eq('id', profile.id);
 
       if (error) throw error;
 
-      setProfile((prev: any) =>
-        prev ? { ...prev, full_name: trimmedName } : prev,
-      );
+      setProfile((prev) => (prev ? { ...prev, full_name: trimmedName } : prev));
       setIsEditingName(false);
     } catch (err) {
       console.error('Error updating name:', err);
-      alert('حصل خطأ أثناء تحديث الاسم، حاول مرة تانية.');
+      setActionError('حصل خطأ أثناء تحديث الاسم، حاول مرة تانية.');
     } finally {
       setSavingName(false);
     }
   };
-  // =======================
-  // =======================
-  // =======================
-  // =======================
-  // =======================
-  // =======================
-  // =======================
-  // =======================
+
   const EGYPT_MOBILE_REGEX = /^01[0125][0-9]{8}$/;
 
   function getPhoneValidationError(rawPhone: string): string | null {
     const phone = rawPhone.trim();
-
-    if (!phone) {
-      return 'أدخل رقم الهاتف أولاً.';
-    }
-
+    if (!phone) return 'أدخل رقم الهاتف أولاً.';
     if (!EGYPT_MOBILE_REGEX.test(phone)) {
       return 'أدخل 11 رقماً صحيحاً يبدأ بـ 010 أو 011 أو 012 أو 015.';
     }
-
-    // 1. منع تكرار نفس الرقم بالكامل (مثال: 01000000000 أو 01111111111)
     if (/^(\d)\1{10}$/.test(phone)) {
       return 'هذا الرقم غير حقيقي (أرقام مكررة بالكامل).';
     }
-
-    // 2. منع تكرار نفس الرقم 6 مرات متتالية أو أكثر في أي جزء (مثال: 01011111122)
     if (/(\d)\1{5,}/.test(phone)) {
       return 'الرقم يبدو وهمياً بسبب تكرار أرقام متتالية بشكل غير طبيعي.';
     }
-
-    // 3. منع الأرقام التسلسلية الصاعدة أو الهابطة الواضحة (مثال: 01234567890 أو 01012345678)
     const ascending = '01234567890123456789';
     const descending = '98765432109876543210';
     const lastEight = phone.slice(3);
-
     if (ascending.includes(lastEight) || descending.includes(lastEight)) {
       return 'الرقم يبدو وهمياً (تسلسل أرقام متتالي).';
     }
-
-    // 4. منع الأنماط الثنائية المكررة البسيطة (مثال: 01010101010 أو 01212121212)
     if (/^(010|011|012|015)(\d\d)\2\2\2$/.test(phone)) {
       return 'الرقم يبدو وهمياً (نمط مكرر).';
     }
-
-    // 5. منع الأصفار الكثيرة جداً بعد البادئة (مثال: 01000000123)
     const afterPrefix = phone.slice(3);
     const zeroCount = (afterPrefix.match(/0/g) || []).length;
     if (zeroCount >= 6) {
       return 'الرقم يحتوي على عدد أصفار غير طبيعي، تأكد من كتابته بشكل صحيح.';
     }
-
     return null;
   }
-  // =======================
-  // =======================
-  // =======================
-  // =======================
-  // =======================
 
   function readLocalHidden(uid: string): string[] {
     if (typeof window === 'undefined') return [];
@@ -254,29 +221,51 @@ export default function ProfileAndRidesPage() {
         return;
       }
 
-      setUserId(user.id);
-      const localHidden = readLocalHidden(user.id);
+      // التحقق هل المستخدم الحالي أدمن وبيفتح بروفايل عميل تاني
+      const isCurrentUserAdmin =
+        user.email?.toLowerCase() === SITE_CONFIG.adminEmail.toLowerCase();
+
+      let targetUserId = user.id;
+      let inspectingOther = false;
+
+      if (
+        inspectedUserIdParam &&
+        inspectedUserIdParam !== user.id &&
+        isCurrentUserAdmin
+      ) {
+        targetUserId = inspectedUserIdParam;
+        inspectingOther = true;
+      }
+
+      setIsAdminInspecting(inspectingOther);
+      setUserId(targetUserId);
+
+      const localHidden = inspectingOther ? [] : readLocalHidden(targetUserId);
       setHiddenIds(localHidden);
 
       const { data: profRow } = await supabase
         .from('profiles')
         .select(
-          'id, full_name, phone, email, role, is_banned, ban_reason, created_at',
+          'id, full_name, phone, email, role, is_banned, ban_reason, warning_message, warning_at, strikes_count, created_at',
         )
-        .eq('id', user.id)
+        .eq('id', targetUserId)
         .maybeSingle();
 
-      // التحقق هل المستخدم مسجل كسائق في جدول drivers
-      const { data: driverRow } = await supabase
+      const { data: drvRow } = await supabase
         .from('drivers')
-        .select('id')
-        .eq('user_id', user.id)
+        .select(
+          'id, vehicle_type, vehicle_plate, approval_status, subscription_active, rating_avg, completed_rides',
+        )
+        .eq('user_id', targetUserId)
         .maybeSingle();
+
+      const drvTyped = (drvRow as DriverSummaryInfo | null) || null;
+      setDriverInfo(drvTyped);
 
       const resolvedRole =
-        user.email?.toLowerCase() === SITE_CONFIG.adminEmail.toLowerCase()
+        !inspectingOther && isCurrentUserAdmin
           ? 'admin'
-          : driverRow
+          : drvTyped
             ? 'driver'
             : profRow?.role || 'customer';
 
@@ -286,25 +275,14 @@ export default function ProfileAndRidesPage() {
           : null,
       );
 
-      const { data: drvRow } = await supabase
-        .from('drivers')
-        .select(
-          'id, vehicle_type, approval_status, subscription_active, rating_avg, completed_rides',
-        )
-        .eq('user_id', user.id)
-        .maybeSingle();
-
-      const drvTyped = (drvRow as DriverSummaryInfo | null) || null;
-      setDriverInfo(drvTyped);
-
       const { data: customerRides } = await supabase
         .from('rides')
         .select(
           'id, tracking_code, pickup_address, pickup_landmark, dropoff_address, offered_price_egp, final_price_egp, wait_minutes, change_note, for_other_name, for_other_phone, status, created_at',
         )
-        .eq('customer_id', user.id)
+        .eq('customer_id', targetUserId)
         .order('created_at', { ascending: false })
-        .limit(40);
+        .limit(60);
 
       const combinedMap = new Map<string, HistoryRideRow>();
       for (const r of (customerRides as HistoryRideRow[]) || []) {
@@ -319,7 +297,7 @@ export default function ProfileAndRidesPage() {
           )
           .eq('driver_id', drvTyped.id)
           .order('created_at', { ascending: false })
-          .limit(40);
+          .limit(60);
 
         for (const dr of (driverRides as HistoryRideRow[]) || []) {
           if (!combinedMap.has(dr.id)) {
@@ -342,7 +320,7 @@ export default function ProfileAndRidesPage() {
   useEffect(() => {
     loadProfileAndHistory();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [inspectedUserIdParam]);
 
   async function handleSearchByCode(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -368,6 +346,7 @@ export default function ProfileAndRidesPage() {
   }
 
   async function handleHideOrder(item: HistoryRideRow) {
+    if (isAdminInspecting) return;
     setActionError(null);
     setActionNotice(null);
 
@@ -399,23 +378,11 @@ export default function ProfileAndRidesPage() {
   }
 
   function handleRestoreHiddenOrder(rideId: string) {
-    if (!userId) return;
+    if (!userId || isAdminInspecting) return;
     const nextHidden = hiddenIds.filter((id) => id !== rideId);
     writeLocalHidden(userId, nextHidden);
     setActionNotice('تمت إعادة إظهار الطلب في سجلك.');
   }
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
 
   type TimeRangeKey = 'all' | 'today' | 'week' | 'month';
 
@@ -425,11 +392,19 @@ export default function ProfileAndRidesPage() {
   );
 
   const [profileRoleTab, setProfileRoleTab] = useState<'driver' | 'customer'>(
-    isApprovedDriver ? 'driver' : 'customer',
+    'customer',
   );
   const [customerFilter, setCustomerFilter] = useState<string>('all');
   const [driverFilter, setDriverFilter] = useState<string>('all');
   const [timeRange, setTimeRange] = useState<TimeRangeKey>('all');
+
+  useEffect(() => {
+    if (isApprovedDriver) {
+      setProfileRoleTab('driver');
+    } else {
+      setProfileRoleTab('customer');
+    }
+  }, [isApprovedDriver]);
 
   const effectiveRoleTab: 'driver' | 'customer' = isApprovedDriver
     ? profileRoleTab
@@ -446,7 +421,6 @@ export default function ProfileAndRidesPage() {
     }
   };
 
-  // 1) رحلات العميل والسواق من history
   const customerRides = useMemo(() => {
     return (history || []).filter((item) => item.roleTag !== 'driver');
   }, [history]);
@@ -456,13 +430,12 @@ export default function ProfileAndRidesPage() {
     return (history || []).filter((item) => item.roleTag === 'driver');
   }, [history, isApprovedDriver]);
 
-  // 2) فلترة حسب الوقت بدون Date.now() مباشرة أثناء render
   const [referenceNow] = useState(() => Date.now());
 
   const isWithinTimeRange = useCallback(
-    (item: any, range: TimeRangeKey) => {
+    (item: HistoryRideRow, range: TimeRangeKey) => {
       if (range === 'all') return true;
-      const rawDate = item.completed_at || item.created_at;
+      const rawDate = item.created_at;
       if (!rawDate) return false;
 
       const itemTime = new Date(rawDate).getTime();
@@ -492,9 +465,8 @@ export default function ProfileAndRidesPage() {
     return driverRides.filter((item) => isWithinTimeRange(item, timeRange));
   }, [driverRides, isWithinTimeRange, timeRange]);
 
-  // 3) حساب المصروفات والدخل من الرحلات المكتملة
   const sumCompletedPrices = useCallback(
-    (items: any[]) =>
+    (items: HistoryRideRow[]) =>
       items
         .filter(
           (item) => !hiddenIds.includes(item.id) && item.status === 'completed',
@@ -515,19 +487,15 @@ export default function ProfileAndRidesPage() {
     return sumCompletedPrices(timeScopedDriverRides);
   }, [timeScopedDriverRides, sumCompletedPrices]);
 
-  // 4) بوكسات الفلاتر
   const customerFilterBoxes = useMemo(() => {
     const visibleCustomer = timeScopedCustomerRides.filter(
       (r) => !hiddenIds.includes(r.id),
     );
-    const hiddenCustomerCount = timeScopedCustomerRides.filter((r) =>
-      hiddenIds.includes(r.id),
-    ).length;
 
     return [
       {
         key: 'all',
-        label: 'كل طلباتي',
+        label: isAdminInspecting ? 'كل طلبات العميل' : 'كل طلباتي',
         count: visibleCustomer.length,
         accentClass: 'border-blue-400/40 bg-blue-950/30 text-blue-200',
       },
@@ -564,7 +532,12 @@ export default function ProfileAndRidesPage() {
         accentClass: 'border-purple-400/40 bg-purple-950/30 text-purple-200',
       },
     ];
-  }, [timeScopedCustomerRides, hiddenIds, customerSpentAmount]);
+  }, [
+    timeScopedCustomerRides,
+    hiddenIds,
+    customerSpentAmount,
+    isAdminInspecting,
+  ]);
 
   const driverFilterBoxes = useMemo(() => {
     const visibleDriver = timeScopedDriverRides.filter(
@@ -611,12 +584,11 @@ export default function ProfileAndRidesPage() {
         accentClass: 'border-purple-400/40 bg-purple-950/30 text-purple-200',
       },
     ];
-  }, [timeScopedDriverRides, driverCompletedEarnings]);
+  }, [timeScopedDriverRides, driverCompletedEarnings, hiddenIds]);
 
   const filterBoxes =
     effectiveRoleTab === 'driver' ? driverFilterBoxes : customerFilterBoxes;
 
-  // 5) القائمة النهائية المفلترة
   const filteredRides = useMemo(() => {
     const q = (listSearch || '').trim().toLowerCase();
     const sourceList =
@@ -662,44 +634,8 @@ export default function ProfileAndRidesPage() {
     listSearch,
   ]);
 
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
   const handleSavePhone = async () => {
+    if (isAdminInspecting || profile?.is_banned) return;
     const cleaned = phoneInput.replace(/\D/g, '').trim();
     const phoneError = getPhoneValidationError(cleaned);
 
@@ -755,55 +691,74 @@ export default function ProfileAndRidesPage() {
       setSavingPhone(false);
     }
   };
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
 
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  // ==========================================
-  const PAGE_SIZE = 5;
   const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
     setCurrentPage(1);
   }, [listSearch, filteredRides.length]);
-  // ==========================================
-  // ==========================================
-  // ==========================================
+
+  const adminWhatsappAppealUrl = `https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${encodeURIComponent(
+    `السلام عليكم، حسابي في وصلني ناو (${profile?.full_name || ''} - ${profile?.phone || ''}) محظور وأرغب في التواصل مع الإدارة لمراجعة وفك الحظر.`,
+  )}`;
+
+  const isBanned = Boolean(profile?.is_banned);
+
   return (
     <div className='max-w-4xl mx-auto space-y-6'>
-      {/* =============== */}
-      {/* =============== */}
-      {/* =============== */}
-      {/* =============== */}
-      {/* =============== */}
-      {/* =============== */}
-      {/* =============== */}
-      {/* =============== */}
-      {/* هيرو البروفايل الكامل من الزيرو للهيرو */}
+      {/* شريط معاينة الأدمن لحساب العميل */}
+      {isAdminInspecting ? (
+        <div className='p-4 rounded-2xl bg-indigo-950/75 border border-indigo-400/45 flex flex-wrap items-center justify-between gap-3 text-xs shadow-lg'>
+          <div className='flex items-center gap-2.5 text-indigo-100'>
+            <Eye className='w-4 h-4 text-indigo-300 shrink-0' />
+            <span>
+              وضع معاينة الإدارة: أنت تشاهد الآن الملف الشخصي الكامل وإحصائيات
+              العميل{' '}
+              <strong className='text-white'>
+                ({profile?.full_name || 'بدون اسم'})
+              </strong>{' '}
+              • معرف الحساب: <code dir='ltr'>{userId}</code>
+            </span>
+          </div>
+          <Link
+            href='/admin/customers'
+            className='px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold inline-flex items-center gap-1.5 transition'
+          >
+            <ArrowRight className='w-3.5 h-3.5' />
+            <span>العودة لإدارة العملاء</span>
+          </Link>
+        </div>
+      ) : null}
+      {/* ================= */}
+      {/* ================= */}
+      {/* ================= */}
+      {/* ================= */}
+      {/* ================= */}
+      {/* ================= */}
+      {/* ================= */}
+
+      {/* هيرو البروفايل الكامل */}
       <section className='rounded-3xl glass-panel p-6 sm:p-7 border border-slate-400/20 bg-gradient-to-br from-slate-950/95 via-slate-900/85 to-blue-950/35 space-y-5'>
+          <UnifiedAdBanner placement='profile' maxItems={10} />
         <div className='flex flex-wrap items-start justify-between gap-4'>
+          {/* بانر إعلانات ورعاة صفحة البروفايل */}
           <div className='flex items-center gap-4'>
             <div className='w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-emerald-600 flex items-center justify-center shadow-lg shrink-0'>
               <User className='w-7 h-7 text-white' />
             </div>
+            {/* ================= */}
+            {/* ================= */}
+            {/* ================= */}
+            {/* ================= */}
+            {/* ================= */}
+            {/* ================= */}
+            {/* ================= */}
+            {/* ================= */}
+            {/* ================= */}
+            {/* ================= */}
             <div className='space-y-1'>
               <div className='flex flex-wrap items-center gap-2'>
-                {isEditingName ? (
+                {isEditingName && !isAdminInspecting && !isBanned ? (
                   <div className='flex flex-wrap items-center gap-2'>
                     <input
                       type='text'
@@ -842,14 +797,16 @@ export default function ProfileAndRidesPage() {
                     <h1 className='text-xl sm:text-2xl font-extrabold text-white'>
                       {profile?.full_name || 'بروفايل المستخدم'}
                     </h1>
-                    <button
-                      type='button'
-                      onClick={handleStartEditName}
-                      title='تعديل الاسم'
-                      className='p-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300 hover:text-white cursor-pointer transition'
-                    >
-                      <Pencil className='w-4 h-4' />
-                    </button>
+                    {!isAdminInspecting && !isBanned && userId ? (
+                      <button
+                        type='button'
+                        onClick={handleStartEditName}
+                        title='تعديل الاسم'
+                        className='p-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300 hover:text-white cursor-pointer transition'
+                      >
+                        <Pencil className='w-4 h-4' />
+                      </button>
+                    ) : null}
                   </div>
                 )}
 
@@ -864,9 +821,9 @@ export default function ProfileAndRidesPage() {
                 ) : null}
 
                 {profile ? (
-                  profile.is_banned ? (
+                  isBanned ? (
                     <span className='px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-200 border border-rose-400/35'>
-                      حساب موقوف
+                      حساب موقوف / محظور
                     </span>
                   ) : (
                     <span className='px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30'>
@@ -874,18 +831,26 @@ export default function ProfileAndRidesPage() {
                     </span>
                   )
                 ) : null}
+
+                {(profile?.strikes_count || 0) > 0 ? (
+                  <span className='px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/35'>
+                    إنذارات: {profile?.strikes_count}
+                  </span>
+                ) : null}
               </div>
 
               <p className='text-xs sm:text-sm text-slate-300'>
-                {userId
-                  ? 'ملفك الشخصي الكامل، إحصائيات رحلاتك، فلاتر السجل، والتتبع السريع'
-                  : 'سجّل دخولك لعرض بيانات بروفايلك وسجل رحلاتك بالكامل'}
+                {isAdminInspecting
+                  ? 'بيانات الهوية الكاملة، إحصائيات الرحلات، سجل النشاط، وحالة الحساب'
+                  : userId
+                    ? 'ملفك الشخصي الكامل، إحصائيات رحلاتك، فلاتر السجل، والتتبع السريع'
+                    : 'سجّل دخولك لعرض بيانات بروفايلك وسجل رحلاتك بالكامل'}
               </p>
             </div>
           </div>
 
           <div className='flex flex-wrap items-center gap-2'>
-            {userId && !profile?.is_banned ? (
+            {userId && !isBanned && !isAdminInspecting ? (
               <Link
                 href='/order/new'
                 className='px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold inline-flex items-center gap-1.5 transition'
@@ -895,7 +860,7 @@ export default function ProfileAndRidesPage() {
               </Link>
             ) : null}
 
-            {profile?.role === 'admin' ? (
+            {profile?.role === 'admin' && !isAdminInspecting ? (
               <Link
                 href='/admin'
                 className='px-4 py-2 rounded-xl bg-rose-600/25 hover:bg-rose-600/40 border border-rose-400/35 text-rose-200 text-xs font-extrabold inline-flex items-center gap-1.5 transition'
@@ -931,7 +896,7 @@ export default function ProfileAndRidesPage() {
                     <span dir='ltr' className='font-extrabold text-white'>
                       {profile?.phone || 'غير مسجل'}
                     </span>
-                    {!profile?.is_banned ? (
+                    {!isBanned && !isAdminInspecting ? (
                       <button
                         type='button'
                         onClick={() => {
@@ -1026,17 +991,68 @@ export default function ProfileAndRidesPage() {
         ) : null}
 
         {/* تنبيه وربط تليجرام الخاص بالعميل */}
-        {userId && !profile?.is_banned ? (
+        {userId && !isBanned && !isAdminInspecting ? (
           <TelegramConnectBanner userId={userId} />
         ) : null}
 
-        {profile?.is_banned ? (
-          <div className='p-3.5 rounded-2xl bg-rose-950/50 border border-rose-500/45 text-xs text-rose-200 flex items-center gap-2'>
-            <AlertCircle className='w-4 h-4 text-rose-400 shrink-0' />
-            <span>
-              الحساب محظور حالياً
-              {profile.ban_reason ? `: ${profile.ban_reason}` : '.'}
-            </span>
+        {/* رسالة تنبيه إداري للعميل (إن وجدت) */}
+        {profile?.warning_message ? (
+          <div className='p-4 rounded-2xl bg-amber-950/55 border border-amber-400/50 text-xs text-amber-100 space-y-2 shadow-lg'>
+            <div className='flex items-center justify-between gap-2'>
+              <div className='flex items-center gap-2 font-extrabold text-amber-300 text-sm'>
+                <AlertTriangle className='w-4 h-4 text-amber-400 shrink-0' />
+                <span>تنبيه إداري هام لحسابك</span>
+              </div>
+              {profile.warning_at ? (
+                <span className='text-[11px] text-amber-300/80'>
+                  {new Date(profile.warning_at).toLocaleDateString('ar-EG', {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                  })}
+                </span>
+              ) : null}
+            </div>
+            <p className='leading-relaxed text-amber-100 font-semibold'>
+              {profile.warning_message}
+            </p>
+          </div>
+        ) : null}
+
+        {/* رسالة الحظر الفعلي + التواصل مع الإدارة واتساب */}
+        {isBanned ? (
+          <div className='p-4 sm:p-5 rounded-2xl bg-rose-950/65 border border-rose-500/55 text-xs text-rose-100 space-y-3 shadow-xl'>
+            <div className='flex items-start gap-3'>
+              <ShieldAlert className='w-5 h-5 text-rose-400 shrink-0 mt-0.5' />
+              <div className='space-y-1 flex-1'>
+                <h3 className='text-sm font-extrabold text-white'>
+                  تم حظر هذا الحساب وإيقاف جميع الصلاحيات
+                </h3>
+                <p className='text-rose-200 leading-relaxed'>
+                  <strong>سبب الحظر:</strong>{' '}
+                  {profile?.ban_reason || 'مخالفة شروط وسياسات الاستخدام.'}
+                </p>
+                <p className='text-rose-200/90 leading-relaxed pt-1'>
+                  تم منع الحساب من إنشاء طلبات جديدة أو التقديم كسائق. يمكنك فقط
+                  الاطلاع على ملفك الشخصي وإحصائياتك السابقة. لفك الحظر يرجى
+                  التواصل مع الإدارة:
+                </p>
+              </div>
+            </div>
+
+            {!isAdminInspecting ? (
+              <div className='pt-1 flex flex-wrap items-center gap-2.5'>
+                <a
+                  href={adminWhatsappAppealUrl}
+                  target='_blank'
+                  rel='noopener noreferrer'
+                  className='px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold inline-flex items-center gap-2 shadow-md transition'
+                >
+                  <MessageCircle className='w-4 h-4' />
+                  <span>تواصل مع الإدارة عبر واتساب (01016605189)</span>
+                </a>
+              </div>
+            ) : null}
           </div>
         ) : null}
 
@@ -1045,8 +1061,11 @@ export default function ProfileAndRidesPage() {
             <div className='flex items-center gap-2.5 text-emerald-200'>
               <Truck className='w-4 h-4 text-emerald-400 shrink-0' />
               <span>
-                ملف السائق: <strong>{driverInfo.vehicle_type}</strong> •
-                الاعتماد:{' '}
+                ملف السائق: <strong>{driverInfo.vehicle_type}</strong>
+                {driverInfo.vehicle_plate
+                  ? ` (${driverInfo.vehicle_plate})`
+                  : ''}{' '}
+                • الاعتماد:{' '}
                 <strong>
                   {driverInfo.approval_status === 'approved'
                     ? 'معتمد'
@@ -1056,34 +1075,34 @@ export default function ProfileAndRidesPage() {
                         ? 'مرفوض'
                         : driverInfo.approval_status}
                 </strong>{' '}
-                • التقييم:{' '}
+                - التقييم:{' '}
                 <strong>
                   {Number(driverInfo.rating_avg || 5).toFixed(1)} ★
                 </strong>
               </span>
             </div>
-            <Link
-              href='/driver'
-              className='px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition'
-            >
-              فتح بوابة السائق
-            </Link>
+            {!isBanned && !isAdminInspecting ? (
+              <Link
+                href='/driver'
+                className='px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition'
+              >
+                فتح بوابة السائق
+              </Link>
+            ) : null}
           </div>
         ) : null}
       </section>
-      {/* ================================= */}
-      {/* ================================= */}
-      {/* ================================= */}
-      {/* ================================= */}
-      {/* ================================= */}
-      {/* بوكسات الفلاتر التفاعلية المفصولة حسب الدور والوقت */}
+
+      {/* بوكسات الفلاتر التفاعلية */}
       <section className='space-y-3'>
         <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-2.5'>
           <div className='flex flex-wrap items-center gap-2.5'>
             <h2 className='text-sm sm:text-base font-extrabold text-white'>
               {effectiveRoleTab === 'driver'
                 ? 'تحليلات ومشاوير السواق'
-                : 'تصنيف طلباتي كعميل'}
+                : isAdminInspecting
+                  ? 'تصنيف طلبات العميل'
+                  : 'تصنيف طلباتي كعميل'}
             </h2>
 
             {isApprovedDriver && (
@@ -1108,7 +1127,7 @@ export default function ProfileAndRidesPage() {
                       : 'text-slate-300 hover:text-white'
                   }`}
                 >
-                  طلباتي كعميل ({timeScopedCustomerRides.length})
+                  الطلبات كعميل ({timeScopedCustomerRides.length})
                 </button>
               </div>
             )}
@@ -1124,7 +1143,7 @@ export default function ProfileAndRidesPage() {
           </button>
         </div>
 
-        {/* فلتر الفترة الزمنية للتحليلات والبوكسات */}
+        {/* فلتر الفترة الزمنية */}
         <div className='flex items-center gap-1.5 overflow-x-auto pb-1'>
           {[
             { key: 'all', label: 'كل الوقت' },
@@ -1174,11 +1193,6 @@ export default function ProfileAndRidesPage() {
         </div>
       </section>
 
-      {/* ================================= */}
-      {/* ================================= */}
-      {/* ================================= */}
-      {/* ================================= */}
-
       {/* البحث السريع برقم التتبع المباشر */}
       <form
         onSubmit={handleSearchByCode}
@@ -1216,13 +1230,8 @@ export default function ProfileAndRidesPage() {
           <p className='text-xs text-rose-300'>{searchError}</p>
         ) : null}
       </form>
-      {/* ================================= */}
-      {/* ================================= */}
-      {/* ================================= */}
-      {/* ================================= */}
-      {/* ================================= */}
 
-      {/* قائمة الرحلات مع بحث، باجينيشن علوي (3 أرقام + سحب أفقي)، وسكرول داخلي متوسط */}
+      {/* قائمة الرحلات */}
       {(() => {
         const PAGE_SIZE = 5;
         const VISIBLE_PAGE_NUMBERS = 3;
@@ -1251,7 +1260,6 @@ export default function ProfileAndRidesPage() {
 
         return (
           <section className='rounded-3xl glass-panel p-5 sm:p-6 border border-emerald-400/20 bg-gradient-to-b from-slate-950/90 via-slate-950/80 to-slate-900/85 shadow-2xl shadow-cyan-950/20 space-y-4'>
-            {/* الهيدر العلوي: العنوان + Showing + الباجينيشن + البحث */}
             <div className='flex flex-col gap-3 pb-3.5 border-b border-slate-800/80'>
               <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-3'>
                 <div className='flex flex-wrap items-center gap-2.5'>
@@ -1262,13 +1270,6 @@ export default function ProfileAndRidesPage() {
 
                   {!loading && totalItems > 0 ? (
                     <span className='inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-emerald-500/15 via-cyan-500/15 to-fuchsia-500/15 border border-cyan-400/30 text-[11px] font-bold text-cyan-200 tabular-nums'>
-                      <span className='relative flex h-2 w-2 shrink-0'>
-                        <span
-                          aria-hidden='true'
-                          className='animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75'
-                        />
-                        <span className='relative inline-flex rounded-full h-2 w-2 bg-emerald-400' />
-                      </span>
                       <span>
                         Showing {startIndex + 1}–{endIndex} of {totalItems}
                       </span>
@@ -1288,7 +1289,6 @@ export default function ProfileAndRidesPage() {
                 </div>
               </div>
 
-              {/* شريط التنقل العلوي: السابق + 3 أرقام بسحب أفقي + التالي */}
               {!loading && totalPages > 1 ? (
                 <div className='flex flex-wrap items-center justify-between gap-2 pt-1 text-xs'>
                   <span className='text-[11px] text-slate-400 font-semibold tabular-nums'>
@@ -1305,7 +1305,6 @@ export default function ProfileAndRidesPage() {
                       السابق
                     </button>
 
-                    {/* حاوية أرقام الصفحات (حد أقصى 3 أرقام ظاهرة + سكرول أفقي نحيف) */}
                     <div
                       dir='ltr'
                       className='flex items-center gap-1 max-w-[116px] overflow-x-auto pb-1 [scrollbar-width:thin] [scrollbar-color:#22d3ee_transparent] [&::-webkit-scrollbar]:h-1 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-slate-900/70 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gradient-to-r [&::-webkit-scrollbar-thumb]:from-emerald-400 [&::-webkit-scrollbar-thumb]:via-cyan-400 [&::-webkit-scrollbar-thumb]:to-fuchsia-500'
@@ -1367,7 +1366,6 @@ export default function ProfileAndRidesPage() {
                 لا توجد رحلات مطابقة للفلتر أو البحث الحالي.
               </p>
             ) : (
-              /* سكرول داخلي متوسط الارتفاع مع شريط تمرير أصغر وألوان متدرجة */
               <div className='max-h-[450px] overflow-y-auto pl-1.5 pr-1 space-y-3 rounded-2xl [scrollbar-width:thin] [scrollbar-color:#22d3ee_#0f172a] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-slate-900/80 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gradient-to-b [&::-webkit-scrollbar-thumb]:from-emerald-400 [&::-webkit-scrollbar-thumb]:via-cyan-400 [&::-webkit-scrollbar-thumb]:to-fuchsia-500'>
                 {paginatedRides.map((item) => {
                   const isActive = ACTIVE_RIDE_STATUSES.includes(item.status);
@@ -1399,11 +1397,7 @@ export default function ProfileAndRidesPage() {
                     item.status;
 
                   const beneficiaryName = String(
-                    (item as unknown as Record<string, unknown>)
-                      ?.for_other_name ||
-                      (item as unknown as Record<string, unknown>)
-                        ?.beneficiary_name ||
-                      '',
+                    item.for_other_name || '',
                   ).trim();
 
                   return (
@@ -1480,13 +1474,15 @@ export default function ProfileAndRidesPage() {
                       </div>
 
                       <div className='flex flex-wrap items-center gap-2 shrink-0'>
-                        <Link
-                          href={`/order/new?repeat=${item.id}`}
-                          className='px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-white inline-flex items-center gap-1 transition'
-                        >
-                          <Repeat className='w-3.5 h-3.5 text-emerald-300' />
-                          <span>إعادة</span>
-                        </Link>
+                        {!isBanned && !isAdminInspecting ? (
+                          <Link
+                            href={`/order/new?repeat=${item.id}`}
+                            className='px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-white inline-flex items-center gap-1 transition'
+                          >
+                            <Repeat className='w-3.5 h-3.5 text-emerald-300' />
+                            <span>إعادة</span>
+                          </Link>
+                        ) : null}
 
                         <Link
                           href={`/orders/${item.id}`}
@@ -1496,25 +1492,27 @@ export default function ProfileAndRidesPage() {
                           <ArrowLeft className='w-3.5 h-3.5' />
                         </Link>
 
-                        {isHidden ? (
-                          <button
-                            type='button'
-                            onClick={() => handleRestoreHiddenOrder(item.id)}
-                            className='px-2.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/35 text-xs font-bold text-emerald-200 inline-flex items-center gap-1 cursor-pointer transition'
-                          >
-                            <Eye className='w-3.5 h-3.5' />
-                            <span>إظهار</span>
-                          </button>
-                        ) : !isActive ? (
-                          <button
-                            type='button'
-                            onClick={() => handleHideOrder(item)}
-                            title='إخفاء الرحلة المنتهية أو الملغاة من السجل'
-                            className='px-2.5 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/35 text-xs font-bold text-rose-200 inline-flex items-center gap-1 cursor-pointer transition'
-                          >
-                            <Trash2 className='w-3.5 h-3.5' />
-                            <span>إخفاء</span>
-                          </button>
+                        {!isAdminInspecting ? (
+                          isHidden ? (
+                            <button
+                              type='button'
+                              onClick={() => handleRestoreHiddenOrder(item.id)}
+                              className='px-2.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/35 text-xs font-bold text-emerald-200 inline-flex items-center gap-1 cursor-pointer transition'
+                            >
+                              <Eye className='w-3.5 h-3.5' />
+                              <span>إظهار</span>
+                            </button>
+                          ) : !isActive ? (
+                            <button
+                              type='button'
+                              onClick={() => handleHideOrder(item)}
+                              title='إخفاء الرحلة المنتهية أو الملغاة من السجل'
+                              className='px-2.5 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/35 text-xs font-bold text-rose-200 inline-flex items-center gap-1 cursor-pointer transition'
+                            >
+                              <Trash2 className='w-3.5 h-3.5' />
+                              <span>إخفاء</span>
+                            </button>
+                          ) : null
                         ) : null}
                       </div>
                     </div>
@@ -1525,18 +1523,20 @@ export default function ProfileAndRidesPage() {
           </section>
         );
       })()}
-      {/* ================================= */}
-      {/* ================================= */}
-      {/* ================================= */}
-      {/* ================================= */}
-      {/* ================================= */}
-      {/* ================================= */}
-      {/* ================================= */}
-      {/* ================================= */}
-      {/* ================================= */}
-      {/* ================================= */}
-      {/* ================================= */}
-      {/* ================================= */}
     </div>
+  );
+}
+
+export default function ProfileAndRidesPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className='max-w-4xl mx-auto rounded-3xl glass-panel p-8 text-center text-slate-300 text-sm'>
+          جاري تحميل البروفايل...
+        </div>
+      }
+    >
+      <ProfileAndRidesContent />
+    </Suspense>
   );
 }

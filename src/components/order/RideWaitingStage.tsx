@@ -18,6 +18,7 @@ import {
   Phone,
 } from 'lucide-react';
 import { TelegramConnectBanner } from '../TelegramConnectBanner';
+import UnifiedAdBanner from '../ads/UnifiedAdBanner';
 
 export interface RideOfferItem {
   id: string;
@@ -201,7 +202,13 @@ export function RideWaitingStage({
         {/* ==================== */}
         {/* ==================== */}
         <div className='space-y-3 pb-3 border-b border-slate-800'>
-          <div className='flex flex-wrap items-center justify-between gap-2'>
+          {/* ========== */}
+          {/* ========== */}
+          {/* بانر إعلانات ورعاة شاشة البحث عن سائق */}
+          <UnifiedAdBanner placement='searching_driver' maxItems={10} />
+          {/* ========== */}
+          {/* ========== */}
+          <div className='flex flex-wrap items-center justify-between gap-2 mt-10'>
             <div className='flex items-center gap-2.5'>
               <span className='w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse' />
               <div className='flex items-center justify-between gap-3'>

@@ -1,31 +1,19 @@
-import Link from 'next/link';
-import { ArrowLeft, ShieldCheck, PhoneCall, Layers, ArrowRight } from 'lucide-react';
+import { ShieldCheck, PhoneCall, Layers } from 'lucide-react';
 import CollapsibleSection from '@/components/ui/CollapsibleSection';
 import { SITE_CONFIG } from './config/site';
 import CustomerPhonePrompt from '@/components/auth/CustomerPhonePrompt';
-// import QuickReorderBanner from '@/components/home/HomePromosAndAds';
-import HomePromosAndAds from '@/components/home/HomePromosAndAds';
-// import { SITE_CONFIG } from '@/config/site';
+import { HomeActionButtons } from '@/components/home/HomeActionButtons';
+import UnifiedAdBanner from '@/components/ads/UnifiedAdBanner';
 
 export default function HomePage() {
   return (
     <div className='space-y-6'>
       <CustomerPhonePrompt />
-      {/* <QuickReorderBanner /> */}
-      {/* <HomePromosAndAds /> */}
-      {/* <HomePromosAndAds /> */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-
       {/* الواجهة الرئيسية المركزة بدون زحمة */}
-      <section className='relative rounded-3xl glass-panel p-6 sm:p-10 overflow-hidden'>
+      <section className='relative rounded-3xl glass-panel p-6 sm:p-10 overflow-hidden space-y-6'>
+        {/* بانر إعلانات ورعاة الصفحة الأساسية */}
+        <UnifiedAdBanner placement='home' maxItems={10} />
+
         <div className='max-w-3xl space-y-5'>
           <span className='inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-blue-500/15 border border-blue-400/30 text-blue-200 text-xs sm:text-sm font-semibold'>
             <Layers className='w-4 h-4 text-emerald-400 shrink-0' />
@@ -49,43 +37,12 @@ export default function HomePage() {
             </span>
             .
           </p>
-          {/* =========== */}
-          {/* =========== */}
-          {/* =========== */}
-          {/* =========== */}
-          {/* =========== */}
-          {/* =========== */}
-          {/* =========== */}
-          <div className='flex flex-wrap items-center gap-3.5 pt-2'>
-            <Link
-              href='/order/new'
-              className='group px-6 py-3.5 rounded-2xl font-bold text-white bg-gradient-to-r from-purple-600 via-blue-600 to-emerald-600 hover:opacity-95 transition-all active:scale-95 flex items-center gap-2'
-            >
-              <ArrowRight className='w-5 h-5 transition-transform duration-300 group-hover:translate-x-1.5 animate-[pulse_1s_ease-in-out_infinite]' />
-              <span>اطلب الآن</span>
-            </Link>
 
-            <Link
-              href='/driver'
-              className='px-5 py-3.5 rounded-2xl font-bold text-slate-100 bg-white/10 hover:bg-white/15 border border-white/15 transition-all active:scale-95'
-            >
-              بوابة السائق
-            </Link>
-          </div>
+          {/* أزرار اطلب الآن وبوابة السائق مع الحماية الفعلية ضد الحظر */}
+          <HomeActionButtons />
         </div>
       </section>
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
+
       {/* أقسام قابلة للفتح والطي لعدم تكديس العناصر في الصفحة */}
       <CollapsibleSection
         title='كيف يعمل النظام وأهم ضوابط الأمان؟'
@@ -108,18 +65,6 @@ export default function HomePage() {
           </li>
         </ul>
       </CollapsibleSection>
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
 
       <CollapsibleSection
         title='دليل الطوارئ السريع (يعمل دون اتصال)'
@@ -147,19 +92,6 @@ export default function HomePage() {
           </a>
         </div>
       </CollapsibleSection>
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
-      {/* ================================ */}
     </div>
   );
 }

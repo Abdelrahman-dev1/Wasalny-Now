@@ -15,7 +15,7 @@ import {
   ArrowRight,
   Eye,
   EyeOff,
-  Sparkles,
+  Zap,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { validateEgyptianPhone } from '@/lib/validators';

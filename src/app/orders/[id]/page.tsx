@@ -30,6 +30,7 @@ import {
   type ActiveDriverProfile,
   type ActiveRideDetails,
 } from '@/components/order/RideActiveStage';
+import UnifiedAdBanner from '@/components/ads/UnifiedAdBanner';
 
 interface FullRideRecord {
   id: string;
@@ -1477,12 +1478,36 @@ export default function OrderDetailsPage() {
       {/* المرحلة الثالثة: الرحلة مكتملة أو ملغاة */}
       {['completed', 'cancelled'].includes(ride.status) ? (
         <div className='rounded-3xl glass-panel p-5 sm:p-6 border border-slate-400/20 bg-slate-950/75 space-y-4 text-xs sm:text-sm'>
-          <div className='flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800/90'>
-            <h2 className='text-base sm:text-lg font-extrabold text-white'>
-              {ride.status === 'completed'
-                ? 'تم إتمام الرحلة بنجاح'
-                : 'الرحلة ملغاة'}
-            </h2>
+          {/* بانر إعلانات ورعاة شاشة إتمام الرحلة */}
+          <UnifiedAdBanner placement='trip_completed' maxItems={10} />
+          <div className='flex flex-wrap mt-5 items-center justify-between gap-2 pb-3 border-b border-slate-800/90'>
+            <div className='inline-flex items-center gap-2.5'>
+              <h2 className='text-base sm:text-lg font-extrabold text-white'>
+                {ride.status === 'completed'
+                  ? 'تم إتمام الرحلة بنجاح'
+                  : 'الرحلة ملغاة'}
+              </h2>
+
+              {ride.status === 'completed' && (
+                <span
+                  aria-hidden='true'
+                  className='inline-flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 animate-bounce'
+                >
+                  <svg
+                    className='h-3.5 w-3.5'
+                    viewBox='0 0 24 24'
+                    fill='none'
+                    stroke='currentColor'
+                    strokeWidth='3'
+                    strokeLinecap='round'
+                    strokeLinejoin='round'
+                  >
+                    <polyline points='20 6 9 17 4 12' />
+                  </svg>
+                </span>
+              )}
+            </div>
+
             <span
               dir='ltr'
               className='px-3 py-1 rounded-full bg-slate-800/90 border border-slate-700 text-slate-200 text-xs font-extrabold uppercase'
