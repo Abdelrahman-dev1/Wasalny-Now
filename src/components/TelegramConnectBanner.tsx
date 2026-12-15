@@ -1,7 +1,16 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Send, CheckCircle2, RefreshCw, Unlink, X } from 'lucide-react';
+import {
+  Send,
+  CheckCircle2,
+  RefreshCw,
+  Unlink,
+  X,
+  Copy,
+  Check,
+  AlertCircle,
+} from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 
 export interface TelegramConnectBannerProps {
@@ -37,19 +46,25 @@ export function TelegramConnectBanner({
   const [telegramUsername, setTelegramUsername] = useState<string | null>(null);
   const [connectToken, setConnectToken] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const loadTelegramStatus = useCallback(
     async (silent = false) => {
-      if (!silent) setLoading(true);
-      else setChecking(true);
+      if (!silent) {
+        setLoading(true);
+      } else {
+        setChecking(true);
+        setFeedbackMsg(null);
+      }
 
       try {
         const supabase = createClient();
-        const { data: authData } = await supabase.auth.getUser();
+        const { data: authData, error: authErr } =
+          await supabase.auth.getUser();
         const currentAuthId = authData?.user?.id || null;
 
-        // أمان: لو مفيش مستخدم مسجل دخول، أو البانر مخصص لشخص آخر (مثلاً السائق يفتح طلب العميل) -> اخفِ المكون تماماً
-        if (!currentAuthId) {
+        if (authErr || !currentAuthId) {
           setVerifiedUserId(null);
           return;
         }
@@ -61,23 +76,30 @@ export function TelegramConnectBanner({
 
         setVerifiedUserId(currentAuthId);
 
-        const { data: profile } = await supabase
+        const { data: profile, error: profErr } = await supabase
           .from('profiles')
           .select('telegram_chat_id, telegram_username, telegram_connect_token')
           .eq('id', currentAuthId)
           .maybeSingle();
 
+        if (profErr) {
+          if (silent) {
+            setFeedbackMsg('تعذر قراءة حالة الربط من قاعدة البيانات.');
+          }
+          return;
+        }
+
         if (profile?.telegram_chat_id) {
           setIsLinked(true);
           setTelegramUsername(profile.telegram_username || null);
           setConnectToken(profile.telegram_connect_token || null);
+          setFeedbackMsg(null);
           return;
         }
 
         setIsLinked(false);
         setTelegramUsername(null);
 
-        // ضمان وجود توكن أمان خاص بالعميل لمنع تخمين رابط الربط
         let activeToken = profile?.telegram_connect_token || null;
         if (!activeToken) {
           const newToken = generateShortToken();
@@ -92,8 +114,16 @@ export function TelegramConnectBanner({
         }
 
         setConnectToken(activeToken);
+
+        if (silent) {
+          setFeedbackMsg(
+            'لم يكتمل الربط بعد — تأكد من فتح البوت في تليجرام والضغط على Start.',
+          );
+        }
       } catch {
-        // تجاهل صامتاً في حالة انقطاع الشبكة المؤقت
+        if (silent) {
+          setFeedbackMsg('حدث خطأ مؤقت أثناء التحقق من حالة الربط.');
+        }
       } finally {
         setLoading(false);
         setChecking(false);
@@ -103,8 +133,49 @@ export function TelegramConnectBanner({
   );
 
   useEffect(() => {
-    loadTelegramStatus(false);
+    void loadTelegramStatus(false);
   }, [loadTelegramStatus]);
+
+  // متابعة فورية عبر Realtime عند ربط الحساب من بوت تليجرام
+  useEffect(() => {
+    if (!verifiedUserId) return;
+
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`tg-profile-${verifiedUserId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'profiles',
+          filter: `id=eq.${verifiedUserId}`,
+        },
+        (payload) => {
+          const nextRow = payload.new as {
+            telegram_chat_id?: string | null;
+            telegram_username?: string | null;
+            telegram_connect_token?: string | null;
+          };
+          if (nextRow?.telegram_chat_id) {
+            setIsLinked(true);
+            setTelegramUsername(nextRow.telegram_username || null);
+            setFeedbackMsg(null);
+          } else {
+            setIsLinked(false);
+            setTelegramUsername(null);
+            if (nextRow?.telegram_connect_token) {
+              setConnectToken(nextRow.telegram_connect_token);
+            }
+          }
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [verifiedUserId]);
 
   // تحديث تلقائي عند عودة العميل من تطبيق تليجرام إلى المتصفح
   useEffect(() => {
@@ -112,7 +183,7 @@ export function TelegramConnectBanner({
 
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === 'visible') {
-        loadTelegramStatus(true);
+        void loadTelegramStatus(true);
       }
     };
 
@@ -139,9 +210,22 @@ export function TelegramConnectBanner({
     return `https://t.me/${cleanBotUsername}?start=${encodeURIComponent(payload)}`;
   }, [verifiedUserId, connectToken, cleanBotUsername]);
 
+  const handleCopyLink = async () => {
+    if (!connectUrl) return;
+    try {
+      await navigator.clipboard.writeText(connectUrl);
+      setCopiedLink(true);
+      setFeedbackMsg('تم نسخ رابط الربط — افتحه في تليجرام واضغط Start.');
+      window.setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      setFeedbackMsg(connectUrl);
+    }
+  };
+
   const handleUnlink = async () => {
     if (!verifiedUserId || unlinking) return;
     setUnlinking(true);
+    setFeedbackMsg(null);
     try {
       const supabase = createClient();
       const freshToken = generateShortToken();
@@ -159,6 +243,8 @@ export function TelegramConnectBanner({
         setIsLinked(false);
         setTelegramUsername(null);
         setConnectToken(freshToken);
+      } else {
+        setFeedbackMsg('تعذر فصل حساب تليجرام حالياً.');
       }
     } finally {
       setUnlinking(false);
@@ -168,7 +254,6 @@ export function TelegramConnectBanner({
   if (loading || dismissed || !verifiedUserId) return null;
 
   if (isLinked) {
-    // في شاشة انتظار السواقين، لو مربوط خلاص نختفي عشان منعملش زحمة
     if (compact) return null;
 
     return (
@@ -186,7 +271,7 @@ export function TelegramConnectBanner({
 
         <button
           type='button'
-          onClick={handleUnlink}
+          onClick={() => void handleUnlink()}
           disabled={unlinking}
           className='px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-300 inline-flex items-center gap-1 cursor-pointer transition disabled:opacity-50'
         >
@@ -204,61 +289,85 @@ export function TelegramConnectBanner({
 
   return (
     <div
-      className={`rounded-2xl border border-sky-400/35 bg-slate-900/90 text-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+      className={`rounded-2xl border border-sky-400/35 bg-slate-900/90 text-slate-200 flex flex-col gap-2.5 ${
         compact ? 'p-3.5 text-xs' : 'p-4 text-xs sm:text-sm'
       }`}
     >
-      <div className='space-y-1'>
-        <div className='flex items-center gap-2 font-extrabold text-sky-200'>
-          <Send className='w-4 h-4 text-sky-400 shrink-0' />
-          <span>
+      <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-3'>
+        <div className='space-y-1'>
+          <div className='flex items-center gap-2 font-extrabold text-sky-200'>
+            <Send className='w-4 h-4 text-sky-400 shrink-0' />
+            <span>
+              {compact
+                ? 'اربط تليجرام عشان تقدر تقفل الصفحة براحتك'
+                : 'اربط حسابك بتليجرام لاستقبال إشعارات القبول والتذكير'}
+            </span>
+          </div>
+          <p className='text-[11px] text-slate-400 leading-relaxed'>
             {compact
-              ? 'اربط تليجرام عشان تقدر تقفل الصفحة براحتك'
-              : 'اربط حسابك بتليجرام لاستقبال إشعارات القبول والتذكير'}
-          </span>
+              ? 'أول ما سائق يقبل طلبك هيوصلك إشعار خاص على تليجرام فيه رابط العودة المباشر.'
+              : 'افتح البوت في تليجرام واضغط Start، ثم ارجع هنا وسيتم تأكيد الربط تلقائياً.'}
+          </p>
         </div>
-        <p className='text-[11px] text-slate-400 leading-relaxed'>
-          {compact
-            ? 'أول ما سائق يقبل طلبك هيوصلك إشعار خاص على تليجرام فيه رابط العودة المباشر.'
-            : 'الخدمة مجانية بالكامل وتصلك عليها رسالة فورية عند قبول الطلب أو تذكير الحجز المسبق.'}
-        </p>
-      </div>
 
-      <div className='flex flex-wrap items-center gap-2 shrink-0'>
-        {connectUrl ? (
-          <a
-            href={connectUrl}
-            target='_blank'
-            rel='noopener noreferrer'
-            className='px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs inline-flex items-center gap-1.5 transition'
+        <div className='flex flex-wrap items-center gap-2 shrink-0'>
+          {connectUrl ? (
+            <a
+              href={connectUrl}
+              target='_blank'
+              rel='noopener noreferrer'
+              className='px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs inline-flex items-center gap-1.5 transition'
+            >
+              <CheckCircle2 className='w-3.5 h-3.5' />
+              <span>ربط تليجرام الآن</span>
+            </a>
+          ) : null}
+
+          {connectUrl ? (
+            <button
+              type='button'
+              onClick={() => void handleCopyLink()}
+              title='نسخ رابط الربط'
+              className='p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer transition'
+            >
+              {copiedLink ? (
+                <Check className='w-3.5 h-3.5 text-emerald-400' />
+              ) : (
+                <Copy className='w-3.5 h-3.5 text-sky-300' />
+              )}
+            </button>
+          ) : null}
+
+          <button
+            type='button'
+            onClick={() => void loadTelegramStatus(true)}
+            disabled={checking}
+            title='تحديث حالة الربط بعد الضغط على Start في تليجرام'
+            className='px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-slate-200 inline-flex items-center gap-1 cursor-pointer transition disabled:opacity-50'
           >
-            <CheckCircle2 className='w-3.5 h-3.5' />
-            <span>ربط تليجرام الآن</span>
-          </a>
-        ) : null}
+            <RefreshCw
+              className={`w-3.5 h-3.5 text-sky-300 ${checking ? 'animate-spin' : ''}`}
+            />
+            <span>{checking ? 'جاري التحقق...' : 'تحديث'}</span>
+          </button>
 
-        <button
-          type='button'
-          onClick={() => loadTelegramStatus(true)}
-          disabled={checking}
-          title='تحديث حالة الربط بعد الضغط على Start في تليجرام'
-          className='px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-slate-200 inline-flex items-center gap-1 cursor-pointer transition disabled:opacity-50'
-        >
-          <RefreshCw
-            className={`w-3.5 h-3.5 text-sky-300 ${checking ? 'animate-spin' : ''}`}
-          />
-          <span>{checking ? 'جاري التحقق...' : 'تحديث'}</span>
-        </button>
-
-        <button
-          type='button'
-          onClick={handleClose}
-          title='إغلاق التنبيه مؤقتاً'
-          className='p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer transition'
-        >
-          <X className='w-3.5 h-3.5' />
-        </button>
+          <button
+            type='button'
+            onClick={handleClose}
+            title='إغلاق التنبيه مؤقتاً'
+            className='p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer transition'
+          >
+            <X className='w-3.5 h-3.5' />
+          </button>
+        </div>
       </div>
+
+      {feedbackMsg ? (
+        <div className='rounded-xl bg-amber-500/10 border border-amber-400/30 px-3 py-2 text-[11px] font-semibold text-amber-200 flex items-center gap-1.5'>
+          <AlertCircle className='w-3.5 h-3.5 text-amber-300 shrink-0' />
+          <span>{feedbackMsg}</span>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -6,7 +6,7 @@ function getAdminSupabase() {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 
   if (!url || !serviceKey) {
-    throw new Error("Missing Supabase URL or Service Role Key");
+    throw new Error("Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
   }
 
   return createClient(url, serviceKey, {
@@ -19,7 +19,7 @@ async function sendTelegramReply(
   chatId: number | string,
   text: string,
 ) {
-  await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+  const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -29,12 +29,18 @@ async function sendTelegramReply(
       disable_web_page_preview: true,
     }),
   });
+
+  if (!res.ok) {
+    const errBody = await res.text().catch(() => "");
+    console.error("Telegram sendMessage failed:", res.status, errBody);
+  }
 }
 
 export async function POST(request: Request) {
   try {
     const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
     if (!botToken) {
+      console.error("Telegram webhook missing TELEGRAM_BOT_TOKEN");
       return NextResponse.json({ ok: true });
     }
 
@@ -42,7 +48,7 @@ export async function POST(request: Request) {
     const message = update?.message;
     const text = String(message?.text || "").trim();
     const chatId = message?.chat?.id;
-    const username = message?.from?.username || null;
+    const username = message?.from?.username ? String(message.from.username) : null;
 
     if (!chatId || !text.startsWith("/start")) {
       return NextResponse.json({ ok: true });
@@ -50,29 +56,33 @@ export async function POST(request: Request) {
 
     const payload = text.replace(/^\/start\s*/i, "").trim();
 
-    // صيغة الربط: profile_<userId>_<token>
     if (payload.startsWith("profile_")) {
       const rest = payload.slice("profile_".length);
       const lastUnderscore = rest.lastIndexOf("_");
       const userId =
-        lastUnderscore > 0 ? rest.slice(0, lastUnderscore) : rest;
-      const token = lastUnderscore > 0 ? rest.slice(lastUnderscore + 1) : "";
+        lastUnderscore > 0 ? rest.slice(0, lastUnderscore).trim() : rest.trim();
+      const token =
+        lastUnderscore > 0 ? rest.slice(lastUnderscore + 1).trim() : "";
 
       if (userId) {
         const supabase = getAdminSupabase();
 
-        const { data: profile } = await supabase
+        const { data: profile, error: fetchErr } = await supabase
           .from("profiles")
           .select("id, telegram_connect_token")
           .eq("id", userId)
           .maybeSingle();
 
-        if (
-          profile &&
-          (!profile.telegram_connect_token ||
-            !token ||
-            profile.telegram_connect_token === token)
-        ) {
+        if (fetchErr) {
+          console.error("Telegram webhook profile fetch error:", fetchErr.message);
+        }
+
+        const tokenMatches =
+          Boolean(profile) &&
+          (!profile?.telegram_connect_token ||
+            profile.telegram_connect_token === token);
+
+        if (profile && tokenMatches) {
           const { error: updateErr } = await supabase
             .from("profiles")
             .update({
@@ -91,6 +101,8 @@ export async function POST(request: Request) {
             );
             return NextResponse.json({ ok: true });
           }
+
+          console.error("Telegram webhook profile update error:", updateErr.message);
         }
       }
 
