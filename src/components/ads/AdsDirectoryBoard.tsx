@@ -1,5 +1,5 @@
 'use client';
-
+import Image from 'next/image';
 import React, {
   useCallback,
   useEffect,
@@ -35,6 +35,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { isCampaignDeliverableNow } from '@/lib/wasalny-ads/typesAndEngine';
 
 type TimeFilterKey = 'all' | 'today' | 'week' | 'month';
 type CategoryFilterKey =
@@ -378,7 +379,18 @@ export default function AdsDirectoryBoard({
   const [viewMode, setViewMode] = useState<ViewModeKey>('showcase');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [currentPage, setCurrentPage] = useState<number>(1);
+// ==========
+// ==========
+// ==========
+// ==========
+// ==========
 
+// ==========
+// ==========
+// ==========
+// ==========
+// ==========
+// ==========
   // الهيرو السلايدر التلقائي والجولات
   const [heroIndex, setHeroIndex] = useState<number>(0);
   const [heroPaused, setHeroPaused] = useState<boolean>(false);
@@ -472,43 +484,76 @@ export default function AdsDirectoryBoard({
       setPulseId((curr) => (curr === id ? null : curr));
     }, 520);
   }, []);
+// =============
+// =============
+// =============
+// =============
+// =============
+const loadDirectoryAds = useCallback(async () => {
+  setLoading(true);
+  setErrorMsg(null);
+  try {
+    const supabase = createClient();
+    const now = new Date();
 
-  const loadDirectoryAds = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const supabase = createClient();
-      const [campRes, subRes] = await Promise.all([
-        supabase
-          .from('ad_campaigns')
-          .select('*')
-          .order('created_at', { ascending: false })
-          .limit(200),
-        supabase.from('ad_merchants_subs').select('*'),
-      ]);
+    const [campRes, subRes] = await Promise.all([
+      supabase
+        .from('ad_campaigns')
+        .select('*')
+        .eq('is_active', true)
+        .eq('is_paused_manual', false)
+        .eq('is_archived', false)
+        .order('priority_weight', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(200),
+      supabase
+        .from('ad_merchants_subs')
+        .select('*')
+        .in('subscription_status', ['active', 'expiring_soon']),
+    ]);
 
-      if (campRes.error) {
-        throw new Error(campRes.error.message);
-      }
-
-      const subMap = new Map<string, MerchantSubRow>();
-      for (const s of (subRes.data as MerchantSubRow[]) || []) {
-        if (s?.id) subMap.set(String(s.id), s);
-      }
-
-      const rows = (campRes.data as Record<string, unknown>[]) || [];
-      const normalized = rows.map((row, idx) =>
-        normalizeCampaignRecord(row, subMap, idx),
-      );
-      setAds(normalized);
-    } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'تعذر تحميل الإعلانات حالياً.';
-      setErrorMsg(msg);
-    } finally {
-      setLoading(false);
+    if (campRes.error) {
+      throw new Error(campRes.error.message);
     }
-  }, []);
+
+    const subMap = new Map<string, MerchantSubRow>();
+    for (const s of (subRes.data as MerchantSubRow[]) || []) {
+      if (s?.id) subMap.set(String(s.id), s);
+    }
+
+    const rows = (campRes.data as Record<string, unknown>[]) || [];
+    const deliverableRows = rows.filter((row) => {
+      const subId = String(row.subscription_id ?? '');
+      const sub = subMap.get(subId);
+      if (!sub) return false;
+
+      // لو isCampaignDeliverableNow متاحة في الملف، هتمنع أي إعلان منتهي أو خارج المواعيد
+      if (typeof isCampaignDeliverableNow === 'function') {
+        return isCampaignDeliverableNow(row as never, sub as never, now)
+          .deliverable;
+      }
+      return true;
+    });
+
+    const normalized = deliverableRows.map((row, idx) =>
+      normalizeCampaignRecord(row, subMap, idx),
+    );
+    setAds(normalized);
+  } catch (err) {
+    const msg =
+      err instanceof Error ? err.message : 'تعذر تحميل الإعلانات حالياً.';
+    setErrorMsg(msg);
+  } finally {
+    setLoading(false);
+  }
+}, []);
+// =============
+// =============
+// =============
+// =============
+// =============
+// =============
+// =============
 
   useEffect(() => {
     void loadDirectoryAds();
@@ -1059,7 +1104,20 @@ export default function AdsDirectoryBoard({
     setCurrentPage((p) => Math.min(totalPages, p + 1));
     scrollBoxToTop();
   };
-
+// =============
+// =============
+// =============
+// =============
+// =============
+const marqueePool = specialOffers.slice(0, 14);
+const marqueeRowA = marqueePool.filter((_, idx) => idx % 2 === 0);
+const marqueeRowBBase = marqueePool.filter((_, idx) => idx % 2 === 1);
+const marqueeRowB = marqueeRowBBase.length > 0 ? marqueeRowBBase : marqueeRowA;
+// =============
+// =============
+// =============
+// =============
+// =============
   return (
     <section
       dir='rtl'
@@ -1122,8 +1180,8 @@ export default function AdsDirectoryBoard({
         <div className='flex flex-col lg:flex-row lg:items-center justify-between gap-4'>
           <div className='space-y-1.5'>
             <div className='inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-extrabold'>
-              <Flame className='w-3.5 h-3.5 text-amber-400' />
-              <span>منصة عروض ورعاة وصلني ناو</span>
+              <Flame className='w-3.5 h-3.5 text-amber-400 shrink-0 animate-pulse drop-shadow-[0_0_5px_rgba(251,191,36,0.65)]' />
+              <span>عروض يوميه متجددة مع وصلني ناو</span>
             </div>
             <h1 className='text-xl sm:text-3xl font-black text-white tracking-tight'>
               {pageTitle}
@@ -1141,7 +1199,7 @@ export default function AdsDirectoryBoard({
               className='px-3.5 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-l from-amber-500/25 to-rose-500/25 hover:from-amber-500/35 hover:to-rose-500/35 text-amber-200 border border-amber-400/35 transition cursor-pointer inline-flex items-center gap-1.5'
             >
               <Zap className='w-3.5 h-3.5 text-amber-300' />
-              <span>مفاجأة عرض</span>
+              <span>مفاجأة ليك</span>
             </button>
 
             <div className='flex items-center gap-1.5 bg-slate-900/90 border border-white/10 rounded-2xl p-1'>
@@ -1174,33 +1232,57 @@ export default function AdsDirectoryBoard({
           </div>
         </div>
 
-        {/* شريط نبض العروض المتحرك */}
+        {/* شريطا نبض العروض المتحرك */}
+        {/* شريطا نبض العروض المتحرك */}
         {specialOffers.length > 0 ? (
-          <div className='ad-marquee-wrap overflow-hidden rounded-2xl bg-slate-900/90 border border-white/10 py-2'>
-            <div className='ad-marquee-track gap-3 px-2'>
-              {[
-                ...specialOffers.slice(0, 10),
-                ...specialOffers.slice(0, 10),
-              ].map((offer, idx) => (
-                <button
-                  key={`${offer.id}-m-${idx}`}
-                  type='button'
-                  onClick={() => focusAdById(offer.id)}
-                  className='shrink-0 px-3 py-1 rounded-full bg-white/[0.04] hover:bg-emerald-500/20 border border-white/10 hover:border-emerald-400/40 text-xs text-slate-200 transition cursor-pointer inline-flex items-center gap-2'
-                >
-                  <Zap className='w-3.5 h-3.5 text-amber-400 shrink-0' />
-                  <span className='font-extrabold text-emerald-300'>
-                    {offer.storeName}:
-                  </span>
-                  <span className='font-semibold'>{offer.title}</span>
-                  {offer.promoBadge ? (
-                    <span className='px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 text-[10px] font-bold'>
-                      {offer.promoBadge}
+          <div className='rounded-2xl bg-slate-900/90 border border-white/10 py-2 space-y-1.5'>
+            <div className='ad-marquee-wrap overflow-hidden'>
+              <div dir='ltr' className='ad-marquee-track gap-2 px-2'>
+                {[...marqueeRowA, ...marqueeRowA].map((offer, idx) => (
+                  <button
+                    key={`${offer.id}-rowA-${idx}`}
+                    type='button'
+                    onClick={() => focusAdById(offer.id)}
+                    title={`${offer.storeName}: ${offer.title}`}
+                    dir='rtl'
+                    className='shrink-0 px-2.5 py-0.5 rounded-full bg-white/[0.04] hover:bg-emerald-500/20 border border-white/10 hover:border-emerald-400/40 text-[11px] text-slate-200 transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap active:scale-[0.98]'
+                  >
+                    <Zap className='w-3 h-3 text-amber-400 shrink-0' />
+                    <span className='font-extrabold text-emerald-300 text-[10px] sm:text-[11px]'>
+                      {offer.storeName}:
                     </span>
-                  ) : null}
-                </button>
-              ))}
+                    <span className='font-semibold text-[10px] sm:text-[11px]'>
+                      {offer.title}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
+
+            {marqueePool.length > 1 ? (
+              <div className='ad-marquee-wrap overflow-hidden'>
+                <div dir='ltr' className='ad-marquee-track gap-2 px-2'>
+                  {[...marqueeRowB, ...marqueeRowB].map((offer, idx) => (
+                    <button
+                      key={`${offer.id}-rowB-${idx}`}
+                      type='button'
+                      onClick={() => focusAdById(offer.id)}
+                      title={`${offer.storeName}: ${offer.title}`}
+                      dir='rtl'
+                      className='shrink-0 px-2.5 py-0.5 rounded-full bg-white/[0.04] hover:bg-emerald-500/20 border border-white/10 hover:border-emerald-400/40 text-[11px] text-slate-200 transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap active:scale-[0.98]'
+                    >
+                      <Zap className='w-3 h-3 text-amber-400 shrink-0' />
+                      <span className='font-extrabold text-emerald-300 text-[10px] sm:text-[11px]'>
+                        {offer.storeName}:
+                      </span>
+                      <span className='font-semibold text-[10px] sm:text-[11px]'>
+                        {offer.title}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -1244,10 +1326,16 @@ export default function AdsDirectoryBoard({
             {/* صورة الهيرو كاملة بدون قص */}
             <div className='lg:col-span-5 relative h-52 sm:h-60 rounded-2xl bg-slate-950/90 border border-white/10 flex items-center justify-center p-3 overflow-hidden'>
               {activeHeroAd.images[0] ? (
-                <img
+                <Image
                   src={activeHeroAd.images[0]}
                   alt={activeHeroAd.title}
-                  className='w-full h-full object-contain transition-transform duration-500 hover:scale-105'
+                  width={800}
+                  height={600}
+                  sizes='(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 480px'
+                  priority
+                  decoding='async'
+                  draggable={false}
+                  className='w-full h-full max-w-full max-h-full object-contain select-none will-change-transform transition-transform duration-300 ease-out sm:hover:scale-[1.03]'
                 />
               ) : (
                 <div className='text-center space-y-1 text-slate-400'>
@@ -1847,11 +1935,16 @@ export default function AdsDirectoryBoard({
                           }`}
                         >
                           {currentImg ? (
-                            <img
+                            <Image
                               src={currentImg}
                               alt={ad.title}
+                              width={600}
+                              height={400}
+                              sizes='(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 360px'
                               loading='lazy'
-                              className='w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.03]'
+                              decoding='async'
+                              draggable={false}
+                              className='w-full h-full max-w-full max-h-full object-contain select-none will-change-transform transition-transform duration-300 ease-out sm:group-hover:scale-[1.03]'
                             />
                           ) : (
                             <div className='text-center space-y-1 text-slate-500'>
@@ -1915,11 +2008,16 @@ export default function AdsDirectoryBoard({
                                     : 'border-white/10 opacity-65 hover:opacity-100'
                                 }`}
                               >
-                                <img
+                                <Image
                                   src={imgUrl}
                                   alt={`${ad.title} ${i + 1}`}
+                                  width={600}
+                                  height={400}
+                                  sizes='(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 320px'
                                   loading='lazy'
-                                  className='w-full h-full object-contain'
+                                  decoding='async'
+                                  draggable={false}
+                                  className='w-full h-full max-w-full max-h-full object-contain select-none'
                                 />
                               </button>
                             ))}
@@ -2269,45 +2367,64 @@ export default function AdsDirectoryBoard({
           ) : null}
         </div>
       )}
-
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
       {/* نافذة المعاينة السريعة لإعلان واحد */}
       {quickPeekAd ? (
         <div
           onClick={() => setQuickPeekAdId(null)}
-          className='fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4'
+          className='fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center pt-16 sm:pt-20 pb-3 px-3 sm:p-4'
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className='w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-3xl bg-slate-900 border border-white/15 p-5 sm:p-6 space-y-4 shadow-2xl ad-card-enter'
+            className='w-full max-w-md max-h-[calc(100dvh-5.5rem)] sm:max-h-[calc(100dvh-6.5rem)] overflow-y-auto rounded-2xl bg-slate-900 border border-white/15 p-3 sm:p-4 space-y-2.5 shadow-2xl ad-card-enter'
           >
-            <div className='flex items-start justify-between gap-3 border-b border-white/10 pb-3'>
-              <div>
-                <span className='text-xs font-extrabold text-emerald-300'>
+            <div className='flex items-start justify-between gap-2 border-b border-white/10 pb-2'>
+              <div className='min-w-0'>
+                <span className='text-[10px] font-extrabold text-emerald-300 block break-words'>
                   {quickPeekAd.storeName} • {quickPeekAd.locationText}
                 </span>
-                <h3 className='text-lg sm:text-xl font-black text-white mt-0.5'>
+                <h3 className='text-sm sm:text-base font-black text-white mt-0.5 leading-snug break-words'>
                   {quickPeekAd.title}
                 </h3>
               </div>
               <button
                 type='button'
                 onClick={() => setQuickPeekAdId(null)}
-                className='p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 cursor-pointer'
+                aria-label='إغلاق'
+                className='p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 shrink-0 cursor-pointer transition'
               >
-                <X className='w-4 h-4' />
+                <X className='w-3.5 h-3.5' />
               </button>
             </div>
 
             {quickPeekAd.images.length > 0 ? (
-              <div className='grid grid-cols-1 sm:grid-cols-2 gap-2.5'>
+              <div className='grid grid-cols-2 gap-1.5 sm:gap-2'>
                 {quickPeekAd.images.map((img, i) => (
                   <div
                     key={`${quickPeekAd.id}-peek-${i}`}
-                    className='h-48 rounded-2xl bg-slate-950 border border-white/10 p-2 flex items-center justify-center'
+                    className='h-28 sm:h-32 rounded-xl bg-slate-950 border border-white/10 p-1.5 flex items-center justify-center overflow-hidden'
                   >
-                    <img
+                    <Image
                       src={img}
                       alt={`${quickPeekAd.title} ${i + 1}`}
+                      width={600}
+                      height={400}
+                      loading={i === 0 ? 'eager' : 'lazy'}
+                      decoding='async'
+                      draggable={false}
                       className='w-full h-full object-contain'
                     />
                   </div>
@@ -2316,51 +2433,51 @@ export default function AdsDirectoryBoard({
             ) : null}
 
             {quickPeekAd.description ? (
-              <p className='text-sm text-slate-200 leading-relaxed'>
+              <p className='text-[11px] sm:text-xs text-slate-200 leading-relaxed break-words'>
                 {quickPeekAd.description}
               </p>
             ) : null}
 
-            <div className='flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/10'>
-              <div className='flex items-center gap-2'>
+            <div className='flex flex-wrap items-center justify-between gap-1.5 pt-2 border-t border-white/10'>
+              <div className='flex items-center gap-1.5'>
                 <button
                   type='button'
                   onClick={() => void handleLikeAd(quickPeekAd)}
-                  className='px-3 py-2 rounded-xl text-xs font-bold bg-rose-500/20 border border-rose-400/35 text-rose-200 cursor-pointer'
+                  className='px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold bg-rose-500/20 border border-rose-400/35 text-rose-200 cursor-pointer transition'
                 >
                   إعجاب ({quickPeekAd.likesCount})
                 </button>
                 <button
                   type='button'
                   onClick={() => toggleFavorite(quickPeekAd)}
-                  className='px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/20 border border-amber-400/35 text-amber-200 cursor-pointer'
+                  className='px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold bg-amber-500/20 border border-amber-400/35 text-amber-200 cursor-pointer transition'
                 >
                   {favoriteIds.includes(quickPeekAd.id)
-                    ? 'محفوظ في المفضلة'
-                    : 'أضف للمفضلة'}
+                    ? 'في المفضلة'
+                    : 'للمفضلة'}
                 </button>
               </div>
 
-              <div className='flex items-center gap-2'>
+              <div className='flex items-center gap-1.5'>
                 {buildWhatsappHref(quickPeekAd) ? (
                   <a
                     href={buildWhatsappHref(quickPeekAd) || '#'}
                     target='_blank'
                     rel='noopener noreferrer'
                     onClick={() => void recordMetric(quickPeekAd.id, 'click')}
-                    className='px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white inline-flex items-center gap-1.5'
+                    className='px-2.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white inline-flex items-center gap-1 transition'
                   >
-                    <MessageCircle className='w-4 h-4' />
-                    <span>تواصل واتساب</span>
+                    <MessageCircle className='w-3 h-3' />
+                    <span>واتساب</span>
                   </a>
                 ) : null}
                 {quickPeekAd.phone ? (
                   <a
                     href={`tel:${quickPeekAd.phone}`}
                     onClick={() => void recordMetric(quickPeekAd.id, 'click')}
-                    className='px-4 py-2 rounded-xl text-xs font-extrabold bg-white/10 hover:bg-white/15 text-white inline-flex items-center gap-1.5'
+                    className='px-2.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-extrabold bg-white/10 hover:bg-white/15 text-white inline-flex items-center gap-1 transition'
                   >
-                    <Phone className='w-4 h-4 text-emerald-300' />
+                    <Phone className='w-3 h-3 text-emerald-300' />
                     <span>اتصال</span>
                   </a>
                 ) : null}
@@ -2369,75 +2486,95 @@ export default function AdsDirectoryBoard({
           </div>
         </div>
       ) : null}
-
+      {/* =================== */}
+      {/* =================== */}
+      {/* =================== */}
+      {/* =================== */}
+      {/* =================== */}
+      {/* =================== */}
+      {/* =================== */}
+      {/* =================== */}
+      {/* =================== */}
+      {/* =================== */}
+      {/* =================== */}
+      {/* =================== */}
+      {/* =================== */}
+      {/* =================== */}
       {/* نافذة المقارنة السريعة بين الإعلانات المختارة */}
       {compareOpen && compareAds.length > 0 ? (
         <div
           onClick={() => setCompareOpen(false)}
-          className='fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4'
+          className='fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center pt-16 sm:pt-20 pb-3 px-3 sm:p-4'
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className='w-full max-w-4xl max-h-[88vh] overflow-y-auto rounded-3xl bg-slate-900 border border-white/15 p-5 sm:p-6 space-y-4 shadow-2xl ad-card-enter'
+            className='w-full max-w-lg sm:max-w-3xl max-h-[calc(100dvh-5.5rem)] sm:max-h-[calc(100dvh-6.5rem)] overflow-y-auto rounded-2xl bg-slate-900 border border-white/15 p-3 sm:p-4 space-y-2.5 shadow-2xl ad-card-enter'
           >
-            <div className='flex items-center justify-between border-b border-white/10 pb-3'>
-              <div className='flex items-center gap-2'>
-                <Scale className='w-5 h-5 text-sky-400' />
-                <h3 className='text-base sm:text-lg font-black text-white'>
-                  مقارنة سريعة بين العروض ({compareAds.length})
+            <div className='flex items-center justify-between gap-2 border-b border-white/10 pb-2'>
+              <div className='flex items-center gap-1.5 min-w-0'>
+                <Scale className='w-4 h-4 text-sky-400 shrink-0' />
+                <h3 className='text-xs sm:text-sm font-black text-white leading-snug break-words'>
+                  مقارنة سريعة ({compareAds.length})
                 </h3>
               </div>
-              <div className='flex items-center gap-2'>
+              <div className='flex items-center gap-1.5 shrink-0'>
                 <button
                   type='button'
                   onClick={() => {
                     setCompareIds([]);
                     setCompareOpen(false);
                   }}
-                  className='px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500/20 text-rose-200 cursor-pointer'
+                  className='px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 cursor-pointer transition'
                 >
                   مسح الكل
                 </button>
                 <button
                   type='button'
                   onClick={() => setCompareOpen(false)}
-                  className='p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 cursor-pointer'
+                  aria-label='إغلاق'
+                  className='p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 cursor-pointer transition'
                 >
-                  <X className='w-4 h-4' />
+                  <X className='w-3.5 h-3.5' />
                 </button>
               </div>
             </div>
 
-            <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5'>
+            <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-2.5'>
               {compareAds.map((cAd) => (
                 <div
                   key={cAd.id}
-                  className='rounded-2xl bg-slate-950/90 border border-white/10 p-3.5 flex flex-col justify-between space-y-3'
+                  className='rounded-xl bg-slate-950/90 border border-white/10 p-2.5 flex flex-col justify-between space-y-2'
                 >
-                  <div className='space-y-2'>
-                    <div className='h-32 rounded-xl bg-slate-900 border border-white/10 p-2 flex items-center justify-center'>
+                  <div className='space-y-1.5 min-w-0'>
+                    <div className='h-24 sm:h-28 rounded-lg bg-slate-900 border border-white/10 p-1.5 flex items-center justify-center overflow-hidden'>
                       {cAd.images[0] ? (
-                        <img
+                        <Image
                           src={cAd.images[0]}
                           alt={cAd.title}
-                          className='w-full h-full object-contain'
+                          width={600}
+                          height={400}
+                          sizes='(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 260px'
+                          loading='lazy'
+                          decoding='async'
+                          draggable={false}
+                          className='w-full h-full max-w-full max-h-full object-contain select-none'
                         />
                       ) : (
-                        <span className='text-xs text-slate-500'>
+                        <span className='text-[10px] text-slate-500'>
                           بدون صورة
                         </span>
                       )}
                     </div>
-                    <div className='text-xs font-extrabold text-emerald-300'>
+                    <div className='text-[10px] font-extrabold text-emerald-300 break-words leading-snug'>
                       {cAd.storeName}
                     </div>
-                    <h4 className='text-sm font-black text-white'>
+                    <h4 className='text-xs font-black text-white break-words leading-snug'>
                       {cAd.title}
                     </h4>
-                    <p className='text-xs text-slate-400 line-clamp-2'>
+                    <p className='text-[11px] text-slate-300 break-words leading-relaxed'>
                       {cAd.description || cAd.locationText}
                     </p>
-                    <div className='text-[11px] text-slate-300 flex items-center justify-between pt-1'>
+                    <div className='text-[10px] text-slate-400 flex flex-wrap items-center justify-between gap-1 pt-0.5'>
                       <span>إعجاب: {cAd.likesCount}</span>
                       <span>تعليق: {cAd.commentsCount}</span>
                     </div>
@@ -2450,7 +2587,7 @@ export default function AdsDirectoryBoard({
                         target='_blank'
                         rel='noopener noreferrer'
                         onClick={() => void recordMetric(cAd.id, 'click')}
-                        className='flex-1 py-1.5 rounded-xl text-center text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white'
+                        className='flex-1 py-1 px-2 rounded-lg text-center text-[10px] sm:text-[11px] font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white transition'
                       >
                         واتساب
                       </a>
@@ -2458,7 +2595,7 @@ export default function AdsDirectoryBoard({
                     <button
                       type='button'
                       onClick={() => toggleCompareAd(cAd.id)}
-                      className='px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/15 text-slate-200 cursor-pointer'
+                      className='px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold bg-white/10 hover:bg-white/15 text-slate-200 cursor-pointer transition'
                     >
                       إزالة
                     </button>
@@ -2469,6 +2606,16 @@ export default function AdsDirectoryBoard({
           </div>
         </div>
       ) : null}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
     </section>
   );
 }

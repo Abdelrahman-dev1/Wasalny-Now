@@ -26,6 +26,14 @@ const DEFAULT_BOT_USERNAME = 'WasalnyNowEgypt_bot';
 function generateShortToken(): string {
   if (
     typeof crypto !== 'undefined' &&
+    typeof crypto.getRandomValues === 'function'
+  ) {
+    const arr = new Uint8Array(6);
+    crypto.getRandomValues(arr);
+    return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  if (
+    typeof crypto !== 'undefined' &&
     typeof crypto.randomUUID === 'function'
   ) {
     return crypto.randomUUID().replace(/-/g, '').slice(0, 12);
@@ -50,10 +58,13 @@ export function TelegramConnectBanner({
   const [copiedLink, setCopiedLink] = useState(false);
 
   const loadTelegramStatus = useCallback(
-    async (silent = false) => {
-      if (!silent) {
+    async ({
+      showFeedback = false,
+      showSpinner = true,
+    }: { showFeedback?: boolean; showSpinner?: boolean } = {}) => {
+      if (showSpinner) {
         setLoading(true);
-      } else {
+      } else if (showFeedback) {
         setChecking(true);
         setFeedbackMsg(null);
       }
@@ -65,6 +76,12 @@ export function TelegramConnectBanner({
         const currentAuthId = authData?.user?.id || null;
 
         if (authErr || !currentAuthId) {
+          if (authErr) {
+            console.error(
+              '[TelegramConnectBanner] auth.getUser error:',
+              authErr,
+            );
+          }
           setVerifiedUserId(null);
           return;
         }
@@ -83,7 +100,11 @@ export function TelegramConnectBanner({
           .maybeSingle();
 
         if (profErr) {
-          if (silent) {
+          console.error(
+            '[TelegramConnectBanner] profiles select error:',
+            profErr,
+          );
+          if (showFeedback) {
             setFeedbackMsg('تعذر قراءة حالة الربط من قاعدة البيانات.');
           }
           return;
@@ -108,20 +129,26 @@ export function TelegramConnectBanner({
             .update({ telegram_connect_token: newToken })
             .eq('id', currentAuthId);
 
-          if (!tokenErr) {
+          if (tokenErr) {
+            console.error(
+              '[TelegramConnectBanner] token update error:',
+              tokenErr,
+            );
+          } else {
             activeToken = newToken;
           }
         }
 
         setConnectToken(activeToken);
 
-        if (silent) {
+        if (showFeedback) {
           setFeedbackMsg(
             'لم يكتمل الربط بعد — تأكد من فتح البوت في تليجرام والضغط على Start.',
           );
         }
-      } catch {
-        if (silent) {
+      } catch (err) {
+        console.error('[TelegramConnectBanner] unexpected error:', err);
+        if (showFeedback) {
           setFeedbackMsg('حدث خطأ مؤقت أثناء التحقق من حالة الربط.');
         }
       } finally {
@@ -133,7 +160,7 @@ export function TelegramConnectBanner({
   );
 
   useEffect(() => {
-    void loadTelegramStatus(false);
+    void loadTelegramStatus({ showFeedback: false, showSpinner: true });
   }, [loadTelegramStatus]);
 
   // متابعة فورية عبر Realtime عند ربط الحساب من بوت تليجرام
@@ -152,6 +179,7 @@ export function TelegramConnectBanner({
           filter: `id=eq.${verifiedUserId}`,
         },
         (payload) => {
+          console.log('[TelegramConnectBanner] Realtime payload:', payload.new);
           const nextRow = payload.new as {
             telegram_chat_id?: string | null;
             telegram_username?: string | null;
@@ -170,20 +198,27 @@ export function TelegramConnectBanner({
           }
         },
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.error(
+            '[TelegramConnectBanner] Realtime channel status:',
+            status,
+          );
+        }
+      });
 
     return () => {
       void supabase.removeChannel(channel);
     };
   }, [verifiedUserId]);
 
-  // تحديث تلقائي عند عودة العميل من تطبيق تليجرام إلى المتصفح
+  // تحديث صامت عند العودة من تليجرام للمتصفح
   useEffect(() => {
     if (isLinked || !verifiedUserId) return;
 
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === 'visible') {
-        void loadTelegramStatus(true);
+        void loadTelegramStatus({ showFeedback: false, showSpinner: false });
       }
     };
 
@@ -244,6 +279,7 @@ export function TelegramConnectBanner({
         setTelegramUsername(null);
         setConnectToken(freshToken);
       } else {
+        console.error('[TelegramConnectBanner] unlink error:', error);
         setFeedbackMsg('تعذر فصل حساب تليجرام حالياً.');
       }
     } finally {
@@ -340,7 +376,12 @@ export function TelegramConnectBanner({
 
           <button
             type='button'
-            onClick={() => void loadTelegramStatus(true)}
+            onClick={() =>
+              void loadTelegramStatus({
+                showFeedback: true,
+                showSpinner: false,
+              })
+            }
             disabled={checking}
             title='تحديث حالة الربط بعد الضغط على Start في تليجرام'
             className='px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-slate-200 inline-flex items-center gap-1 cursor-pointer transition disabled:opacity-50'

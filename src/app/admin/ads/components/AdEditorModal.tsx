@@ -1,4 +1,5 @@
 'use client';
+import Image from 'next/image';
 
 import React, { useEffect, useState, type FormEvent } from 'react';
 import {
@@ -695,26 +696,26 @@ export default function AdEditorModal({
                 </div>
 
                 <div className='grid grid-cols-1 sm:grid-cols-2 gap-2.5'>
-                  <div className='space-y-1'>
-                    <label className='text-[10px] text-slate-400'>
+                  <div className='space-y-1 min-w-0'>
+                    <label className='text-[10px] text-slate-300'>
                       بداية الاشتراك
                     </label>
                     <input
                       type='datetime-local'
                       value={startsAtLocal}
                       onChange={(e) => setStartsAtLocal(e.target.value)}
-                      className='w-full px-3 py-1.5 rounded-xl bg-slate-900 border border-white/10 text-xs text-white'
+                      className='w-full min-w-0 px-3 py-1.5 rounded-xl bg-slate-800 border border-white/15 text-xs text-white focus:outline-none focus:border-emerald-400/60 [color-scheme:dark]'
                     />
                   </div>
-                  <div className='space-y-1'>
-                    <label className='text-[10px] text-slate-400'>
+                  <div className='space-y-1 min-w-0'>
+                    <label className='text-[10px] text-slate-300'>
                       نهاية الاشتراك
                     </label>
                     <input
                       type='datetime-local'
                       value={endsAtLocal}
                       onChange={(e) => setEndsAtLocal(e.target.value)}
-                      className='w-full px-3 py-1.5 rounded-xl bg-slate-900 border border-white/10 text-xs text-white'
+                      className='w-full min-w-0 px-3 py-1.5 rounded-xl bg-slate-800 border border-white/15 text-xs text-white focus:outline-none focus:border-emerald-400/60 [color-scheme:dark]'
                     />
                   </div>
                 </div>
@@ -841,14 +842,14 @@ export default function AdEditorModal({
                   )}
 
                   <div className='space-y-1'>
-                    <label className='text-[10px] text-slate-400'>
+                    <label className='text-[10px] text-slate-300'>
                       موعد سداد المتبقي
                     </label>
                     <input
                       type='date'
                       value={paymentDueDate}
                       onChange={(e) => setPaymentDueDate(e.target.value)}
-                      className='w-full px-3 py-1.5 rounded-xl bg-slate-900 border border-white/10 text-xs text-white'
+                      className='w-full px-3 py-1.5 rounded-xl bg-slate-800 border border-white/15 text-xs text-white focus:outline-none focus:border-emerald-400/60 [color-scheme:dark]'
                     />
                   </div>
                 </div>
@@ -871,14 +872,14 @@ export default function AdEditorModal({
                         type='datetime-local'
                         value={reminderAtLocal}
                         onChange={(e) => setReminderAtLocal(e.target.value)}
-                        className='px-3 py-1.5 rounded-xl bg-slate-900 border border-white/10 text-xs text-white'
+                        className='w-full min-w-0 px-3 py-1.5 rounded-xl bg-slate-800 border border-white/15 text-xs text-white focus:outline-none focus:border-emerald-400/60 [color-scheme:dark]'
                       />
                       <input
                         type='text'
                         value={reminderNote}
                         onChange={(e) => setReminderNote(e.target.value)}
                         placeholder='ملاحظة التذكير...'
-                        className='px-3 py-1.5 rounded-xl bg-slate-900 border border-white/10 text-xs text-white'
+                        className='w-full min-w-0 px-3 py-1.5 rounded-xl bg-slate-800 border border-white/15 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-400/60'
                       />
                     </div>
                   ) : null}
@@ -1081,50 +1082,54 @@ export default function AdEditorModal({
             </div>
 
             {/* العمود الأيسر: المعاينة المباشرة قبل الحفظ (5 أعمدة) */}
-            <div className='lg:col-span-5 space-y-3'>
-              <div className='rounded-2xl bg-slate-950/65 border border-white/10 p-4 space-y-3 sticky top-3'>
-                <div className='flex items-center justify-between'>
-                  <span className='text-xs font-extrabold text-blue-200 inline-flex items-center gap-1.5'>
-                    <Eye className='w-4 h-4 text-blue-400' />
-                    <span>معاينة مباشرة لشكل الإعلان</span>
+            <div className='lg:col-span-5 space-y-2.5 min-w-0'>
+              <div className='rounded-2xl bg-slate-950/65 border border-white/10 p-3 sm:p-3.5 space-y-2.5 lg:sticky lg:top-3 min-w-0'>
+                <div className='flex items-center justify-between gap-2 min-w-0'>
+                  <span className='text-[11px] sm:text-xs font-extrabold text-blue-200 inline-flex items-center gap-1.5 min-w-0'>
+                    <Eye className='w-3.5 h-3.5 text-blue-400 shrink-0' />
+                    <span className='truncate'>معاينة مباشرة لشكل الإعلان</span>
                   </span>
-                  <span className='text-[10px] px-2 py-0.5 rounded-full bg-white/[0.06] text-slate-300'>
+                  <span className='text-[9px] sm:text-[10px] px-2 py-0.5 rounded-full bg-white/[0.06] text-slate-300 shrink-0 whitespace-nowrap'>
                     {planCfg.labelAr}
                   </span>
                 </div>
 
                 {/* بطاقة المعاينة */}
-                <div className='rounded-2xl bg-slate-900/90 border border-white/10 overflow-hidden shadow-lg'>
-                  <div className='relative h-44 bg-slate-950 flex items-center justify-center'>
+                <div className='rounded-xl bg-slate-900/90 border border-white/10 overflow-hidden shadow-md min-w-0'>
+                  <div className='relative h-32 sm:h-36 bg-slate-950/90 flex items-center justify-center overflow-hidden p-1.5'>
                     {currentPreviewImg ? (
-                      <img
+                      <Image
+                        key={`${currentPreviewImg.url}-${previewImgIdx}`}
                         src={currentPreviewImg.url}
                         alt={previewCampaignObj.title}
-                        className='w-full h-full object-cover'
+                        fill
+                        sizes='(max-width: 640px) 100vw, (max-width: 1024px) 100vw, 420px'
+                        className='object-contain p-1.5 transition-opacity duration-300'
                       />
                     ) : (
-                      <span className='text-xs text-slate-500'>
+                      <span className='text-[11px] text-slate-500 text-center px-2 break-words'>
                         معاينة صورة المنتج (تظهر واضحة بعد الرفع)
                       </span>
                     )}
 
                     {promoBadge ? (
-                      <span className='absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold shadow'>
+                      <span className='pointer-events-none absolute top-2 right-2 z-10 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] sm:text-[10px] font-extrabold shadow max-w-[75%] truncate'>
                         {promoBadge}
                       </span>
                     ) : null}
 
                     {images.length > 1 ? (
-                      <div className='absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1'>
+                      <div className='absolute bottom-1.5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-black/45'>
                         {images.map((_, i) => (
                           <button
                             key={i}
                             type='button'
                             onClick={() => setPreviewImgIdx(i)}
+                            aria-label={`صورة ${i + 1}`}
                             className={`h-1.5 rounded-full transition-all cursor-pointer ${
                               i === previewImgIdx
-                                ? 'w-4 bg-white'
-                                : 'w-1.5 bg-white/45'
+                                ? 'w-3.5 bg-white'
+                                : 'w-1.5 bg-white/45 hover:bg-white/75'
                             }`}
                           />
                         ))}
@@ -1132,53 +1137,55 @@ export default function AdEditorModal({
                     ) : null}
                   </div>
 
-                  <div className='p-3.5 space-y-2'>
-                    <div className='flex items-center justify-between gap-2'>
-                      <h4 className='text-sm font-black text-white'>
+                  <div className='p-2.5 sm:p-3 space-y-1.5 min-w-0'>
+                    <div className='flex items-start justify-between gap-2 min-w-0'>
+                      <h4 className='text-xs sm:text-[13px] font-black text-white leading-snug break-words min-w-0'>
                         {previewCampaignObj.title}
                       </h4>
-                      <span className='text-[11px] font-bold text-emerald-300 shrink-0'>
+                      <span className='text-[10px] font-bold text-emerald-300 shrink-0 whitespace-nowrap'>
                         {previewSubObj.store_name}
                       </span>
                     </div>
 
-                    <p className='text-xs text-slate-300 leading-relaxed'>
+                    <p className='text-[11px] text-slate-300 leading-relaxed break-words whitespace-pre-line'>
                       {previewCampaignObj.hook_body}
                     </p>
 
-                    <div className='text-[11px] text-slate-400 flex items-center gap-1'>
+                    <div className='text-[10px] text-slate-400 flex items-start gap-1 leading-snug min-w-0'>
                       {locationType === 'online' ? (
                         <>
-                          <Globe className='w-3.5 h-3.5 text-blue-400' />
-                          <span>
+                          <Globe className='w-3 h-3 text-blue-400 shrink-0 mt-0.5' />
+                          <span className='break-words min-w-0'>
                             أونلاين • {addressDetails || 'توصيل محلي'}
                           </span>
                         </>
                       ) : (
                         <>
-                          <MapPin className='w-3.5 h-3.5 text-emerald-400' />
-                          <span>{addressDetails || 'داخل القرية'}</span>
+                          <MapPin className='w-3 h-3 text-emerald-400 shrink-0 mt-0.5' />
+                          <span className='break-words min-w-0'>
+                            {addressDetails || 'داخل القرية'}
+                          </span>
                         </>
                       )}
                     </div>
 
-                    <div className='pt-2 border-t border-white/10 flex items-center gap-2'>
+                    <div className='pt-1.5 border-t border-white/10 flex items-center gap-1.5 min-w-0'>
                       {previewWaUrl ? (
                         <a
                           href={previewWaUrl}
                           target='_blank'
                           rel='noopener noreferrer'
-                          className='flex-1 py-2 px-3 rounded-xl bg-emerald-600/25 border border-emerald-500/40 text-emerald-200 text-xs font-extrabold inline-flex items-center justify-center gap-1.5'
+                          className='flex-1 min-w-0 py-1.5 px-2.5 rounded-lg bg-emerald-600/25 border border-emerald-500/40 text-emerald-200 text-[11px] font-extrabold inline-flex items-center justify-center gap-1 whitespace-nowrap'
                         >
-                          <MessageCircle className='w-3.5 h-3.5' />
-                          <span>واتساب (وصلني ناو)</span>
+                          <MessageCircle className='w-3 h-3 shrink-0' />
+                          <span className='truncate'>واتساب (وصلني ناو)</span>
                         </a>
                       ) : null}
                       <a
                         href={`tel:${previewCampaignObj.contact_phone}`}
-                        className='py-2 px-3 rounded-xl bg-blue-600/20 border border-blue-500/35 text-blue-200 text-xs font-extrabold inline-flex items-center justify-center gap-1'
+                        className='py-1.5 px-2.5 rounded-lg bg-blue-600/20 border border-blue-500/35 text-blue-200 text-[11px] font-extrabold inline-flex items-center justify-center gap-1 shrink-0 whitespace-nowrap'
                       >
-                        <Phone className='w-3.5 h-3.5' />
+                        <Phone className='w-3 h-3 shrink-0' />
                         <span>اتصال</span>
                       </a>
                     </div>

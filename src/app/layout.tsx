@@ -21,7 +21,7 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: `${SITE_CONFIG.name} | Local Dispatch & Mobility`,
+  title: `${SITE_CONFIG.name} | للتوصيل والنقل الذكي`,
   description: 'منصة التوصيل المحلية للقرى والمناطق بسرعة وأمان وتنظيم واضح.',
   manifest: '/manifest.json',
 };
