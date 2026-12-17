@@ -293,15 +293,15 @@ export function TelegramConnectBanner({
     if (compact) return null;
 
     return (
-      <div className='rounded-2xl border border-emerald-500/35 bg-emerald-950/30 p-3.5 text-xs text-emerald-200 flex flex-wrap items-center justify-between gap-2.5'>
-        <div className='flex items-center gap-2 font-bold'>
-          <CheckCircle2 className='w-4 h-4 text-emerald-400 shrink-0' />
-          <span>
-            حساب تليجرام مربوط بنجاح
+      <div className='rounded-xl border border-emerald-500/35 bg-emerald-950/30 px-3 py-2 text-[11px] sm:text-xs text-emerald-200 flex flex-wrap items-center justify-between gap-2 min-w-0'>
+        <div className='flex items-center gap-1.5 font-bold min-w-0'>
+          <CheckCircle2 className='w-3.5 h-3.5 text-emerald-400 shrink-0' />
+          <span className='truncate'>
+            تليجرام مربوط
             {telegramUsername
               ? ` (@${String(telegramUsername).replace(/^@+/, '')})`
               : ''}{' '}
-            — ستصلك إشعارات القبول والتذكير مباشرة.
+            — إشعارات القبول والتذكير مفعّلة.
           </span>
         </div>
 
@@ -309,10 +309,10 @@ export function TelegramConnectBanner({
           type='button'
           onClick={() => void handleUnlink()}
           disabled={unlinking}
-          className='px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-300 inline-flex items-center gap-1 cursor-pointer transition disabled:opacity-50'
+          className='px-2 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-[10px] sm:text-[11px] font-bold text-slate-300 inline-flex items-center gap-1 cursor-pointer transition disabled:opacity-50 shrink-0 whitespace-nowrap'
         >
-          <Unlink className='w-3 h-3 text-rose-300' />
-          <span>{unlinking ? 'جاري الفصل...' : 'فصل / تغيير الحساب'}</span>
+          <Unlink className='w-3 h-3 text-rose-300 shrink-0' />
+          <span>{unlinking ? 'فصل...' : 'فصل الحساب'}</span>
         </button>
       </div>
     );
@@ -325,37 +325,39 @@ export function TelegramConnectBanner({
 
   return (
     <div
-      className={`rounded-2xl border border-sky-400/35 bg-slate-900/90 text-slate-200 flex flex-col gap-2.5 ${
-        compact ? 'p-3.5 text-xs' : 'p-4 text-xs sm:text-sm'
+      className={`rounded-xl border border-sky-400/35 bg-slate-900/90 text-slate-200 flex flex-col gap-2 min-w-0 ${
+        compact
+          ? 'px-3 py-2 text-[11px]'
+          : 'px-3 py-2.5 sm:p-3 text-[11px] sm:text-xs'
       }`}
     >
-      <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-3'>
-        <div className='space-y-1'>
-          <div className='flex items-center gap-2 font-extrabold text-sky-200'>
-            <Send className='w-4 h-4 text-sky-400 shrink-0' />
-            <span>
+      <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-w-0'>
+        <div className='space-y-0.5 min-w-0'>
+          <div className='flex items-center gap-1.5 font-extrabold text-sky-200 min-w-0'>
+            <Send className='w-3.5 h-3.5 text-sky-400 shrink-0' />
+            <span className='truncate'>
               {compact
-                ? 'اربط تليجرام عشان تقدر تقفل الصفحة براحتك'
-                : 'اربط حسابك بتليجرام لاستقبال إشعارات القبول والتذكير'}
+                ? 'اربط تليجرام لإشعارات القبول والعودة'
+                : 'اربط تليجرام لاستقبال إشعارات القبول والتذكير'}
             </span>
           </div>
-          <p className='text-[11px] text-slate-400 leading-relaxed'>
+          <p className='text-[10px] sm:text-[11px] text-slate-400 leading-snug'>
             {compact
-              ? 'أول ما سائق يقبل طلبك هيوصلك إشعار خاص على تليجرام فيه رابط العودة المباشر.'
-              : 'افتح البوت في تليجرام واضغط Start، ثم ارجع هنا وسيتم تأكيد الربط تلقائياً.'}
+              ? 'يصلك إشعار فوري عند قبول الطلب مع رابط العودة.'
+              : 'افتح البوت واضغط Start، ثم ارجع ليتم التأكيد تلقائياً.'}
           </p>
         </div>
 
-        <div className='flex flex-wrap items-center gap-2 shrink-0'>
+        <div className='flex items-center gap-1.5 shrink-0'>
           {connectUrl ? (
             <a
               href={connectUrl}
               target='_blank'
               rel='noopener noreferrer'
-              className='px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs inline-flex items-center gap-1.5 transition'
+              className='flex-1 sm:flex-initial justify-center px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-[11px] inline-flex items-center gap-1 transition whitespace-nowrap'
             >
-              <CheckCircle2 className='w-3.5 h-3.5' />
-              <span>ربط تليجرام الآن</span>
+              <CheckCircle2 className='w-3.5 h-3.5 shrink-0' />
+              <span>ربط تليجرام</span>
             </a>
           ) : null}
 
@@ -364,7 +366,8 @@ export function TelegramConnectBanner({
               type='button'
               onClick={() => void handleCopyLink()}
               title='نسخ رابط الربط'
-              className='p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer transition'
+              aria-label='نسخ رابط الربط'
+              className='p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer transition shrink-0'
             >
               {copiedLink ? (
                 <Check className='w-3.5 h-3.5 text-emerald-400' />
@@ -384,19 +387,20 @@ export function TelegramConnectBanner({
             }
             disabled={checking}
             title='تحديث حالة الربط بعد الضغط على Start في تليجرام'
-            className='px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-slate-200 inline-flex items-center gap-1 cursor-pointer transition disabled:opacity-50'
+            className='px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] sm:text-[11px] font-bold text-slate-200 inline-flex items-center gap-1 cursor-pointer transition disabled:opacity-50 shrink-0 whitespace-nowrap'
           >
             <RefreshCw
-              className={`w-3.5 h-3.5 text-sky-300 ${checking ? 'animate-spin' : ''}`}
+              className={`w-3 h-3 text-sky-300 shrink-0 ${checking ? 'animate-spin' : ''}`}
             />
-            <span>{checking ? 'جاري التحقق...' : 'تحديث'}</span>
+            <span>{checking ? 'تحقق...' : 'تحديث'}</span>
           </button>
 
           <button
             type='button'
             onClick={handleClose}
             title='إغلاق التنبيه مؤقتاً'
-            className='p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer transition'
+            aria-label='إغلاق التنبيه مؤقتاً'
+            className='p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer transition shrink-0'
           >
             <X className='w-3.5 h-3.5' />
           </button>
@@ -404,9 +408,9 @@ export function TelegramConnectBanner({
       </div>
 
       {feedbackMsg ? (
-        <div className='rounded-xl bg-amber-500/10 border border-amber-400/30 px-3 py-2 text-[11px] font-semibold text-amber-200 flex items-center gap-1.5'>
+        <div className='rounded-lg bg-amber-500/10 border border-amber-400/30 px-2.5 py-1.5 text-[10px] sm:text-[11px] font-semibold text-amber-200 flex items-center gap-1.5 min-w-0'>
           <AlertCircle className='w-3.5 h-3.5 text-amber-300 shrink-0' />
-          <span>{feedbackMsg}</span>
+          <span className='break-words min-w-0'>{feedbackMsg}</span>
         </div>
       ) : null}
     </div>

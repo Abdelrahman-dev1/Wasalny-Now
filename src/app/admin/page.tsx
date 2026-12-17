@@ -64,12 +64,11 @@ export default function AdminOverviewPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-
   // فتح/غلق أقسام البوكسات (مفيدة جداً في الموبايل لتقليل السكرول)
   const [openSections, setOpenSections] = useState({
-    core: true,
-    typesAndStatus: true,
-    detailsBreakdown: true,
+    core: false,
+    typesAndStatus: false,
+    detailsBreakdown: false,
   });
 
   const toggleSection = (key: keyof typeof openSections) => {
@@ -278,69 +277,92 @@ export default function AdminOverviewPage() {
         {/* إضاءة خلفية ناعمة جداً لإعطاء عمق بصري */}
         <div className='pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-emerald-500/10 blur-3xl' />
         <div className='pointer-events-none absolute -bottom-24 -left-24 w-64 h-64 rounded-full bg-blue-500/10 blur-3xl' />
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
 
-        <div className='relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5'>
+        <div className='relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-5'>
+          {/* ================== */}
+          {/* ================== */}
+          {/* ================== */}
           {/* القسم الأيمن: الترحيب والحالة (الهوية الأساسية) */}
-          <div className='flex items-start sm:items-center gap-4'>
-            <div className='w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-teal-500/5 border border-emerald-400/25 flex items-center justify-center shrink-0 shadow-inner'>
-              <Activity className='w-6 h-6 text-emerald-400' />
+          <div className='flex items-start sm:items-center gap-2.5 sm:gap-4 min-w-0'>
+            <div className='w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-br from-emerald-500/20 to-teal-500/5 border border-emerald-400/25 flex items-center justify-center shrink-0 shadow-inner mt-0.5 sm:mt-0'>
+              <Activity className='w-4 h-4 sm:w-6 sm:h-6 text-emerald-400 animate-pulse drop-shadow-[0_0_8px_rgba(52,211,153,0.45)]' />
             </div>
 
-            <div className='space-y-1.5 min-w-0'>
-              <div className='flex flex-wrap items-center gap-2.5'>
+            <div className='space-y-1 sm:space-y-1.5 min-w-0 flex-1'>
+              <div className='flex items-center justify-between sm:justify-start gap-2'>
                 <h1
                   dir='ltr'
-                  className='text-xl sm:text-2xl font-black text-white tracking-tight truncate'
+                  className='text-sm sm:text-2xl font-black text-white tracking-tight leading-snug min-w-0'
                 >
-                  Welcome back,{' '}
-                  <span className='bg-gradient-to-r from-emerald-300 via-teal-300 to-cyan-300 bg-clip-text text-transparent'>
+                  <span className='block text-[10px] sm:text-base font-bold text-slate-400 leading-none mb-0.5 sm:mb-1'>
+                    Welcome back,
+                  </span>
+                  <span className='block text-sm sm:text-2xl leading-tight bg-gradient-to-r from-emerald-300 via-teal-300 to-cyan-300 bg-clip-text text-transparent break-words'>
                     {adminProfile.fullName}
                   </span>
                 </h1>
 
                 {/* شارة الحالة الحية مدمجة بجانب الاسم */}
-                <span className='inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-bold text-emerald-300'>
-                  <span className='relative flex h-2 w-2'>
+                <span className='inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[10px] sm:text-[11px] font-bold text-emerald-300 shrink-0 self-start sm:self-center'>
+                  <span className='relative flex h-1.5 w-1.5 sm:h-2 sm:w-2'>
                     <span className='animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75' />
-                    <span className='relative inline-flex rounded-full h-2 w-2 bg-emerald-400' />
+                    <span className='relative inline-flex rounded-full h-1.5 w-1.5 sm:h-2 sm:w-2 bg-emerald-400' />
                   </span>
                   مباشر
                 </span>
               </div>
 
-              <p className='text-xs sm:text-sm text-slate-400 leading-relaxed'>
+              <p className='text-[11px] sm:text-sm text-slate-400 leading-snug sm:leading-relaxed'>
                 متابعة فورية لحركة الرحلات، حالة الأسطول، وتغطية القرى.
               </p>
             </div>
           </div>
+          {/* ================== */}
+          {/* ================== */}
+          {/* ================== */}
+          {/* ================== */}
 
           {/* القسم الأيسر: أزرار الإجراءات السريعة */}
-          <div className='flex items-center gap-2.5 self-start lg:self-center shrink-0'>
+          <div className='grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-2.5 w-full sm:w-auto lg:self-center shrink-0 pt-0.5 sm:pt-0'>
             <button
               type='button'
               onClick={() => void loadOverview(true)}
               disabled={refreshing}
               title='تحديث البيانات'
-              className='h-10 px-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] active:scale-[0.98] border border-white/10 text-xs font-bold text-slate-200 inline-flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50'
+              className='h-8 sm:h-10 px-2.5 sm:px-3.5 rounded-lg sm:rounded-xl bg-white/[0.04] hover:bg-white/[0.09] active:scale-[0.98] border border-white/10 text-[11px] sm:text-xs font-bold text-slate-200 inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer disabled:opacity-50'
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 text-slate-300 shrink-0 ${
+                className={`w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-300 shrink-0 ${
                   refreshing ? 'animate-spin text-emerald-400' : ''
                 }`}
               />
-              <span>{refreshing ? 'جاري التحديث...' : 'تحديث'}</span>
+              <span className='truncate'>
+                {refreshing ? 'جاري التحديث...' : 'تحديث'}
+              </span>
             </button>
 
             <Link
               href='/admin/rides'
-              className='h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white text-xs font-extrabold inline-flex items-center gap-2 transition-all shadow-lg shadow-emerald-950/50 border border-emerald-400/20'
+              className='h-8 sm:h-10 px-2.5 sm:px-4 rounded-lg sm:rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all shadow-lg shadow-emerald-950/50 border border-emerald-400/20'
             >
-              <Route className='w-4 h-4 shrink-0' />
-              <span>سجل الرحلات</span>
-              <ArrowLeft className='w-3.5 h-3.5 shrink-0 opacity-80' />
+              <Route className='w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0' />
+              <span className='truncate'>سجل الرحلات</span>
+              <ArrowLeft className='w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 opacity-80' />
             </Link>
           </div>
         </div>
+        {/* ================== */}
+
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
       </div>
 
       {/* تنبيه الخطأ بتصميم أنظف */}

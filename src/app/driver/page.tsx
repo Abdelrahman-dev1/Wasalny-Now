@@ -878,35 +878,109 @@ const [justJoinedKey, setJustJoinedKey] = useState('');
         <div className='rounded-3xl glass-panel p-6 sm:p-8 space-y-6'>
           <div className='flex flex-wrap items-center justify-between gap-4 border-b border-slate-400/15 pb-5'>
             <div className='space-y-1'>
+              {/* =========== */}
+              {/* =========== */}
+              {/* =========== */}
+              {/* =========== */}
+              {/* =========== */}
               <div className='flex items-center gap-2.5 flex-wrap'>
                 <h2 className='text-xl font-extrabold text-white'>
                   {userName}
                 </h2>
 
                 {driver.approval_status === 'approved' ? (
-                  <div className='rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-emerald-200'>
-                    تم قبول حسابك كسائق بنجاح، يمكنك الآن استقبال الطلبات في
-                    قريتك.
+                  <div className='inline-flex items-center gap-2.5 rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-emerald-200'>
+                    <span>
+                      تم قبول حسابك كسائق بنجاح، يمكنك الآن استقبال الطلبات في
+                      قريتك.
+                    </span>
+                    <span className='inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-400/20 text-emerald-300 animate-bounce'>
+                      <svg
+                        className='h-4 w-4'
+                        viewBox='0 0 24 24'
+                        fill='none'
+                        stroke='currentColor'
+                        strokeWidth='2.5'
+                        strokeLinecap='round'
+                        strokeLinejoin='round'
+                      >
+                        <path d='M20 6 9 17l-5-5' />
+                      </svg>
+                    </span>
                   </div>
                 ) : driver.approval_status === 'pending' ? (
-                  <div className='rounded-xl bg-blue-500/15 border border-blue-400/35 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-blue-200'>
-                    طلبك قيد المراجعة حالياً من الإدارة، سيتم إشعارك فور
-                    التفعيل.
+                  <div className='inline-flex items-center gap-2.5 rounded-xl bg-blue-500/15 border border-blue-400/35 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-blue-200'>
+                    <span>
+                      طلبك قيد المراجعة حالياً من الإدارة، سيتم إشعارك فور
+                      التفعيل.
+                    </span>
+                    <span className='inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-400/20 text-blue-300 animate-pulse'>
+                      <svg
+                        className='h-4 w-4'
+                        viewBox='0 0 24 24'
+                        fill='none'
+                        stroke='currentColor'
+                        strokeWidth='2.2'
+                        strokeLinecap='round'
+                        strokeLinejoin='round'
+                      >
+                        <circle cx='12' cy='12' r='10' />
+                        <polyline points='12 6 12 12 16 14' />
+                      </svg>
+                    </span>
                   </div>
                 ) : (driver.approval_status as string) === 'blocked' ||
                   driver.approval_status === 'suspended' ? (
-                  <div className='rounded-xl bg-rose-600/20 border border-rose-500/40 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-rose-200'>
-                    تم حظر حسابك كسائق من قِبل الإدارة، ولن تتمكن من استقبال
-                    الطلبات حالياً. في حال وجود أي استفسار يرجى التواصل مع
-                    الإدارة.
+                  <div className='inline-flex items-center gap-2.5 rounded-xl bg-rose-600/20 border border-rose-500/40 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-rose-200'>
+                    <span>
+                      تم حظر حسابك كسائق من قِبل الإدارة، ولن تتمكن من استقبال
+                      الطلبات حالياً. في حال وجود أي استفسار يرجى التواصل مع
+                      الإدارة.
+                    </span>
+                    <span className='inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-rose-500/25 text-rose-300 animate-pulse'>
+                      <svg
+                        className='h-4 w-4'
+                        viewBox='0 0 24 24'
+                        fill='none'
+                        stroke='currentColor'
+                        strokeWidth='2.3'
+                        strokeLinecap='round'
+                        strokeLinejoin='round'
+                      >
+                        <circle cx='12' cy='12' r='10' />
+                        <path d='m4.9 4.9 14.2 14.2' />
+                      </svg>
+                    </span>
                   </div>
                 ) : (
-                  <div className='rounded-xl bg-rose-500/15 border border-rose-400/35 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-rose-200'>
-                    تم رفض طلب الانضمام كسائق، يرجى مراجعة البيانات أو التواصل
-                    مع الإدارة.
+                  <div className='inline-flex items-center gap-2.5 rounded-xl bg-rose-500/15 border border-rose-400/35 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-rose-200'>
+                    <span>
+                      تم رفض طلب الانضمام كسائق، يرجى مراجعة البيانات أو التواصل
+                      مع الإدارة.
+                    </span>
+                    <span className='inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-rose-400/20 text-rose-300 animate-bounce'>
+                      <svg
+                        className='h-4 w-4'
+                        viewBox='0 0 24 24'
+                        fill='none'
+                        stroke='currentColor'
+                        strokeWidth='2.5'
+                        strokeLinecap='round'
+                        strokeLinejoin='round'
+                      >
+                        <path d='M18 6 6 18' />
+                        <path d='m6 6 12 12' />
+                      </svg>
+                    </span>
                   </div>
                 )}
               </div>
+              {/* =========== */}
+
+              {/* =========== */}
+              {/* =========== */}
+              {/* =========== */}
+              {/* =========== */}
 
               <p className='text-xs text-slate-300'>
                 القرية: {currentVillageName} • آخر 4 أرقام للبطاقة: ****

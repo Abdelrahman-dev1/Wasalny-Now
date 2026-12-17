@@ -6,6 +6,7 @@ import React, {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import {
   ArrowUp,
@@ -22,6 +23,8 @@ import {
   LayoutGrid,
   MessageCircle,
   MessageSquare,
+  MicOff,
+  Mic,
   Pause,
   Phone,
   Play,
@@ -379,24 +382,136 @@ export default function AdsDirectoryBoard({
   const [viewMode, setViewMode] = useState<ViewModeKey>('showcase');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [currentPage, setCurrentPage] = useState<number>(1);
-// ==========
-// ==========
-// ==========
-// ==========
-// ==========
+  // ==========
+  // ==========
+  // ==========
+  // ==========
+  // ==========
+const emptySubscribe = () => () => {};
 
-// ==========
-// ==========
-// ==========
-// ==========
-// ==========
-// ==========
+const isSpeechRecognitionSupported = useSyncExternalStore(
+  emptySubscribe,
+  () =>
+    typeof window !== 'undefined' &&
+    Boolean(
+      (
+        window as unknown as {
+          SpeechRecognition?: unknown;
+          webkitSpeechRecognition?: unknown;
+        }
+      ).SpeechRecognition ||
+      (
+        window as unknown as {
+          SpeechRecognition?: unknown;
+          webkitSpeechRecognition?: unknown;
+        }
+      ).webkitSpeechRecognition,
+    ),
+  () => false,
+);
+
+const [isListening, setIsListening] = useState(false);
+const recognitionRef = useRef<{
+  stop: () => void;
+  start: () => void;
+} | null>(null);
+
+const handleToggleVoiceSearch = () => {
+  if (!isSpeechRecognitionSupported) return;
+
+  if (isListening) {
+    recognitionRef.current?.stop();
+    setIsListening(false);
+    return;
+  }
+
+  const win = window as unknown as {
+    SpeechRecognition?: new () => {
+      lang: string;
+      interimResults: boolean;
+      maxAlternatives: number;
+      onresult:
+        | ((event: {
+            results: ArrayLike<ArrayLike<{ transcript: string }>>;
+          }) => void)
+        | null;
+      onerror: (() => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+      stop: () => void;
+    };
+    webkitSpeechRecognition?: new () => {
+      lang: string;
+      interimResults: boolean;
+      maxAlternatives: number;
+      onresult:
+        | ((event: {
+            results: ArrayLike<ArrayLike<{ transcript: string }>>;
+          }) => void)
+        | null;
+      onerror: (() => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+      stop: () => void;
+    };
+  };
+
+  const SpeechRecognitionCtor =
+    win.SpeechRecognition || win.webkitSpeechRecognition;
+
+  if (!SpeechRecognitionCtor) return;
+
+  const recognition = new SpeechRecognitionCtor();
+  recognition.lang = 'ar-EG';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  recognition.onresult = (event) => {
+    const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+    if (transcript) {
+      setSearchQuery(transcript);
+    }
+  };
+
+  recognition.onerror = () => {
+    setIsListening(false);
+  };
+
+  recognition.onend = () => {
+    setIsListening(false);
+  };
+
+  recognitionRef.current = recognition;
+  setIsListening(true);
+
+  try {
+    recognition.start();
+  } catch {
+    setIsListening(false);
+  }
+};
+
+  // ==========
+  // ==========
+  // ==========
+  // ==========
+  // ==========
+  // ==========
   // الهيرو السلايدر التلقائي والجولات
   const [heroIndex, setHeroIndex] = useState<number>(0);
   const [heroPaused, setHeroPaused] = useState<boolean>(false);
   const [heroProgress, setHeroProgress] = useState<number>(0);
   const [autoTourActive, setAutoTourActive] = useState<boolean>(false);
   const [hookIdx, setHookIdx] = useState<number>(0);
+
+  // =============
+  // =============
+  // =============
+
+  // =============
+  // =============
+  // =============
+  // =============
 
   // صور متعددة لكل إعلان + لمسة تفاعلية
   const [cardImageIndexes, setCardImageIndexes] = useState<
@@ -484,76 +599,76 @@ export default function AdsDirectoryBoard({
       setPulseId((curr) => (curr === id ? null : curr));
     }, 520);
   }, []);
-// =============
-// =============
-// =============
-// =============
-// =============
-const loadDirectoryAds = useCallback(async () => {
-  setLoading(true);
-  setErrorMsg(null);
-  try {
-    const supabase = createClient();
-    const now = new Date();
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
+  const loadDirectoryAds = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const supabase = createClient();
+      const now = new Date();
 
-    const [campRes, subRes] = await Promise.all([
-      supabase
-        .from('ad_campaigns')
-        .select('*')
-        .eq('is_active', true)
-        .eq('is_paused_manual', false)
-        .eq('is_archived', false)
-        .order('priority_weight', { ascending: false })
-        .order('created_at', { ascending: false })
-        .limit(200),
-      supabase
-        .from('ad_merchants_subs')
-        .select('*')
-        .in('subscription_status', ['active', 'expiring_soon']),
-    ]);
+      const [campRes, subRes] = await Promise.all([
+        supabase
+          .from('ad_campaigns')
+          .select('*')
+          .eq('is_active', true)
+          .eq('is_paused_manual', false)
+          .eq('is_archived', false)
+          .order('priority_weight', { ascending: false })
+          .order('created_at', { ascending: false })
+          .limit(200),
+        supabase
+          .from('ad_merchants_subs')
+          .select('*')
+          .in('subscription_status', ['active', 'expiring_soon']),
+      ]);
 
-    if (campRes.error) {
-      throw new Error(campRes.error.message);
-    }
-
-    const subMap = new Map<string, MerchantSubRow>();
-    for (const s of (subRes.data as MerchantSubRow[]) || []) {
-      if (s?.id) subMap.set(String(s.id), s);
-    }
-
-    const rows = (campRes.data as Record<string, unknown>[]) || [];
-    const deliverableRows = rows.filter((row) => {
-      const subId = String(row.subscription_id ?? '');
-      const sub = subMap.get(subId);
-      if (!sub) return false;
-
-      // لو isCampaignDeliverableNow متاحة في الملف، هتمنع أي إعلان منتهي أو خارج المواعيد
-      if (typeof isCampaignDeliverableNow === 'function') {
-        return isCampaignDeliverableNow(row as never, sub as never, now)
-          .deliverable;
+      if (campRes.error) {
+        throw new Error(campRes.error.message);
       }
-      return true;
-    });
 
-    const normalized = deliverableRows.map((row, idx) =>
-      normalizeCampaignRecord(row, subMap, idx),
-    );
-    setAds(normalized);
-  } catch (err) {
-    const msg =
-      err instanceof Error ? err.message : 'تعذر تحميل الإعلانات حالياً.';
-    setErrorMsg(msg);
-  } finally {
-    setLoading(false);
-  }
-}, []);
-// =============
-// =============
-// =============
-// =============
-// =============
-// =============
-// =============
+      const subMap = new Map<string, MerchantSubRow>();
+      for (const s of (subRes.data as MerchantSubRow[]) || []) {
+        if (s?.id) subMap.set(String(s.id), s);
+      }
+
+      const rows = (campRes.data as Record<string, unknown>[]) || [];
+      const deliverableRows = rows.filter((row) => {
+        const subId = String(row.subscription_id ?? '');
+        const sub = subMap.get(subId);
+        if (!sub) return false;
+
+        // لو isCampaignDeliverableNow متاحة في الملف، هتمنع أي إعلان منتهي أو خارج المواعيد
+        if (typeof isCampaignDeliverableNow === 'function') {
+          return isCampaignDeliverableNow(row as never, sub as never, now)
+            .deliverable;
+        }
+        return true;
+      });
+
+      const normalized = deliverableRows.map((row, idx) =>
+        normalizeCampaignRecord(row, subMap, idx),
+      );
+      setAds(normalized);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'تعذر تحميل الإعلانات حالياً.';
+      setErrorMsg(msg);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
 
   useEffect(() => {
     void loadDirectoryAds();
@@ -713,6 +828,7 @@ const loadDirectoryAds = useCallback(async () => {
     setCurrentPage(1);
     setHeroIndex(0);
     setHeroProgress(0);
+    setHeroImgIndex(0);
     setAutoTourActive(false);
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
@@ -746,43 +862,57 @@ const loadDirectoryAds = useCallback(async () => {
   const safeHeroIndex =
     heroSlides.length > 0 ? heroIndex % heroSlides.length : 0;
   const activeHeroAd = heroSlides[safeHeroIndex] ?? null;
+  // =========
+  // =========
+  // // =========
+  // useEffect(() => {
+  //   if (activeHeroAd) {
+  //     void recordMetric(activeHeroAd.id, 'view');
+  //   }
+  // }, [activeHeroAd, recordMetric]);
 
-  useEffect(() => {
-    if (activeHeroAd) {
-      void recordMetric(activeHeroAd.id, 'view');
-    }
-  }, [activeHeroAd, recordMetric]);
+  // useEffect(() => {
+  //   if (
+  //     heroPaused ||
+  //     heroTouchPause ||
+  //     heroSlides.length <= 1 ||
+  //     openCommentsAdId ||
+  //     quickPeekAdId
+  //   ) {
+  //     return;
+  //   }
 
-  useEffect(() => {
-    if (
-      heroPaused ||
-      heroSlides.length <= 1 ||
-      openCommentsAdId ||
-      quickPeekAdId
-    ) {
-      return;
-    }
+  //   const extraImages = Math.max(0, heroImages.length - 1);
+  //   const effectiveIntervalMs =
+  //     extraImages > 0
+  //       ? Math.min(9000, HERO_INTERVAL_MS + extraImages * 1400)
+  //       : HERO_INTERVAL_MS;
 
-    const startTime = Date.now();
-    const tick = window.setInterval(() => {
-      const elapsed = Date.now() - startTime;
-      const pct = Math.min(100, (elapsed / HERO_INTERVAL_MS) * 100);
-      setHeroProgress(pct);
+  //   const startTime = Date.now();
+  //   const tick = window.setInterval(() => {
+  //     const elapsed = Date.now() - startTime;
+  //     const pct = Math.min(100, (elapsed / effectiveIntervalMs) * 100);
+  //     setHeroProgress(pct);
 
-      if (elapsed >= HERO_INTERVAL_MS) {
-        setHeroIndex((prev) => (prev + 1) % heroSlides.length);
-        setHeroProgress(0);
-      }
-    }, 60);
+  //     if (elapsed >= effectiveIntervalMs) {
+  //       setHeroIndex((prev) => (prev + 1) % heroSlides.length);
+  //       setHeroProgress(0);
+  //     }
+  //   }, 60);
 
-    return () => window.clearInterval(tick);
-  }, [
-    heroPaused,
-    heroSlides.length,
-    openCommentsAdId,
-    quickPeekAdId,
-    safeHeroIndex,
-  ]);
+  //   return () => window.clearInterval(tick);
+  // }, [
+  //   heroPaused,
+  //   heroTouchPause,
+  //   heroImages.length,
+  //   heroSlides.length,
+  //   openCommentsAdId,
+  //   quickPeekAdId,
+  //   safeHeroIndex,
+  // ]);
+  // // =========
+  // =========
+  // =========
 
   // الجولات التلقائية داخل صندوق الإعلانات
   useEffect(() => {
@@ -1104,20 +1234,162 @@ const loadDirectoryAds = useCallback(async () => {
     setCurrentPage((p) => Math.min(totalPages, p + 1));
     scrollBoxToTop();
   };
-// =============
-// =============
-// =============
-// =============
-// =============
-const marqueePool = specialOffers.slice(0, 14);
-const marqueeRowA = marqueePool.filter((_, idx) => idx % 2 === 0);
-const marqueeRowBBase = marqueePool.filter((_, idx) => idx % 2 === 1);
-const marqueeRowB = marqueeRowBBase.length > 0 ? marqueeRowBBase : marqueeRowA;
-// =============
-// =============
-// =============
-// =============
-// =============
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
+  const marqueePool = specialOffers.slice(0, 14);
+  const marqueeRowA = marqueePool.filter((_, idx) => idx % 2 === 0);
+  const marqueeRowBBase = marqueePool.filter((_, idx) => idx % 2 === 1);
+  const marqueeRowB =
+    marqueeRowBBase.length > 0 ? marqueeRowBBase : marqueeRowA;
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
+  const [heroImgState, setHeroImgState] = useState<{
+    adId: string | number | null;
+    index: number;
+  }>({ adId: null, index: 0 });
+  const [heroTouchPause, setHeroTouchPause] = useState<boolean>(false);
+  const heroImgTouchStartXRef = useRef<number | null>(null);
+  const heroTouchResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+
+  const activeHeroId = activeHeroAd?.id ?? safeHeroIndex;
+  const heroImgIndex =
+    heroImgState.adId === activeHeroId ? heroImgState.index : 0;
+
+  const setHeroImgIndex = (updater: number | ((prev: number) => number)) => {
+    setHeroImgState((prev) => {
+      const currentIdx = prev.adId === activeHeroId ? prev.index : 0;
+      const nextIdx =
+        typeof updater === 'function' ? updater(currentIdx) : updater;
+      return { adId: activeHeroId, index: nextIdx };
+    });
+  };
+
+  const heroImages = activeHeroAd?.images ?? [];
+  const safeHeroImgIndex =
+    heroImages.length > 0 ? heroImgIndex % heroImages.length : 0;
+  const currentHeroImage = heroImages[safeHeroImgIndex] ?? null;
+
+  // تبديل تلقائي للصور الداخلية للإعلان الحالي فقط
+const HERO_INNER_IMG_MS = 2000;
+
+useEffect(() => {
+  if (heroImages.length <= 1 || heroPaused || heroTouchPause) return;
+
+  const timer = setInterval(() => {
+    setHeroImgIndex((prev) => (prev + 1) % heroImages.length);
+  }, HERO_INNER_IMG_MS);
+
+  return () => clearInterval(timer);
+}, [heroImages.length, heroPaused, heroTouchPause, activeHeroId]);
+
+  // تنظيف مؤقت استئناف اللمس عند إلغاء التحميل
+  useEffect(() => {
+    return () => {
+      if (heroTouchResumeTimerRef.current) {
+        clearTimeout(heroTouchResumeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerTouchCalmPause = () => {
+    setHeroTouchPause(true);
+    if (heroTouchResumeTimerRef.current) {
+      clearTimeout(heroTouchResumeTimerRef.current);
+    }
+    heroTouchResumeTimerRef.current = setTimeout(() => {
+      setHeroTouchPause(false);
+    }, 3500);
+  };
+
+  const goPrevHeroImg = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    if (heroImages.length <= 1) return;
+    setHeroImgIndex(
+      (prev) => (prev - 1 + heroImages.length) % heroImages.length,
+    );
+  };
+
+  const goNextHeroImg = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    if (heroImages.length <= 1) return;
+    setHeroImgIndex((prev) => (prev + 1) % heroImages.length);
+  };
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
+
+  // =========
+  useEffect(() => {
+    if (activeHeroAd) {
+      void recordMetric(activeHeroAd.id, 'view');
+    }
+  }, [activeHeroAd, recordMetric]);
+
+  useEffect(() => {
+    if (
+      heroPaused ||
+      heroTouchPause ||
+      heroSlides.length <= 1 ||
+      openCommentsAdId ||
+      quickPeekAdId
+    ) {
+      return;
+    }
+
+    const extraImages = Math.max(0, heroImages.length - 1);
+const effectiveIntervalMs =
+  heroImages.length > 1
+    ? heroImages.length * HERO_INNER_IMG_MS
+    : HERO_INTERVAL_MS;
+
+    const startTime = Date.now();
+    const tick = window.setInterval(() => {
+      const elapsed = Date.now() - startTime;
+      const pct = Math.min(100, (elapsed / effectiveIntervalMs) * 100);
+      setHeroProgress(pct);
+
+      if (elapsed >= effectiveIntervalMs) {
+        setHeroIndex((prev) => (prev + 1) % heroSlides.length);
+        setHeroProgress(0);
+      }
+    }, 60);
+
+    return () => window.clearInterval(tick);
+  }, [
+    heroPaused,
+    heroTouchPause,
+    heroImages.length,
+    heroSlides.length,
+    openCommentsAdId,
+    quickPeekAdId,
+    safeHeroIndex,
+  ]);
+  // =========
+
+  // =============
+  // =============
+  // =============
   return (
     <section
       dir='rtl'
@@ -1125,12 +1397,12 @@ const marqueeRowB = marqueeRowBBase.length > 0 ? marqueeRowBBase : marqueeRowA;
     >
       <style>{`
         @keyframes adMarqueeTrack {
-          0% { transform: translateX(0%); }
-          100% { transform: translateX(-50%); }
+          0% { transform: translate3d(0%, 0, 0); }
+          100% { transform: translate3d(-50%, 0, 0); }
         }
         @keyframes adCardPopIn {
-          from { opacity: 0; transform: translateY(12px) scale(0.99); }
-          to { opacity: 1; transform: translateY(0) scale(1); }
+          from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.99); }
+          to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
         }
         @keyframes adSoftPulse {
           0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.25); }
@@ -1139,7 +1411,10 @@ const marqueeRowB = marqueeRowBBase.length > 0 ? marqueeRowBBase : marqueeRowA;
         .ad-marquee-track {
           display: flex;
           width: max-content;
-          animation: adMarqueeTrack 28s linear infinite;
+          will-change: transform;
+          backface-visibility: hidden;
+          transform: translate3d(0, 0, 0);
+          animation: adMarqueeTrack 24s linear infinite;
         }
         .ad-marquee-wrap:hover .ad-marquee-track {
           animation-play-state: paused;
@@ -1196,24 +1471,34 @@ const marqueeRowB = marqueeRowBBase.length > 0 ? marqueeRowBBase : marqueeRowA;
             <button
               type='button'
               onClick={pickSurpriseAd}
-              className='px-3.5 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-l from-amber-500/25 to-rose-500/25 hover:from-amber-500/35 hover:to-rose-500/35 text-amber-200 border border-amber-400/35 transition cursor-pointer inline-flex items-center gap-1.5'
+              className='group relative overflow-hidden px-3.5 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-l from-amber-500/25 via-orange-500/20 to-rose-500/25 hover:from-amber-500/35 hover:to-rose-500/35 text-amber-200 border border-amber-400/40 hover:border-amber-300/70 shadow-[0_0_18px_rgba(251,191,36,0.16)] hover:shadow-[0_0_24px_rgba(251,191,36,0.3)] active:scale-95 transition-all duration-200 cursor-pointer inline-flex items-center gap-1.5'
             >
-              <Zap className='w-3.5 h-3.5 text-amber-300' />
-              <span>مفاجأة ليك</span>
-            </button>
+              {/* لمعة خفيفة تمر على الزرار */}
+              <span
+                aria-hidden='true'
+                className='pointer-events-none absolute inset-y-0 -right-1/2 w-1/2 -skew-x-20 bg-gradient-to-r from-transparent via-amber-200/25 to-transparent translate-x-full group-hover:translate-x-[-280%] transition-transform duration-700 ease-out'
+              />
 
-            <div className='flex items-center gap-1.5 bg-slate-900/90 border border-white/10 rounded-2xl p-1'>
+              <Zap className='w-3.5 h-3.5 text-amber-300 fill-amber-300/30 animate-pulse transition-transform duration-200 group-hover:scale-115 group-hover:-rotate-12' />
+              <span className='relative z-10'>مفاجأة ليك</span>
+            </button>
+            {/* =========== */}
+            {/* =========== */}
+            {/* =========== */}
+            {/* =========== */}
+            {/* =========== */}
+            <div className='flex items-center gap-1 bg-slate-900/90 border border-white/10 rounded-xl p-0.5'>
               <button
                 type='button'
                 disabled={safePage <= 1 || totalItems === 0}
                 onClick={goPrevPage}
-                className='px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white disabled:opacity-35 transition cursor-pointer disabled:cursor-not-allowed inline-flex items-center gap-1'
+                className='px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-white disabled:opacity-35 transition cursor-pointer disabled:cursor-not-allowed inline-flex items-center gap-0.5'
               >
-                <ChevronRight className='w-4 h-4' />
+                <ChevronRight className='w-3.5 h-3.5' />
                 <span>السابق</span>
               </button>
 
-              <span className='px-2.5 text-xs font-extrabold text-sky-300 whitespace-nowrap'>
+              <span className='px-1.5 text-[11px] font-extrabold text-sky-300 whitespace-nowrap'>
                 {totalItems === 0
                   ? '0 / 0'
                   : `صفحة ${safePage} من ${totalPages}`}
@@ -1223,53 +1508,47 @@ const marqueeRowB = marqueeRowBBase.length > 0 ? marqueeRowBBase : marqueeRowA;
                 type='button'
                 disabled={safePage >= totalPages || totalItems === 0}
                 onClick={goNextPage}
-                className='px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-35 transition cursor-pointer disabled:cursor-not-allowed inline-flex items-center gap-1'
+                className='px-2 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-35 transition cursor-pointer disabled:cursor-not-allowed inline-flex items-center gap-0.5'
               >
                 <span>التالي</span>
-                <ChevronLeft className='w-4 h-4' />
+                <ChevronLeft className='w-3.5 h-3.5' />
               </button>
             </div>
+            {/* =========== */}
+
+            {/* =========== */}
+            {/* =========== */}
+            {/* =========== */}
+            {/* =========== */}
+            {/* =========== */}
+            {/* =========== */}
+            {/* =========== */}
           </div>
         </div>
-
-        {/* شريطا نبض العروض المتحرك */}
+        {/* .================== */}
+        {/* .================== */}
+        {/* .================== */}
+        {/* .================== */}
+        {/* .================== */}
+        {/* .================== */}
+        {/* .================== */}
         {/* شريطا نبض العروض المتحرك */}
         {specialOffers.length > 0 ? (
-          <div className='rounded-2xl bg-slate-900/90 border border-white/10 py-2 space-y-1.5'>
-            <div className='ad-marquee-wrap overflow-hidden'>
-              <div dir='ltr' className='ad-marquee-track gap-2 px-2'>
-                {[...marqueeRowA, ...marqueeRowA].map((offer, idx) => (
-                  <button
-                    key={`${offer.id}-rowA-${idx}`}
-                    type='button'
-                    onClick={() => focusAdById(offer.id)}
-                    title={`${offer.storeName}: ${offer.title}`}
-                    dir='rtl'
-                    className='shrink-0 px-2.5 py-0.5 rounded-full bg-white/[0.04] hover:bg-emerald-500/20 border border-white/10 hover:border-emerald-400/40 text-[11px] text-slate-200 transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap active:scale-[0.98]'
-                  >
-                    <Zap className='w-3 h-3 text-amber-400 shrink-0' />
-                    <span className='font-extrabold text-emerald-300 text-[10px] sm:text-[11px]'>
-                      {offer.storeName}:
-                    </span>
-                    <span className='font-semibold text-[10px] sm:text-[11px]'>
-                      {offer.title}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {marqueePool.length > 1 ? (
-              <div className='ad-marquee-wrap overflow-hidden'>
-                <div dir='ltr' className='ad-marquee-track gap-2 px-2'>
-                  {[...marqueeRowB, ...marqueeRowB].map((offer, idx) => (
+          <div className='rounded-2xl bg-slate-900/90 border border-white/10 py-2 space-y-1.5 overflow-hidden'>
+            <div className='ad-marquee-wrap relative w-full overflow-hidden select-none'>
+              <div
+                dir='ltr'
+                className='ad-marquee-track ad-marquee-row-a flex w-max items-center gap-2'
+              >
+                {[...marqueeRowA, ...marqueeRowA, ...marqueeRowA].map(
+                  (offer, idx) => (
                     <button
-                      key={`${offer.id}-rowB-${idx}`}
+                      key={`${offer.id}-rowA-${idx}`}
                       type='button'
                       onClick={() => focusAdById(offer.id)}
                       title={`${offer.storeName}: ${offer.title}`}
                       dir='rtl'
-                      className='shrink-0 px-2.5 py-0.5 rounded-full bg-white/[0.04] hover:bg-emerald-500/20 border border-white/10 hover:border-emerald-400/40 text-[11px] text-slate-200 transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap active:scale-[0.98]'
+                      className='shrink-0 px-2.5 py-0.5 rounded-full bg-white/[0.04] hover:bg-emerald-500/20 border border-white/10 hover:border-emerald-400/40 text-[11px] text-slate-200 transition-colors duration-150 cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap'
                     >
                       <Zap className='w-3 h-3 text-amber-400 shrink-0' />
                       <span className='font-extrabold text-emerald-300 text-[10px] sm:text-[11px]'>
@@ -1279,14 +1558,63 @@ const marqueeRowB = marqueeRowBBase.length > 0 ? marqueeRowBBase : marqueeRowA;
                         {offer.title}
                       </span>
                     </button>
-                  ))}
+                  ),
+                )}
+              </div>
+            </div>
+
+            {marqueePool.length > 1 ? (
+              <div className='ad-marquee-wrap relative w-full overflow-hidden select-none'>
+                <div
+                  dir='ltr'
+                  className='ad-marquee-track ad-marquee-row-b flex w-max items-center gap-2'
+                >
+                  {[...marqueeRowB, ...marqueeRowB, ...marqueeRowB].map(
+                    (offer, idx) => (
+                      <button
+                        key={`${offer.id}-rowB-${idx}`}
+                        type='button'
+                        onClick={() => focusAdById(offer.id)}
+                        title={`${offer.storeName}: ${offer.title}`}
+                        dir='rtl'
+                        className='shrink-0 px-2.5 py-0.5 rounded-full bg-white/[0.04] hover:bg-emerald-500/20 border border-white/10 hover:border-emerald-400/40 text-[11px] text-slate-200 transition-colors duration-150 cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap'
+                      >
+                        <Zap className='w-3 h-3 text-amber-400 shrink-0' />
+                        <span className='font-extrabold text-emerald-300 text-[10px] sm:text-[11px]'>
+                          {offer.storeName}:
+                        </span>
+                        <span className='font-semibold text-[10px] sm:text-[11px]'>
+                          {offer.title}
+                        </span>
+                      </button>
+                    ),
+                  )}
                 </div>
               </div>
             ) : null}
           </div>
         ) : null}
-      </div>
+        {/* .================== */}
 
+        {/* .================== */}
+        {/* .================== */}
+        {/* .================== */}
+        {/* .================== */}
+        {/* .================== */}
+        {/* .================== */}
+        {/* .================== */}
+      </div>
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
       {/* هيرو سلايدر متحرك تلقائياً كواجهة متجر وعروض */}
       {!loading && activeHeroAd ? (
         <div
@@ -1322,12 +1650,35 @@ const marqueeRowB = marqueeRowBBase.length > 0 ? marqueeRowBBase : marqueeRowA;
             />
           </div>
 
-          <div className='p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center'>
-            {/* صورة الهيرو كاملة بدون قص */}
-            <div className='lg:col-span-5 relative h-52 sm:h-60 rounded-2xl bg-slate-950/90 border border-white/10 flex items-center justify-center p-3 overflow-hidden'>
-              {activeHeroAd.images[0] ? (
+          <div className='p-3.5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 items-center'>
+            {/* صورة الهيرو كاملة بدون قص + تبديل داخلي للصور + لمس الموبايل */}
+            <div
+              onTouchStart={(e) => {
+                e.stopPropagation();
+                triggerTouchCalmPause();
+                heroImgTouchStartXRef.current = e.touches[0]?.clientX ?? null;
+              }}
+              onTouchMove={() => {
+                triggerTouchCalmPause();
+              }}
+              onTouchEnd={(e) => {
+                e.stopPropagation();
+                triggerTouchCalmPause();
+                if (heroImgTouchStartXRef.current === null) return;
+                const endX =
+                  e.changedTouches[0]?.clientX ?? heroImgTouchStartXRef.current;
+                const diff = endX - heroImgTouchStartXRef.current;
+                if (Math.abs(diff) > 30) {
+                  if (diff > 0) goPrevHeroImg();
+                  else goNextHeroImg();
+                }
+                heroImgTouchStartXRef.current = null;
+              }}
+              className='lg:col-span-5 relative h-48 sm:h-60 rounded-2xl bg-slate-950/90 border border-white/10 flex items-center justify-center p-2.5 sm:p-3 overflow-hidden'
+            >
+              {currentHeroImage ? (
                 <Image
-                  src={activeHeroAd.images[0]}
+                  src={currentHeroImage}
                   alt={activeHeroAd.title}
                   width={800}
                   height={600}
@@ -1335,7 +1686,7 @@ const marqueeRowB = marqueeRowBBase.length > 0 ? marqueeRowBBase : marqueeRowA;
                   priority
                   decoding='async'
                   draggable={false}
-                  className='w-full h-full max-w-full max-h-full object-contain select-none will-change-transform transition-transform duration-300 ease-out sm:hover:scale-[1.03]'
+                  className='w-full h-full max-w-full max-h-full object-contain select-none will-change-transform transition-all duration-300 ease-out sm:hover:scale-[1.03]'
                 />
               ) : (
                 <div className='text-center space-y-1 text-slate-400'>
@@ -1344,35 +1695,111 @@ const marqueeRowB = marqueeRowBBase.length > 0 ? marqueeRowBBase : marqueeRowA;
                 </div>
               )}
 
-              <div className='absolute top-3 right-3 flex items-center gap-1.5'>
-                <span className='px-2.5 py-1 rounded-full bg-emerald-600/90 text-white text-[11px] font-extrabold shadow'>
+              {/* بادج أعلى يمين: نوع العرض + شارة ترويجية */}
+              <div className='absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10'>
+                <span className='px-2 py-0.5 rounded-full bg-emerald-600/90 text-white text-[10px] sm:text-[11px] font-extrabold shadow'>
                   {activeHeroAd.isSponsor ? 'راعي مميز' : 'عرض مختار'}
                 </span>
                 {activeHeroAd.promoBadge ? (
-                  <span className='px-2.5 py-1 rounded-full bg-amber-500/90 text-slate-950 text-[11px] font-extrabold shadow'>
+                  <span className='px-2 py-0.5 rounded-full bg-amber-500/90 text-slate-950 text-[10px] sm:text-[11px] font-extrabold shadow'>
                     {activeHeroAd.promoBadge}
                   </span>
                 ) : null}
               </div>
+
+              {/* بادج رقم الإعلان ورقم الصورة الداخلية في كورنر مميز */}
+              <div className='absolute top-2.5 left-2.5 z-10 flex items-center gap-1'>
+                <span className='px-2 py-0.5 rounded-lg bg-indigo-600/90 border border-indigo-300/30 text-white text-[10px] font-extrabold shadow'>
+                  إعلان #{safeHeroIndex + 1}
+                </span>
+                {heroImages.length > 0 ? (
+                  <span className='px-2 py-0.5 rounded-lg bg-amber-400/95 text-slate-950 text-[10px] font-black shadow'>
+                    صورة {safeHeroImgIndex + 1}/{heroImages.length}
+                  </span>
+                ) : null}
+              </div>
+
+              {/* أسهم تبديل الصور الداخلية للإعلان الحالي */}
+              {heroImages.length > 1 ? (
+                <>
+                  <button
+                    type='button'
+                    onClick={goPrevHeroImg}
+                    aria-label='الصورة السابقة داخل الإعلان'
+                    title='الصورة السابقة'
+                    className='absolute right-2 top-1/2 -translate-y-1/2 z-10 p-1.5 rounded-full bg-slate-950/75 hover:bg-slate-900 border border-white/15 text-sky-200 transition cursor-pointer'
+                  >
+                    <ChevronRight className='w-3.5 h-3.5' />
+                  </button>
+
+                  <button
+                    type='button'
+                    onClick={goNextHeroImg}
+                    aria-label='الصورة التالية داخل الإعلان'
+                    title='الصورة التالية'
+                    className='absolute left-2 top-1/2 -translate-y-1/2 z-10 p-1.5 rounded-full bg-slate-950/75 hover:bg-slate-900 border border-white/15 text-sky-200 transition cursor-pointer'
+                  >
+                    <ChevronLeft className='w-3.5 h-3.5' />
+                  </button>
+
+                  {/* مؤشرات نقاط للصور الداخلية */}
+                  <div className='absolute bottom-2 inset-x-0 z-10 flex items-center justify-center gap-1'>
+                    {heroImages.map((_, i) => (
+                      <button
+                        key={i}
+                        type='button'
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setHeroImgIndex(i);
+                        }}
+                        aria-label={`صورة ${i + 1}`}
+                        className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                          i === safeHeroImgIndex
+                            ? 'w-4 bg-amber-300'
+                            : 'w-1.5 bg-white/35 hover:bg-white/60'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </>
+              ) : null}
             </div>
 
-            {/* تفاصيل العرض في الهيرو */}
-            <div className='lg:col-span-7 space-y-3.5'>
+            {/* تفاصيل العرض في الهيرو — مضغوطة ومتوازنة على الموبايل */}
+            <div className='lg:col-span-7 space-y-2 sm:space-y-3'>
               <div className='flex flex-wrap items-center justify-between gap-2'>
-                <div className='flex items-center gap-2 text-xs font-bold text-emerald-300'>
-                  <Store className='w-4 h-4' />
+                <div className='flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs font-bold text-emerald-300'>
+                  <Store className='w-3.5 h-3.5 shrink-0' />
                   <span>{activeHeroAd.storeName}</span>
                   <span className='text-slate-500'>•</span>
-                  <span className='text-slate-300'>
+                  <span className='text-slate-300/90'>
                     {activeHeroAd.locationText}
                   </span>
                 </div>
 
                 <div className='flex items-center gap-1.5'>
+                  <span className='px-2 py-0.5 rounded-lg bg-white/[0.06] border border-white/10 text-[10px] sm:text-[11px] font-bold text-sky-200'>
+                    المعروض {safeHeroIndex + 1} من {heroSlides.length}
+                  </span>
+
+                  <button
+                    type='button'
+                    onClick={() => {
+                      setHeroIndex(
+                        (p) => (p - 1 + heroSlides.length) % heroSlides.length,
+                      );
+                      setHeroProgress(0);
+                    }}
+                    className='p-1.5 sm:p-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-white transition cursor-pointer'
+                    title='العرض السابق'
+                  >
+                    <ChevronRight className='w-3.5 h-3.5 sm:w-4 sm:h-4' />
+                  </button>
+
                   <button
                     type='button'
                     onClick={() => setHeroPaused((p) => !p)}
-                    className='p-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-emerald-300 transition cursor-pointer'
+                    className='p-1.5 sm:p-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-emerald-300 transition cursor-pointer'
                     title={
                       heroPaused ? 'تشغيل السلايدر' : 'إيقاف السلايدر مؤقتاً'
                     }
@@ -1383,49 +1810,39 @@ const marqueeRowB = marqueeRowBBase.length > 0 ? marqueeRowBBase : marqueeRowA;
                       <Pause className='w-3.5 h-3.5' />
                     )}
                   </button>
-                  <button
-                    type='button'
-                    onClick={() => {
-                      setHeroIndex(
-                        (p) => (p - 1 + heroSlides.length) % heroSlides.length,
-                      );
-                      setHeroProgress(0);
-                    }}
-                    className='p-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-white transition cursor-pointer'
-                    title='العرض السابق'
-                  >
-                    <ChevronRight className='w-4 h-4' />
-                  </button>
+
                   <button
                     type='button'
                     onClick={() => {
                       setHeroIndex((p) => (p + 1) % heroSlides.length);
                       setHeroProgress(0);
                     }}
-                    className='p-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-white transition cursor-pointer'
+                    className='p-1.5 sm:p-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-white transition cursor-pointer'
                     title='العرض التالي'
                   >
-                    <ChevronLeft className='w-4 h-4' />
+                    <ChevronLeft className='w-3.5 h-3.5 sm:w-4 sm:h-4' />
                   </button>
                 </div>
               </div>
 
-              <h2 className='text-lg sm:text-2xl font-black text-white leading-snug'>
+              {/* عنوان بألوان هادئة وواضحة */}
+              <h2 className='text-base sm:text-xl font-black text-sky-200 leading-snug'>
                 {activeHeroAd.title}
               </h2>
 
+              {/* وصف مضغوط بدون فراغات زائدة */}
               {activeHeroAd.description ? (
-                <p className='text-xs sm:text-sm text-slate-300 leading-relaxed line-clamp-2'>
+                <p className='text-xs sm:text-[13px] text-amber-100/80 leading-normal line-clamp-2'>
                   {activeHeroAd.description}
                 </p>
               ) : null}
 
-              <div className='flex flex-wrap items-center justify-between gap-3 pt-2'>
-                <div className='flex flex-wrap items-center gap-2'>
+              <div className='flex flex-wrap items-center justify-between gap-2 pt-1.5 sm:pt-2'>
+                <div className='flex flex-wrap items-center gap-1.5 sm:gap-2'>
                   <button
                     type='button'
                     onClick={() => setQuickPeekAdId(activeHeroAd.id)}
-                    className='px-4 py-2 rounded-xl text-xs font-extrabold bg-sky-600 hover:bg-sky-500 text-white transition cursor-pointer'
+                    className='px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[11px] sm:text-xs font-extrabold bg-sky-600 hover:bg-sky-500 text-white transition cursor-pointer'
                   >
                     معاينة سريعة للعرض
                   </button>
@@ -1438,7 +1855,7 @@ const marqueeRowB = marqueeRowBBase.length > 0 ? marqueeRowBBase : marqueeRowA;
                       onClick={() =>
                         void recordMetric(activeHeroAd.id, 'click')
                       }
-                      className='px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white transition inline-flex items-center gap-1.5'
+                      className='px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[11px] sm:text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white transition inline-flex items-center gap-1.5'
                     >
                       <MessageCircle className='w-3.5 h-3.5' />
                       <span>اطلب / تواصل واتساب</span>
@@ -1448,7 +1865,7 @@ const marqueeRowB = marqueeRowBBase.length > 0 ? marqueeRowBBase : marqueeRowA;
                   <button
                     type='button'
                     onClick={() => toggleFavorite(activeHeroAd)}
-                    className={`px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer inline-flex items-center gap-1.5 ${
+                    className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold border transition cursor-pointer inline-flex items-center gap-1.5 ${
                       favoriteIds.includes(activeHeroAd.id)
                         ? 'bg-amber-500/20 border-amber-400/40 text-amber-200'
                         : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-slate-200'
@@ -1487,22 +1904,34 @@ const marqueeRowB = marqueeRowBBase.length > 0 ? marqueeRowBBase : marqueeRowA;
           </div>
         </div>
       ) : null}
-
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
       {/* بوكسات التحليلات الشاملة (الكل، قسم التفاصيل، النشطة، الرعاة، المفضلة، التفاعل) */}
-      <div className='grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3'>
+      <div className='grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3'>
         <button
           type='button'
           onClick={() => setCategoryFilter('all')}
-          className={`text-right p-3.5 rounded-2xl border transition cursor-pointer ${
+          className={`text-right p-2 sm:p-3 rounded-xl sm:rounded-2xl border transition cursor-pointer ${
             categoryFilter === 'all'
-              ? 'bg-sky-600/25 border-sky-400 text-white shadow-lg shadow-sky-950/40'
+              ? 'bg-sky-600/25 border-sky-400 text-white shadow-md shadow-sky-950/35'
               : 'bg-slate-900/80 border-white/10 text-slate-300 hover:border-white/25'
           }`}
         >
-          <div className='text-[11px] font-bold text-slate-300'>
+          <div className='text-[10px] sm:text-[11px] font-bold text-slate-300 leading-tight truncate'>
             كل الإعلانات
           </div>
-          <div className='text-2xl font-black mt-1 text-white'>
+          <div className='text-lg sm:text-2xl font-black mt-0.5 sm:mt-1 text-white leading-tight'>
             {stats.totalCount}
           </div>
         </button>
@@ -1510,16 +1939,16 @@ const marqueeRowB = marqueeRowBBase.length > 0 ? marqueeRowBBase : marqueeRowA;
         <button
           type='button'
           onClick={() => setCategoryFilter('ad_details')}
-          className={`text-right p-3.5 rounded-2xl border transition cursor-pointer ${
+          className={`text-right p-2 sm:p-3 rounded-xl sm:rounded-2xl border transition cursor-pointer ${
             categoryFilter === 'ad_details'
-              ? 'bg-emerald-600/25 border-emerald-400 text-white shadow-lg shadow-emerald-950/40'
+              ? 'bg-emerald-600/25 border-emerald-400 text-white shadow-md shadow-emerald-950/35'
               : 'bg-slate-900/80 border-white/10 text-slate-300 hover:border-white/25'
           }`}
         >
-          <div className='text-[11px] font-bold text-emerald-200'>
+          <div className='text-[10px] sm:text-[11px] font-bold text-emerald-200 leading-tight truncate'>
             عروض التفاصيل
           </div>
-          <div className='text-2xl font-black mt-1 text-emerald-300'>
+          <div className='text-lg sm:text-2xl font-black mt-0.5 sm:mt-1 text-emerald-300 leading-tight'>
             {stats.adDetailsCount}
           </div>
         </button>
@@ -1527,16 +1956,16 @@ const marqueeRowB = marqueeRowBBase.length > 0 ? marqueeRowBBase : marqueeRowA;
         <button
           type='button'
           onClick={() => setCategoryFilter('active')}
-          className={`text-right p-3.5 rounded-2xl border transition cursor-pointer ${
+          className={`text-right p-2 sm:p-3 rounded-xl sm:rounded-2xl border transition cursor-pointer ${
             categoryFilter === 'active'
-              ? 'bg-amber-600/25 border-amber-400 text-white shadow-lg shadow-amber-950/40'
+              ? 'bg-amber-600/25 border-amber-400 text-white shadow-md shadow-amber-950/35'
               : 'bg-slate-900/80 border-white/10 text-slate-300 hover:border-white/25'
           }`}
         >
-          <div className='text-[11px] font-bold text-amber-200'>
+          <div className='text-[10px] sm:text-[11px] font-bold text-amber-200 leading-tight truncate'>
             متاحة ونشطة
           </div>
-          <div className='text-2xl font-black mt-1 text-amber-300'>
+          <div className='text-lg sm:text-2xl font-black mt-0.5 sm:mt-1 text-amber-300 leading-tight'>
             {stats.activeCount}
           </div>
         </button>
@@ -1544,16 +1973,16 @@ const marqueeRowB = marqueeRowBBase.length > 0 ? marqueeRowBBase : marqueeRowA;
         <button
           type='button'
           onClick={() => setCategoryFilter('sponsors')}
-          className={`text-right p-3.5 rounded-2xl border transition cursor-pointer ${
+          className={`text-right p-2 sm:p-3 rounded-xl sm:rounded-2xl border transition cursor-pointer ${
             categoryFilter === 'sponsors'
-              ? 'bg-rose-600/25 border-rose-400 text-white shadow-lg shadow-rose-950/40'
+              ? 'bg-rose-600/25 border-rose-400 text-white shadow-md shadow-rose-950/35'
               : 'bg-slate-900/80 border-white/10 text-slate-300 hover:border-white/25'
           }`}
         >
-          <div className='text-[11px] font-bold text-rose-200'>
+          <div className='text-[10px] sm:text-[11px] font-bold text-rose-200 leading-tight truncate'>
             الرعاة والشركاء
           </div>
-          <div className='text-2xl font-black mt-1 text-rose-300'>
+          <div className='text-lg sm:text-2xl font-black mt-0.5 sm:mt-1 text-rose-300 leading-tight'>
             {stats.sponsorsCount}
           </div>
         </button>
@@ -1561,33 +1990,51 @@ const marqueeRowB = marqueeRowBBase.length > 0 ? marqueeRowBBase : marqueeRowA;
         <button
           type='button'
           onClick={() => setCategoryFilter('favorites')}
-          className={`text-right p-3.5 rounded-2xl border transition cursor-pointer ${
+          className={`text-right p-2 sm:p-3 rounded-xl sm:rounded-2xl border transition cursor-pointer ${
             categoryFilter === 'favorites'
-              ? 'bg-fuchsia-600/25 border-fuchsia-400 text-white shadow-lg shadow-fuchsia-950/40'
+              ? 'bg-fuchsia-600/25 border-fuchsia-400 text-white shadow-md shadow-fuchsia-950/35'
               : 'bg-slate-900/80 border-white/10 text-slate-300 hover:border-white/25'
           }`}
         >
-          <div className='text-[11px] font-bold text-fuchsia-200'>
+          <div className='text-[10px] sm:text-[11px] font-bold text-fuchsia-200 leading-tight truncate'>
             المفضلة المحفوظة
           </div>
-          <div className='text-2xl font-black mt-1 text-fuchsia-300'>
+          <div className='text-lg sm:text-2xl font-black mt-0.5 sm:mt-1 text-fuchsia-300 leading-tight'>
             {stats.favoritesCount}
           </div>
         </button>
 
-        <div className='text-right p-3.5 rounded-2xl bg-slate-900/80 border border-white/10'>
-          <div className='text-[11px] font-bold text-cyan-200'>
+        <div className='text-right p-2 sm:p-3 rounded-xl sm:rounded-2xl bg-slate-900/80 border border-white/10'>
+          <div className='text-[10px] sm:text-[11px] font-bold text-cyan-200 leading-tight truncate'>
             إجمالي التفاعل
           </div>
-          <div className='text-2xl font-black mt-1 text-cyan-300'>
+          <div className='text-lg sm:text-2xl font-black mt-0.5 sm:mt-1 text-cyan-300 leading-tight'>
             {stats.totalInteractions}
           </div>
         </div>
       </div>
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
 
       {/* شريط البحث + زر الترتيب بجانبه + فلاتر الوقت والمواضيع وأنماط العرض */}
       <div className='rounded-3xl bg-slate-900/85 border border-white/10 p-4 space-y-3.5 backdrop-blur-md'>
         <div className='flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5'>
+          {/* ========================= */}
+          {/* ========================= */}
+          {/* ========================= */}
+          {/* ========================= */}
+          {/* ========================= */}
+          {/* ========================= */}
+          {/* ========================= */}
+          {/* ========================= */}
+          {/* ========================= */}
           <div className='relative flex-1'>
             <Search className='w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 right-3.5 pointer-events-none' />
             <input
@@ -1595,9 +2042,40 @@ const marqueeRowB = marqueeRowBBase.length > 0 ? marqueeRowBBase : marqueeRowA;
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder='ابحث باسم العرض، المتجر، الخصم، أو المكان...'
-              className='w-full pr-10 pl-4 py-2.5 rounded-2xl bg-slate-950/90 border border-white/10 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-400'
+              className={`w-full pr-10 ${isSpeechRecognitionSupported ? 'pl-11' : 'pl-4'} py-2.5 rounded-2xl bg-slate-950/90 border border-white/10 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-400`}
             />
+            {isSpeechRecognitionSupported && (
+              <button
+                type='button'
+                onClick={handleToggleVoiceSearch}
+                aria-label={isListening ? 'إيقاف البحث الصوتي' : 'البحث الصوتي'}
+                title={
+                  isListening ? 'جاري الاستماع... اضغط للإيقاف' : 'بحث بالصوت'
+                }
+                className={`absolute top-1/2 -translate-y-1/2 left-2.5 w-7 h-7 rounded-xl flex items-center justify-center transition cursor-pointer ${
+                  isListening
+                    ? 'bg-rose-500/20 text-rose-300 border border-rose-400/50 animate-pulse'
+                    : 'text-slate-400 hover:text-emerald-300 hover:bg-white/5'
+                }`}
+              >
+                {isListening ? (
+                  <MicOff className='w-4 h-4' />
+                ) : (
+                  <Mic className='w-4 h-4' />
+                )}
+              </button>
+            )}
           </div>
+          {/* ========================= */}
+
+          {/* ========================= */}
+          {/* ========================= */}
+          {/* ========================= */}
+          {/* ========================= */}
+          {/* ========================= */}
+          {/* ========================= */}
+          {/* ========================= */}
+          {/* ========================= */}
 
           {/* زر الترتيب بجانب البحث مباشرة */}
           <button
@@ -1861,7 +2339,7 @@ const marqueeRowB = marqueeRowBBase.length > 0 ? marqueeRowBBase : marqueeRowA;
           <div
             ref={scrollContainerRef}
             onScroll={handleContainerScroll}
-            className='ads-custom-scroll max-h-[620px] sm:max-h-[680px] overflow-y-auto pl-1.5 space-y-4'
+            className='ads-custom-scroll max-h-[410px] sm:max-h-[450px] overflow-y-auto pl-1.5 space-y-4'
           >
             <div
               className={
@@ -2618,4 +3096,6 @@ const marqueeRowB = marqueeRowBBase.length > 0 ? marqueeRowBBase : marqueeRowA;
       {/* ============ */}
     </section>
   );
+  {
+  }
 }

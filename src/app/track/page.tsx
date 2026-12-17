@@ -1,10 +1,11 @@
 'use client';
-
 import {
   Suspense,
+  useSyncExternalStore,
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
 } from 'react';
@@ -22,6 +23,7 @@ import {
   Eye,
   Truck,
   LayoutDashboard,
+   Mic, MicOff,
   AlertCircle,
   CheckCircle2,
   XCircle,
@@ -81,7 +83,26 @@ interface HistoryRideRow {
   created_at: string;
   roleTag?: 'customer' | 'driver';
 }
+// ============
+// ============
+// ============
+// ============
+const emptySubscribe = () => () => {};
 
+function getSpeechSupportSnapshot(): boolean {
+  if (typeof window === 'undefined') return false;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const win = window as any;
+  return Boolean(win.SpeechRecognition || win.webkitSpeechRecognition);
+}
+
+function getSpeechSupportServerSnapshot(): boolean {
+  return false;
+}
+
+// ============
+// ============
+// ============
 const ACTIVE_RIDE_STATUSES = ['open', 'accepted', 'arrived', 'in_progress'];
 const ADMIN_WHATSAPP_NUMBER = '201016605189';
 
@@ -116,6 +137,107 @@ function ProfileAndRidesContent() {
   const [nameInput, setNameInput] = useState('');
   const [savingName, setSavingName] = useState(false);
 
+const [activeInfoTab, setActiveInfoTab] = useState<
+  'phone' | 'email' | 'joined' | null
+>(null);
+
+
+// =======================
+// =======================
+// =======================
+// =======================
+// =======================
+// =======================
+// =======================
+// =======================
+// =======================
+const [isListening, setIsListening] = useState(false);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const recognitionRef = useRef<any>(null);
+
+const speechSupported = useSyncExternalStore(
+  emptySubscribe,
+  getSpeechSupportSnapshot,
+  getSpeechSupportServerSnapshot,
+);
+
+useEffect(() => {
+  return () => {
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // تجاهل أخطاء الإيقاف عند الخروج من الصفحة
+    }
+  };
+}, []);
+
+const handleToggleVoiceSearch = () => {
+  if (typeof window === 'undefined') return;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const win = window as any;
+  const SpeechRecognitionCtor =
+    win.SpeechRecognition || win.webkitSpeechRecognition;
+
+  if (!SpeechRecognitionCtor) return;
+
+  if (isListening) {
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // تجاهل
+    }
+    setIsListening(false);
+    return;
+  }
+
+  const recognition = new SpeechRecognitionCtor();
+  recognition.lang = 'ar-EG';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  recognition.onstart = () => {
+    setIsListening(true);
+  };
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  recognition.onresult = (event: any) => {
+    const transcript = event?.results?.[0]?.[0]?.transcript || '';
+    if (transcript.trim()) {
+      setListSearch((prev) =>
+        prev ? `${prev} ${transcript.trim()}` : transcript.trim(),
+      );
+    }
+  };
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  recognition.onerror = (event: any) => {
+    if (event?.error !== 'aborted') {
+      console.warn('[VoiceSearch] error:', event?.error);
+    }
+    setIsListening(false);
+  };
+
+  recognition.onend = () => {
+    setIsListening(false);
+  };
+
+  recognitionRef.current = recognition;
+
+  try {
+    recognition.start();
+  } catch {
+    setIsListening(false);
+  }
+};
+
+// =======================
+// =======================
+// =======================
+// =======================
+// =======================
+// =======================
+// =======================
+// =======================
   const handleStartEditName = () => {
     if (isAdminInspecting || profile?.is_banned) return;
     setNameInput(profile?.full_name || '');
@@ -398,17 +520,11 @@ function ProfileAndRidesContent() {
   const [driverFilter, setDriverFilter] = useState<string>('all');
   const [timeRange, setTimeRange] = useState<TimeRangeKey>('all');
 
-  useEffect(() => {
-    if (isApprovedDriver) {
-      setProfileRoleTab('driver');
-    } else {
-      setProfileRoleTab('customer');
-    }
-  }, [isApprovedDriver]);
+const effectiveRoleTab: 'driver' | 'customer' =
+  isApprovedDriver && profileRoleTab === 'driver' ? 'driver' : 'customer';
 
-  const effectiveRoleTab: 'driver' | 'customer' = isApprovedDriver
-    ? profileRoleTab
-    : 'customer';
+
+
 
   const activeFilter =
     effectiveRoleTab === 'driver' ? driverFilter : customerFilter;
@@ -739,107 +855,107 @@ function ProfileAndRidesContent() {
 
       {/* هيرو البروفايل الكامل */}
       <section className='rounded-3xl glass-panel p-6 sm:p-7 border border-slate-400/20 bg-gradient-to-br from-slate-950/95 via-slate-900/85 to-blue-950/35 space-y-5'>
-          <UnifiedAdBanner placement='profile' maxItems={10} />
-        <div className='flex flex-wrap items-start justify-between gap-4'>
-          {/* بانر إعلانات ورعاة صفحة البروفايل */}
-          <div className='flex items-center gap-4'>
-            <div className='w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-emerald-600 flex items-center justify-center shadow-lg shrink-0'>
-              <User className='w-7 h-7 text-white' />
+        <UnifiedAdBanner placement='profile' maxItems={10} />
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
+
+        <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 min-w-0'>
+          {/* أيقونة البروفايل + الاسم والشارات */}
+          <div className='flex items-start sm:items-center gap-2.5 sm:gap-3.5 min-w-0'>
+            <div className='w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-br from-blue-600 to-emerald-600 flex items-center justify-center shadow-md shrink-0 mt-0.5 sm:mt-0'>
+              <User className='w-5 h-5 sm:w-6 sm:h-6 text-white' />
             </div>
-            {/* ================= */}
-            {/* ================= */}
-            {/* ================= */}
-            {/* ================= */}
-            {/* ================= */}
-            {/* ================= */}
-            {/* ================= */}
-            {/* ================= */}
-            {/* ================= */}
-            {/* ================= */}
-            <div className='space-y-1'>
-              <div className='flex flex-wrap items-center gap-2'>
-                {isEditingName && !isAdminInspecting && !isBanned ? (
-                  <div className='flex flex-wrap items-center gap-2'>
-                    <input
-                      type='text'
-                      value={nameInput}
-                      onChange={(e) => setNameInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') handleSaveName();
-                        if (e.key === 'Escape') setIsEditingName(false);
-                      }}
-                      placeholder='اكتب الاسم الجديد...'
-                      autoFocus
-                      disabled={savingName}
-                      className='px-3 py-1.5 rounded-xl bg-slate-900 border border-emerald-500/50 text-white text-base sm:text-lg font-bold outline-none focus:border-emerald-400'
-                    />
+
+            <div className='space-y-1.5 min-w-0 flex-1'>
+              {isEditingName && !isAdminInspecting && !isBanned ? (
+                <div className='flex items-center gap-1.5 max-w-sm'>
+                  <input
+                    type='text'
+                    value={nameInput}
+                    onChange={(e) => setNameInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleSaveName();
+                      if (e.key === 'Escape') setIsEditingName(false);
+                    }}
+                    placeholder='اكتب الاسم الجديد...'
+                    autoFocus
+                    disabled={savingName}
+                    className='flex-1 min-w-0 px-2.5 py-1 rounded-xl bg-slate-900 border border-emerald-500/50 text-white text-xs sm:text-sm font-bold outline-none focus:border-emerald-400'
+                  />
+                  <button
+                    type='button'
+                    onClick={handleSaveName}
+                    disabled={savingName || !nameInput.trim()}
+                    title='حفظ الاسم'
+                    className='p-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white cursor-pointer transition shrink-0'
+                  >
+                    <Check className='w-3.5 h-3.5' />
+                  </button>
+                  <button
+                    type='button'
+                    onClick={() => setIsEditingName(false)}
+                    disabled={savingName}
+                    title='إلغاء'
+                    className='p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer transition shrink-0'
+                  >
+                    <X className='w-3.5 h-3.5' />
+                  </button>
+                </div>
+              ) : (
+                <div className='flex items-center gap-1.5 sm:gap-2 min-w-0'>
+                  <h1 className='text-base sm:text-xl font-extrabold text-white truncate leading-snug'>
+                    {profile?.full_name || 'بروفايل المستخدم'}
+                  </h1>
+                  {!isAdminInspecting && !isBanned && userId ? (
                     <button
                       type='button'
-                      onClick={handleSaveName}
-                      disabled={savingName || !nameInput.trim()}
-                      title='حفظ الاسم'
-                      className='p-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white cursor-pointer transition'
+                      onClick={handleStartEditName}
+                      title='تعديل الاسم'
+                      aria-label='تعديل الاسم'
+                      className='p-1 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300 hover:text-white cursor-pointer transition shrink-0'
                     >
-                      <Check className='w-4 h-4' />
+                      <Pencil className='w-3.5 h-3.5' />
                     </button>
-                    <button
-                      type='button'
-                      onClick={() => setIsEditingName(false)}
-                      disabled={savingName}
-                      title='إلغاء'
-                      className='p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer transition'
-                    >
-                      <X className='w-4 h-4' />
-                    </button>
-                  </div>
-                ) : (
-                  <div className='flex items-center gap-2'>
-                    <h1 className='text-xl sm:text-2xl font-extrabold text-white'>
-                      {profile?.full_name || 'بروفايل المستخدم'}
-                    </h1>
-                    {!isAdminInspecting && !isBanned && userId ? (
-                      <button
-                        type='button'
-                        onClick={handleStartEditName}
-                        title='تعديل الاسم'
-                        className='p-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300 hover:text-white cursor-pointer transition'
-                      >
-                        <Pencil className='w-4 h-4' />
-                      </button>
-                    ) : null}
-                  </div>
-                )}
+                  ) : null}
+                </div>
+              )}
 
-                {profile?.role ? (
-                  <span className='px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-blue-500/20 text-blue-200 border border-blue-400/35'>
-                    {profile.role === 'admin'
-                      ? 'مدير النظام'
-                      : profile.role === 'driver'
-                        ? 'سائق'
-                        : 'عميل'}
-                  </span>
-                ) : null}
-
-                {profile ? (
-                  isBanned ? (
-                    <span className='px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-200 border border-rose-400/35'>
-                      حساب موقوف / محظور
+              {/* شارات الدور والحالة والإنذارات */}
+              {profile?.role || profile || (profile?.strikes_count || 0) > 0 ? (
+                <div className='flex flex-wrap items-center gap-1'>
+                  {profile?.role ? (
+                    <span className='px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold bg-blue-500/20 text-blue-200 border border-blue-400/35 leading-tight'>
+                      {profile.role === 'admin'
+                        ? 'مدير النظام'
+                        : profile.role === 'driver'
+                          ? 'سائق'
+                          : 'عميل'}
                     </span>
-                  ) : (
-                    <span className='px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30'>
-                      حساب نشط
+                  ) : null}
+
+                  {profile ? (
+                    isBanned ? (
+                      <span className='px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-rose-500/20 text-rose-200 border border-rose-400/35 leading-tight'>
+                        حساب موقوف / محظور
+                      </span>
+                    ) : (
+                      <span className='px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 leading-tight'>
+                        حساب نشط
+                      </span>
+                    )
+                  ) : null}
+
+                  {(profile?.strikes_count || 0) > 0 ? (
+                    <span className='px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/35 leading-tight'>
+                      إنذارات: {profile?.strikes_count}
                     </span>
-                  )
-                ) : null}
+                  ) : null}
+                </div>
+              ) : null}
 
-                {(profile?.strikes_count || 0) > 0 ? (
-                  <span className='px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/35'>
-                    إنذارات: {profile?.strikes_count}
-                  </span>
-                ) : null}
-              </div>
-
-              <p className='text-xs sm:text-sm text-slate-300'>
+              <p className='text-[11px] sm:text-xs text-slate-300 leading-relaxed'>
                 {isAdminInspecting
                   ? 'بيانات الهوية الكاملة، إحصائيات الرحلات، سجل النشاط، وحالة الحساب'
                   : userId
@@ -849,13 +965,14 @@ function ProfileAndRidesContent() {
             </div>
           </div>
 
-          <div className='flex flex-wrap items-center gap-2'>
+          {/* أزرار الإجراءات */}
+          <div className='flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0'>
             {userId && !isBanned && !isAdminInspecting ? (
               <Link
                 href='/order/new'
-                className='px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold inline-flex items-center gap-1.5 transition'
+                className='px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] sm:text-xs font-extrabold inline-flex items-center gap-1.5 transition whitespace-nowrap'
               >
-                <Zap className='w-3.5 h-3.5' />
+                <Zap className='w-3.5 h-3.5 shrink-0' />
                 <span>طلب جديد</span>
               </Link>
             ) : null}
@@ -863,9 +980,9 @@ function ProfileAndRidesContent() {
             {profile?.role === 'admin' && !isAdminInspecting ? (
               <Link
                 href='/admin'
-                className='px-4 py-2 rounded-xl bg-rose-600/25 hover:bg-rose-600/40 border border-rose-400/35 text-rose-200 text-xs font-extrabold inline-flex items-center gap-1.5 transition'
+                className='px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-rose-600/25 hover:bg-rose-600/40 border border-rose-400/35 text-rose-200 text-[11px] sm:text-xs font-extrabold inline-flex items-center gap-1.5 transition whitespace-nowrap'
               >
-                <LayoutDashboard className='w-3.5 h-3.5' />
+                <LayoutDashboard className='w-3.5 h-3.5 shrink-0' />
                 <span>لوحة الأدمن</span>
               </Link>
             ) : null}
@@ -873,7 +990,7 @@ function ProfileAndRidesContent() {
             {!userId ? (
               <Link
                 href='/auth/login?next=/track'
-                className='px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition'
+                className='px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] sm:text-xs font-extrabold transition whitespace-nowrap'
               >
                 تسجيل الدخول
               </Link>
@@ -881,37 +998,111 @@ function ProfileAndRidesContent() {
           </div>
         </div>
 
-        {/* بيانات الهوية والتواصل */}
-        {userId ? (
-          <div className='grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-400/15 text-xs'>
-            <div className='p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800/90 flex items-center gap-2.5'>
-              <Phone className='w-4 h-4 text-blue-400 shrink-0' />
-              <div className='min-w-0 flex-1'>
-                <span className='text-slate-400 block text-[11px] mb-1'>
-                  رقم الهاتف
-                </span>
+        {/* ================= */}
 
-                {!isEditingPhone ? (
-                  <div className='flex items-center gap-2.5'>
-                    <span dir='ltr' className='font-extrabold text-white'>
-                      {profile?.phone || 'غير مسجل'}
-                    </span>
-                    {!isBanned && !isAdminInspecting ? (
-                      <button
-                        type='button'
-                        onClick={() => {
-                          setPhoneInput(profile?.phone || '');
-                          setIsEditingPhone(true);
-                        }}
-                        className='px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 text-[11px] font-bold cursor-pointer transition'
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
+
+        {/* بيانات الهوية والتواصل في سطر واحد مع فتح القيمة عند الضغط */}
+        {userId ? (
+          <div className='pt-2.5 border-t border-slate-400/15 space-y-2 text-[11px] sm:text-xs min-w-0'>
+            <div className='grid grid-cols-3 gap-1.5 sm:gap-2'>
+              <button
+                type='button'
+                onClick={() => {
+                  setActiveInfoTab((prev) =>
+                    prev === 'phone' ? null : 'phone',
+                  );
+                  if (activeInfoTab === 'phone') {
+                    setIsEditingPhone(false);
+                  }
+                }}
+                aria-expanded={activeInfoTab === 'phone'}
+                className={`px-2 py-2 sm:px-3 sm:py-2 rounded-xl border flex items-center justify-center gap-1.5 font-bold transition cursor-pointer min-w-0 ${
+                  activeInfoTab === 'phone'
+                    ? 'bg-blue-500/20 border-blue-400/50 text-blue-200 ring-1 ring-blue-400/30'
+                    : 'bg-slate-950/70 hover:bg-slate-900/90 border-slate-800/90 text-slate-200'
+                }`}
+              >
+                <Phone className='w-3.5 h-3.5 text-blue-400 shrink-0' />
+                <span className='truncate'>الهاتف</span>
+              </button>
+
+              <button
+                type='button'
+                onClick={() => {
+                  setIsEditingPhone(false);
+                  setActiveInfoTab((prev) =>
+                    prev === 'email' ? null : 'email',
+                  );
+                }}
+                aria-expanded={activeInfoTab === 'email'}
+                className={`px-2 py-2 sm:px-3 sm:py-2 rounded-xl border flex items-center justify-center gap-1.5 font-bold transition cursor-pointer min-w-0 ${
+                  activeInfoTab === 'email'
+                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200 ring-1 ring-emerald-400/30'
+                    : 'bg-slate-950/70 hover:bg-slate-900/90 border-slate-800/90 text-slate-200'
+                }`}
+              >
+                <ShieldCheck className='w-3.5 h-3.5 text-emerald-400 shrink-0' />
+                <span className='truncate'>البريد</span>
+              </button>
+
+              <button
+                type='button'
+                onClick={() => {
+                  setIsEditingPhone(false);
+                  setActiveInfoTab((prev) =>
+                    prev === 'joined' ? null : 'joined',
+                  );
+                }}
+                aria-expanded={activeInfoTab === 'joined'}
+                className={`px-2 py-2 sm:px-3 sm:py-2 rounded-xl border flex items-center justify-center gap-1.5 font-bold transition cursor-pointer min-w-0 ${
+                  activeInfoTab === 'joined'
+                    ? 'bg-sky-500/20 border-sky-400/50 text-sky-200 ring-1 ring-sky-400/30'
+                    : 'bg-slate-950/70 hover:bg-slate-900/90 border-slate-800/90 text-slate-200'
+                }`}
+              >
+                <Clock className='w-3.5 h-3.5 text-sky-400 shrink-0' />
+                <span className='truncate'>الانضمام</span>
+              </button>
+            </div>
+
+            {activeInfoTab === 'phone' ? (
+              <div className='px-3 py-2.5 rounded-xl bg-slate-950/85 border border-slate-800/90 flex flex-col gap-2 min-w-0'>
+                <div className='flex items-center justify-between gap-2 min-w-0'>
+                  <span className='text-slate-400 text-[10px] sm:text-[11px] shrink-0'>
+                    رقم الهاتف:
+                  </span>
+
+                  {!isEditingPhone ? (
+                    <div className='flex items-center gap-2 min-w-0'>
+                      <span
+                        dir='ltr'
+                        className='font-extrabold text-white text-xs truncate'
                       >
-                        {profile?.phone ? 'تعديل' : '+ إضافة رقم'}
-                      </button>
-                    ) : null}
-                  </div>
-                ) : (
-                  <div className='space-y-1.5 mt-1'>
-                    <div className='flex flex-wrap items-center gap-2'>
+                        {profile?.phone || 'غير مسجل'}
+                      </span>
+                      {!isBanned && !isAdminInspecting ? (
+                        <button
+                          type='button'
+                          onClick={() => {
+                            setPhoneInput(profile?.phone || '');
+                            setIsEditingPhone(true);
+                          }}
+                          className='px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-emerald-400 text-[10px] font-bold cursor-pointer transition shrink-0 whitespace-nowrap'
+                        >
+                          {profile?.phone ? 'تعديل' : '+ إضافة رقم'}
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+
+                {isEditingPhone ? (
+                  <div className='space-y-1.5'>
+                    <div className='flex items-center gap-1.5 min-w-0'>
                       <input
                         type='tel'
                         inputMode='numeric'
@@ -924,7 +1115,7 @@ function ProfileAndRidesContent() {
                             e.target.value.replace(/\D/g, '').slice(0, 11),
                           )
                         }
-                        className='px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-sm font-bold focus:outline-none focus:border-emerald-500 w-36'
+                        className='w-28 sm:w-32 min-w-0 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs font-bold focus:outline-none focus:border-emerald-500'
                       />
                       <button
                         type='button'
@@ -932,16 +1123,20 @@ function ProfileAndRidesContent() {
                           savingPhone ||
                           Boolean(getPhoneValidationError(phoneInput))
                         }
-                        onClick={handleSavePhone}
-                        className='px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer transition'
+                        onClick={
+                          handleSaveName === undefined
+                            ? handleSavePhone
+                            : handleSavePhone
+                        }
+                        className='px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 disabled:cursor-not-allowed text-white text-[10px] font-bold cursor-pointer transition shrink-0 whitespace-nowrap'
                       >
-                        {savingPhone ? 'جاري الحفظ...' : 'حفظ'}
+                        {savingPhone ? 'حفظ...' : 'حفظ'}
                       </button>
                       <button
                         type='button'
                         disabled={savingPhone}
                         onClick={() => setIsEditingPhone(false)}
-                        className='px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold cursor-pointer transition'
+                        className='px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-bold cursor-pointer transition shrink-0 whitespace-nowrap'
                       >
                         إلغاء
                       </button>
@@ -949,34 +1144,32 @@ function ProfileAndRidesContent() {
 
                     {phoneInput.length > 0 &&
                     getPhoneValidationError(phoneInput) ? (
-                      <p className='text-[11px] text-rose-300'>
+                      <p className='text-[10px] text-rose-300 leading-snug'>
                         {getPhoneValidationError(phoneInput)}
                       </p>
                     ) : null}
                   </div>
-                )}
+                ) : null}
               </div>
-            </div>
+            ) : null}
 
-            <div className='p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800/90 flex items-center gap-2.5'>
-              <ShieldCheck className='w-4 h-4 text-emerald-400 shrink-0' />
-              <div className='min-w-0'>
-                <span className='text-slate-400 block text-[11px]'>
-                  البريد الإلكتروني
+            {activeInfoTab === 'email' ? (
+              <div className='px-3 py-2.5 rounded-xl bg-slate-950/85 border border-slate-800/90 flex items-center justify-between gap-2 min-w-0'>
+                <span className='text-slate-400 text-[10px] sm:text-[11px] shrink-0'>
+                  البريد الإلكتروني:
                 </span>
-                <span className='font-bold text-slate-200 truncate block'>
+                <span className='font-bold text-slate-200 text-xs truncate'>
                   {profile?.email || 'مرتبط بالحساب'}
                 </span>
               </div>
-            </div>
+            ) : null}
 
-            <div className='p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800/90 flex items-center gap-2.5'>
-              <Clock className='w-4 h-4 text-blue-400 shrink-0' />
-              <div>
-                <span className='text-slate-400 block text-[11px]'>
-                  تاريخ الانضمام
+            {activeInfoTab === 'joined' ? (
+              <div className='px-3 py-2.5 rounded-xl bg-slate-950/85 border border-slate-800/90 flex items-center justify-between gap-2 min-w-0'>
+                <span className='text-slate-400 text-[10px] sm:text-[11px] shrink-0'>
+                  تاريخ الانضمام:
                 </span>
-                <span className='font-bold text-slate-200'>
+                <span className='font-bold text-slate-200 text-xs truncate'>
                   {profile?.created_at
                     ? new Date(profile.created_at).toLocaleDateString('ar-EG', {
                         year: 'numeric',
@@ -986,69 +1179,87 @@ function ProfileAndRidesContent() {
                     : 'حساب مفعل'}
                 </span>
               </div>
-            </div>
+            ) : null}
           </div>
         ) : null}
 
+        {/* ================= */}
+
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
+
         {/* تنبيه وربط تليجرام الخاص بالعميل */}
         {userId && !isBanned && !isAdminInspecting ? (
-          <TelegramConnectBanner userId={userId} />
+          <div className='min-w-0'>
+            <TelegramConnectBanner userId={userId} />
+          </div>
         ) : null}
 
         {/* رسالة تنبيه إداري للعميل (إن وجدت) */}
         {profile?.warning_message ? (
-          <div className='p-4 rounded-2xl bg-amber-950/55 border border-amber-400/50 text-xs text-amber-100 space-y-2 shadow-lg'>
-            <div className='flex items-center justify-between gap-2'>
-              <div className='flex items-center gap-2 font-extrabold text-amber-300 text-sm'>
-                <AlertTriangle className='w-4 h-4 text-amber-400 shrink-0' />
-                <span>تنبيه إداري هام لحسابك</span>
+          <details className='group rounded-xl bg-amber-950/50 border border-amber-400/45 text-[11px] sm:text-xs text-amber-100 min-w-0'>
+            <summary className='list-none px-3 py-2 flex items-center justify-between gap-2 cursor-pointer select-none'>
+              <div className='flex items-center gap-1.5 font-extrabold text-amber-300 min-w-0'>
+                <AlertTriangle className='w-3.5 h-3.5 text-amber-400 shrink-0' />
+                <span className='truncate'>تنبيه إداري هام لحسابك</span>
               </div>
-              {profile.warning_at ? (
-                <span className='text-[11px] text-amber-300/80'>
-                  {new Date(profile.warning_at).toLocaleDateString('ar-EG', {
-                    year: 'numeric',
-                    month: 'short',
-                    day: 'numeric',
-                  })}
+              <div className='flex items-center gap-2 shrink-0'>
+                {profile.warning_at ? (
+                  <span className='text-[10px] text-amber-300/80 whitespace-nowrap'>
+                    {new Date(profile.warning_at).toLocaleDateString('ar-EG', {
+                      year: 'numeric',
+                      month: 'short',
+                      day: 'numeric',
+                    })}
+                  </span>
+                ) : null}
+                <span className='text-[10px] text-amber-200/80 group-open:hidden'>
+                  عرض
                 </span>
-              ) : null}
-            </div>
-            <p className='leading-relaxed text-amber-100 font-semibold'>
+                <span className='hidden text-[10px] text-amber-200/80 group-open:inline'>
+                  إخفاء
+                </span>
+              </div>
+            </summary>
+            <div className='px-3 pb-2.5 pt-1.5 border-t border-amber-400/20 leading-relaxed text-amber-100 font-medium'>
               {profile.warning_message}
-            </p>
-          </div>
+            </div>
+          </details>
         ) : null}
 
         {/* رسالة الحظر الفعلي + التواصل مع الإدارة واتساب */}
         {isBanned ? (
-          <div className='p-4 sm:p-5 rounded-2xl bg-rose-950/65 border border-rose-500/55 text-xs text-rose-100 space-y-3 shadow-xl'>
-            <div className='flex items-start gap-3'>
-              <ShieldAlert className='w-5 h-5 text-rose-400 shrink-0 mt-0.5' />
-              <div className='space-y-1 flex-1'>
-                <h3 className='text-sm font-extrabold text-white'>
-                  تم حظر هذا الحساب وإيقاف جميع الصلاحيات
+          <div className='px-3 py-2.5 sm:p-3.5 rounded-xl bg-rose-950/60 border border-rose-500/50 text-[11px] sm:text-xs text-rose-100 space-y-2 min-w-0'>
+            <div className='flex items-start gap-2 min-w-0'>
+              <ShieldAlert className='w-4 h-4 text-rose-400 shrink-0 mt-0.5' />
+              <div className='space-y-1 min-w-0 flex-1'>
+                <h3 className='text-xs sm:text-sm font-extrabold text-white leading-snug'>
+                  تم حظر هذا الحساب وإيقاف الصلاحيات
                 </h3>
                 <p className='text-rose-200 leading-relaxed'>
-                  <strong>سبب الحظر:</strong>{' '}
-                  {profile?.ban_reason || 'مخالفة شروط وسياسات الاستخدام.'}
+                  <span className='text-rose-300/85'>سبب الحظر:</span>{' '}
+                  <strong className='text-rose-100 font-bold'>
+                    {profile?.ban_reason || 'مخالفة شروط وسياسات الاستخدام.'}
+                  </strong>
                 </p>
-                <p className='text-rose-200/90 leading-relaxed pt-1'>
-                  تم منع الحساب من إنشاء طلبات جديدة أو التقديم كسائق. يمكنك فقط
-                  الاطلاع على ملفك الشخصي وإحصائياتك السابقة. لفك الحظر يرجى
-                  التواصل مع الإدارة:
+                <p className='text-rose-200/80 text-[10px] sm:text-[11px] leading-snug'>
+                  الاطلاع على السجل فقط؛ لفك الحظر تواصل مع الإدارة:
                 </p>
               </div>
             </div>
 
             {!isAdminInspecting ? (
-              <div className='pt-1 flex flex-wrap items-center gap-2.5'>
+              <div className='pt-0.5 flex flex-wrap items-center gap-2'>
                 <a
                   href={adminWhatsappAppealUrl}
                   target='_blank'
                   rel='noopener noreferrer'
-                  className='px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold inline-flex items-center gap-2 shadow-md transition'
+                  className='w-full sm:w-auto justify-center px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] sm:text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition whitespace-nowrap'
                 >
-                  <MessageCircle className='w-4 h-4' />
+                  <MessageCircle className='w-3.5 h-3.5 shrink-0' />
                   <span>تواصل مع الإدارة عبر واتساب (01016605189)</span>
                 </a>
               </div>
@@ -1056,95 +1267,143 @@ function ProfileAndRidesContent() {
           </div>
         ) : null}
 
+        {/* ملف السائق المضغوط */}
         {driverInfo ? (
-          <div className='p-4 rounded-2xl bg-emerald-950/30 border border-emerald-500/35 flex flex-wrap items-center justify-between gap-3 text-xs'>
-            <div className='flex items-center gap-2.5 text-emerald-200'>
-              <Truck className='w-4 h-4 text-emerald-400 shrink-0' />
-              <span>
-                ملف السائق: <strong>{driverInfo.vehicle_type}</strong>
-                {driverInfo.vehicle_plate
-                  ? ` (${driverInfo.vehicle_plate})`
-                  : ''}{' '}
-                • الاعتماد:{' '}
-                <strong>
-                  {driverInfo.approval_status === 'approved'
-                    ? 'معتمد'
-                    : driverInfo.approval_status === 'pending'
-                      ? 'قيد المراجعة'
-                      : driverInfo.approval_status === 'rejected'
-                        ? 'مرفوض'
-                        : driverInfo.approval_status}
-                </strong>{' '}
-                - التقييم:{' '}
-                <strong>
-                  {Number(driverInfo.rating_avg || 5).toFixed(1)} ★
-                </strong>
-              </span>
+          <div className='px-3 py-2.5 sm:p-3 rounded-xl bg-emerald-950/30 border border-emerald-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] sm:text-xs min-w-0'>
+            <div className='flex items-start sm:items-center gap-2 min-w-0'>
+              <Truck className='w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5 sm:mt-0' />
+
+              <div className='flex flex-wrap items-center gap-x-2 gap-y-1 leading-snug min-w-0'>
+                <span className='inline-flex items-center gap-1 min-w-0'>
+                  <span className='text-emerald-200/80'>ملف السائق:</span>
+                  <strong className='text-slate-100 font-bold truncate'>
+                    {driverInfo.vehicle_type}
+                    {driverInfo.vehicle_plate
+                      ? ` (${driverInfo.vehicle_plate})`
+                      : ''}
+                  </strong>
+                </span>
+
+                <span className='hidden sm:inline text-emerald-500/50'>•</span>
+
+                <span className='inline-flex items-center gap-1'>
+                  <span className='text-emerald-200/80'>الاعتماد:</span>
+                  <strong className='text-slate-100 font-bold'>
+                    {driverInfo.approval_status === 'approved'
+                      ? 'معتمد'
+                      : driverInfo.approval_status === 'pending'
+                        ? 'قيد المراجعة'
+                        : driverInfo.approval_status === 'rejected'
+                          ? 'مرفوض'
+                          : driverInfo.approval_status === 'cancelled' ||
+                              driverInfo.approval_status === 'canceled'
+                            ? 'ملغي'
+                            : driverInfo.approval_status === 'suspended'
+                              ? 'موقوف'
+                              : driverInfo.approval_status}
+                  </strong>
+                </span>
+
+                <span className='hidden sm:inline text-emerald-500/50'>•</span>
+
+                <span className='inline-flex items-center gap-1'>
+                  <span className='text-emerald-200/80'>التقييم:</span>
+                  <strong className='text-slate-100 font-bold'>
+                    {Number(driverInfo.rating_avg || 5).toFixed(1)} ★
+                  </strong>
+                </span>
+              </div>
             </div>
+
             {!isBanned && !isAdminInspecting ? (
               <Link
                 href='/driver'
-                className='px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition'
+                className='w-full sm:w-auto text-center px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] sm:text-xs font-bold transition shrink-0 whitespace-nowrap'
               >
                 فتح بوابة السائق
               </Link>
             ) : null}
           </div>
         ) : null}
+
+        {/* ================== */}
+        {/* ================== */}
+
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
       </section>
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
 
       {/* بوكسات الفلاتر التفاعلية */}
-      <section className='space-y-3'>
-        <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-2.5'>
-          <div className='flex flex-wrap items-center gap-2.5'>
-            <h2 className='text-sm sm:text-base font-extrabold text-white'>
-              {effectiveRoleTab === 'driver'
-                ? 'تحليلات ومشاوير السواق'
-                : isAdminInspecting
-                  ? 'تصنيف طلبات العميل'
-                  : 'تصنيف طلباتي كعميل'}
-            </h2>
-
-            {isApprovedDriver && (
-              <div className='inline-flex rounded-xl bg-slate-900/90 p-1 border border-slate-800'>
-                <button
-                  type='button'
-                  onClick={() => setProfileRoleTab('driver')}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                    profileRoleTab === 'driver'
-                      ? 'bg-white text-slate-950'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  شغل السواق ({timeScopedDriverRides.length})
-                </button>
-                <button
-                  type='button'
-                  onClick={() => setProfileRoleTab('customer')}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                    profileRoleTab === 'customer'
-                      ? 'bg-white text-slate-950'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  الطلبات كعميل ({timeScopedCustomerRides.length})
-                </button>
-              </div>
-            )}
-          </div>
+      <section className='space-y-2 min-w-0'>
+        {/* رأس القسم + التبديل + تحديث السجل */}
+        <div className='flex items-center justify-between gap-2 min-w-0'>
+          <h2 className='text-xs sm:text-sm font-extrabold text-white truncate'>
+            {effectiveRoleTab === 'driver'
+              ? 'تحليلات ومشاوير السواق'
+              : isAdminInspecting
+                ? 'تصنيف طلبات العميل'
+                : 'تصنيف طلباتي كعميل'}
+          </h2>
 
           <button
             type='button'
             onClick={loadProfileAndHistory}
-            className='self-start sm:self-auto px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white inline-flex items-center gap-1.5 cursor-pointer'
+            className='px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[10px] sm:text-xs font-bold text-white inline-flex items-center gap-1 cursor-pointer transition shrink-0 whitespace-nowrap'
           >
-            <RefreshCw className='w-3.5 h-3.5' />
+            <RefreshCw className='w-3 h-3 shrink-0' />
             <span>تحديث السجل</span>
           </button>
         </div>
 
+
+
+
+        {/* تبديل شغل السواق / الطلبات كعميل */}
+        {isApprovedDriver ? (
+          <div className='grid grid-cols-2 gap-1.5 sm:inline-flex rounded-xl bg-slate-900/90 p-1 border border-slate-800 w-full sm:w-auto'>
+            <button
+              type='button'
+              onClick={() => setProfileRoleTab('driver')}
+              className={`px-2.5 py-1 rounded-lg text-[10px] sm:text-xs font-bold transition cursor-pointer truncate ${
+                profileRoleTab === 'driver'
+                  ? 'bg-white text-slate-950 shadow-sm'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              شغل السواق ({timeScopedDriverRides.length})
+            </button>
+            <button
+              type='button'
+              onClick={() => setProfileRoleTab('customer')}
+              className={`px-2.5 py-1 rounded-lg text-[10px] sm:text-xs font-bold transition cursor-pointer truncate ${
+                profileRoleTab === 'customer'
+                  ? 'bg-white text-slate-950 shadow-sm'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              الطلبات كعميل ({timeScopedCustomerRides.length})
+            </button>
+          </div>
+        ) : null}
+
+
+
+
         {/* فلتر الفترة الزمنية */}
-        <div className='flex items-center gap-1.5 overflow-x-auto pb-1'>
+        <div className='flex items-center gap-1 overflow-x-auto pb-0.5 no-scrollbar'>
           {[
             { key: 'all', label: 'كل الوقت' },
             { key: 'today', label: 'اليوم' },
@@ -1157,7 +1416,7 @@ function ProfileAndRidesContent() {
                 key={period.key}
                 type='button'
                 onClick={() => setTimeRange(period.key as TimeRangeKey)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition whitespace-nowrap cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-[10px] sm:text-xs font-bold border transition whitespace-nowrap cursor-pointer shrink-0 ${
                   isActivePeriod
                     ? 'bg-blue-500/20 border-blue-400/50 text-blue-200'
                     : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
@@ -1169,7 +1428,8 @@ function ProfileAndRidesContent() {
           })}
         </div>
 
-        <div className='grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5'>
+        {/* بوكسات التصنيف */}
+        <div className='grid grid-cols-3 sm:grid-cols-3 md:grid-cols-6 gap-1.5 sm:gap-2'>
           {filterBoxes.map((box) => {
             const isSelected = activeFilter === box.key;
             return (
@@ -1177,14 +1437,16 @@ function ProfileAndRidesContent() {
                 key={box.key}
                 type='button'
                 onClick={() => setActiveFilter(box.key)}
-                className={`p-3 rounded-2xl border text-right transition cursor-pointer ${
+                className={`px-2 py-2 sm:p-2.5 rounded-xl border text-right transition cursor-pointer min-w-0 ${
                   isSelected
-                    ? `${box.accentClass} ring-2 ring-white/40 scale-[1.01]`
+                    ? `${box.accentClass} ring-1 ring-white/45`
                     : 'bg-slate-900/60 border-slate-800 text-slate-300 hover:border-slate-700'
                 }`}
               >
-                <span className='text-lg font-black block'>{box.count}</span>
-                <span className='text-xs font-bold block mt-0.5'>
+                <span className='text-sm sm:text-base font-black block leading-tight'>
+                  {box.count}
+                </span>
+                <span className='text-[10px] sm:text-xs font-bold block mt-0.5 truncate leading-snug'>
                   {box.label}
                 </span>
               </button>
@@ -1193,8 +1455,20 @@ function ProfileAndRidesContent() {
         </div>
       </section>
 
+      {/* ================== */}
+
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
       {/* البحث السريع برقم التتبع المباشر */}
-      <form
+      {/* <form
         onSubmit={handleSearchByCode}
         className='rounded-3xl glass-panel p-5 sm:p-6 space-y-3'
       >
@@ -1229,7 +1503,19 @@ function ProfileAndRidesContent() {
         {searchError ? (
           <p className='text-xs text-rose-300'>{searchError}</p>
         ) : null}
-      </form>
+      </form> */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
 
       {/* قائمة الرحلات */}
       {(() => {
@@ -1247,17 +1533,23 @@ function ProfileAndRidesContent() {
 
         const halfWindow = Math.floor(VISIBLE_PAGE_NUMBERS / 2);
         let windowStart = Math.max(1, activePage - halfWindow);
-        let windowEnd = Math.min(
-          totalPages,
-          windowStart + VISIBLE_PAGE_NUMBERS - 1,
-        );
+
+      const windowEnd = Math.min(
+        totalPages,
+        windowStart + VISIBLE_PAGE_NUMBERS - 1,
+      );
+
         windowStart = Math.max(1, windowEnd - VISIBLE_PAGE_NUMBERS + 1);
 
         const pageNumbers = Array.from(
           { length: windowEnd - windowStart + 1 },
           (_, idx) => windowStart + idx,
         );
-
+// ==============
+// ==============
+// ==============
+// ==============
+// ==============
         return (
           <section className='rounded-3xl glass-panel p-5 sm:p-6 border border-emerald-400/20 bg-gradient-to-b from-slate-950/90 via-slate-950/80 to-slate-900/85 shadow-2xl shadow-cyan-950/20 space-y-4'>
             <div className='flex flex-col gap-3 pb-3.5 border-b border-slate-800/80'>
@@ -1276,17 +1568,60 @@ function ProfileAndRidesContent() {
                     </span>
                   ) : null}
                 </div>
-
+                {/* ============== */}
+                {/* ============== */}
+                {/* ============== */}
+                {/* ============== */}
+                {/* ============== */}
                 <div className='relative w-full sm:w-64'>
-                  <Search className='w-3.5 h-3.5 text-cyan-300/80 absolute right-3 top-2.5' />
+                  <Search className='w-3.5 h-3.5 text-cyan-300/80 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none' />
+
                   <input
                     type='text'
                     value={listSearch}
                     onChange={(e) => setListSearch(e.target.value)}
-                    placeholder='ابحث بالكود أو العنوان...'
-                    className='w-full pr-8 pl-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-700/90 focus:border-emerald-400 text-xs text-white outline-none transition'
+                    placeholder={
+                      isListening
+                        ? 'جاري الاستماع...'
+                        : 'ابحث بالكود أو العنوان...'
+                    }
+                    className={`w-full pr-8 py-1.5 rounded-xl bg-slate-900/90 border text-xs text-white placeholder:text-slate-400 outline-none transition ${
+                      speechSupported ? 'pl-8' : 'pl-3'
+                    } ${
+                      isListening
+                        ? 'border-rose-400/80 ring-1 ring-rose-400/30'
+                        : 'border-slate-700/90 focus:border-emerald-400'
+                    }`}
                   />
+
+                  {speechSupported ? (
+                    <button
+                      type='button'
+                      onClick={handleToggleVoiceSearch}
+                      title={
+                        isListening ? 'إيقاف التسجيل الصوتي' : 'بحث بالصوت'
+                      }
+                      aria-label={
+                        isListening ? 'إيقاف التسجيل الصوتي' : 'بحث بالصوت'
+                      }
+                      className={`absolute left-2 top-1/2 -translate-y-1/2 p-1 rounded-lg transition cursor-pointer ${
+                        isListening
+                          ? 'bg-rose-500/20 text-rose-300 animate-pulse'
+                          : 'text-slate-400 hover:text-emerald-300 hover:bg-white/5'
+                      }`}
+                    >
+                      {isListening ? (
+                        <MicOff className='w-3.5 h-3.5' />
+                      ) : (
+                        <Mic className='w-3.5 h-3.5' />
+                      )}
+                    </button>
+                  ) : null}
                 </div>
+
+                {/* ============== */}
+                {/* ============== */}
+                {/* ============== */}
               </div>
 
               {!loading && totalPages > 1 ? (
@@ -1366,7 +1701,7 @@ function ProfileAndRidesContent() {
                 لا توجد رحلات مطابقة للفلتر أو البحث الحالي.
               </p>
             ) : (
-              <div className='max-h-[450px] overflow-y-auto pl-1.5 pr-1 space-y-3 rounded-2xl [scrollbar-width:thin] [scrollbar-color:#22d3ee_#0f172a] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-slate-900/80 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gradient-to-b [&::-webkit-scrollbar-thumb]:from-emerald-400 [&::-webkit-scrollbar-thumb]:via-cyan-400 [&::-webkit-scrollbar-thumb]:to-fuchsia-500'>
+              <div className='max-h-[320px] overflow-y-auto pl-1.5 pr-1 space-y-3 rounded-2xl [scrollbar-width:thin] [scrollbar-color:#22d3ee_#0f172a] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-slate-900/80 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gradient-to-b [&::-webkit-scrollbar-thumb]:from-emerald-400 [&::-webkit-scrollbar-thumb]:via-cyan-400 [&::-webkit-scrollbar-thumb]:to-fuchsia-500'>
                 {paginatedRides.map((item) => {
                   const isActive = ACTIVE_RIDE_STATUSES.includes(item.status);
                   const isHidden = hiddenIds.includes(item.id);
@@ -1522,6 +1857,16 @@ function ProfileAndRidesContent() {
             )}
           </section>
         );
+        // ================
+        // ================
+        // ================
+        // ================
+        // ================
+        // ================
+        // ================
+        // ================
+        // ================
+        // ================
       })()}
     </div>
   );

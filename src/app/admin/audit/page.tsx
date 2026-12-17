@@ -28,6 +28,13 @@ import {
   User,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+// import { AuditLookupMaps, RawAuditLog } from '../../../lib/audit-log-presenter';
+import {
+  buildAuditLookupMaps,
+  presentAuditLog,
+  type AuditLookupMaps,
+  type RawAuditLog,
+} from '../../../lib/audit-log-presenter';
 
 type TimeFilterKey = 'all' | 'today' | 'week' | 'month';
 type QuickStatFilter =
@@ -93,7 +100,102 @@ interface AuditLogRow {
   metadata_json: string | Record<string, unknown> | null;
   created_at: string;
 }
+// =====================
+// =====================
+// =====================
+// =====================
+// =====================
+// =====================
+// =====================
+const TARGET_TABLE_LABELS: Record<string, string> = {
+  rides: 'الرحلات',
+  orders: 'الطلبات',
+  drivers: 'السائقون',
+  profiles: 'الحسابات',
+  pricing: 'التسعير',
+  villages: 'القرى',
+  ads: 'العروض والإعلانات',
+  disputes: 'البلاغات والنزاعات',
+};
 
+const META_KEY_LABELS: Record<string, string> = {
+  status: 'الحالة',
+  old_status: 'الحالة السابقة',
+  new_status: 'الحالة الجديدة',
+  price: 'السعر',
+  fare: 'الأجرة',
+  reason: 'السبب',
+  village: 'القرية',
+  from_village: 'من قرية',
+  to_village: 'إلى قرية',
+  phone: 'رقم الهاتف',
+  name: 'الاسم',
+  driver_name: 'اسم السائق',
+  customer_name: 'اسم العميل',
+};
+
+function getReadableTargetLabel(table?: string | null) {
+  if (!table) return null;
+  return TARGET_TABLE_LABELS[table] ?? 'سجل النظام';
+}
+
+function extractReadableMetaEntries(
+  rawMeta: unknown,
+): Array<{ label: string; value: string }> {
+  if (!rawMeta) return [];
+
+  let parsed: unknown = rawMeta;
+  if (typeof rawMeta === 'string') {
+    try {
+      parsed = JSON.parse(rawMeta);
+    } catch {
+      const cleaned = rawMeta.trim();
+      return cleaned ? [{ label: 'التفاصيل', value: cleaned }] : [];
+    }
+  }
+
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return [];
+  }
+
+  const hiddenKeys = new Set([
+    'id',
+    'target_id',
+    'actor_id',
+    'user_id',
+    'driver_id',
+    'ride_id',
+    'order_id',
+    'created_at',
+    'updated_at',
+  ]);
+
+  return Object.entries(parsed as Record<string, unknown>)
+    .filter(([key, val]) => {
+      if (hiddenKeys.has(key.toLowerCase())) return false;
+      if (val === null || val === undefined || val === '') return false;
+      return (
+        typeof val === 'string' ||
+        typeof val === 'number' ||
+        typeof val === 'boolean'
+      );
+    })
+    .slice(0, 6)
+    .map(([key, val]) => {
+      const normalizedKey = key.toLowerCase();
+      const label = META_KEY_LABELS[normalizedKey] ?? key.replaceAll('_', ' ');
+      const value =
+        typeof val === 'boolean' ? (val ? 'نعم' : 'لا') : String(val);
+
+      return { label, value };
+    });
+}
+
+// =====================
+// =====================
+// =====================
+// =====================
+// =====================
 const SEEN_AUDIT_STORAGE_KEY = 'wasalny_admin_seen_audit_ids_v1';
 const DISPUTES_PAGE_SIZE = 6;
 const LOGS_PAGE_SIZE = 10;
@@ -590,7 +692,65 @@ export default function AdminAuditPage() {
     setLogsPage(Math.min(totalLogsPages, Math.max(1, p)));
     logsScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   };
+// ====================
+// ====================
+// ====================
+// ====================
+// ====================
+// ====================
+const EMPTY_AUDIT_MAPS: AuditLookupMaps = {
+  profilesById: {},
+  driversByAnyId: {},
+  ridesById: {},
+  villagesById: {},
+};
 
+const supabase = useMemo(() => createClient(), []);
+const [fetchedAuditMaps, setFetchedAuditMaps] =
+  useState<AuditLookupMaps>(EMPTY_AUDIT_MAPS);
+
+useEffect(() => {
+  if (!paginatedLogs || paginatedLogs.length === 0) {
+    return;
+  }
+
+  let active = true;
+
+  const run = async () => {
+    try {
+      const maps = await buildAuditLookupMaps(
+        supabase as never,
+        paginatedLogs as unknown as RawAuditLog[],
+      );
+      if (active) {
+        setFetchedAuditMaps(maps);
+      }
+    } catch {
+      // تجاهل أي خطأ مؤقت
+    }
+  };
+
+  void run();
+
+  return () => {
+    active = false;
+  };
+}, [paginatedLogs, supabase]);
+
+const auditMaps =
+  !paginatedLogs || paginatedLogs.length === 0
+    ? EMPTY_AUDIT_MAPS
+    : fetchedAuditMaps;
+
+// ====================
+// ====================
+// ====================
+// ====================
+// ====================
+// ====================
+// ====================
+// ====================
+// ====================
   return (
     <div dir='rtl' className='space-y-4'>
       <style>{`
@@ -1216,31 +1376,36 @@ export default function AdminAuditPage() {
           )}
         </section>
       ) : null}
+      {/* =========== */}
+      {/* =========== */}
+      {/* =========== */}
+      {/* =========== */}
+      {/* =========== */}
 
       {/* القسم الثاني: سجل العمليات والإنذارات التلقائية */}
       {sectionFocus !== 'disputes' ? (
-        <section className='space-y-2.5'>
+        <section className='space-y-2'>
           {/* شريط العنوان + Pagination في الأعلى + عداد معروض كام من كام */}
-          <div className='rounded-2xl glass-panel border border-white/10 px-4 py-3 flex flex-wrap items-center justify-between gap-2'>
-            <div className='flex flex-wrap items-center gap-2'>
-              <History className='w-4 h-4 text-sky-400' />
-              <h2 className='text-sm sm:text-base font-black text-white'>
+          <div className='rounded-2xl glass-panel border border-white/10 px-3 py-2.5 sm:px-4 sm:py-3 flex flex-wrap items-center justify-between gap-2'>
+            <div className='flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0'>
+              <History className='w-4 h-4 text-sky-400 shrink-0' />
+              <h2 className='text-xs sm:text-base font-black text-white'>
                 سجل العمليات والإنذارات التلقائية
               </h2>
               {analytics.unseenLogs > 0 ? (
                 <button
                   type='button'
                   onClick={markAllLogsSeen}
-                  className='px-2.5 py-1 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-[11px] font-extrabold text-emerald-200 inline-flex items-center gap-1 cursor-pointer'
+                  className='px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-[10px] sm:text-[11px] font-extrabold text-emerald-200 inline-flex items-center gap-1 cursor-pointer'
                 >
-                  <CheckCheck className='w-3.5 h-3.5' />
+                  <CheckCheck className='w-3 h-3 sm:w-3.5 sm:h-3.5' />
                   <span>تحديد الكل كمقروء ({analytics.unseenLogs})</span>
                 </button>
               ) : null}
             </div>
 
-            <div className='flex flex-wrap items-center gap-1.5 bg-slate-950/80 border border-white/10 rounded-2xl p-1'>
-              <span className='px-2 text-[11px] font-bold text-slate-300 whitespace-nowrap'>
+            <div className='flex flex-wrap items-center gap-1 sm:gap-1.5 bg-slate-950/80 border border-white/10 rounded-xl sm:rounded-2xl p-1'>
+              <span className='px-1.5 sm:px-2 text-[10px] sm:text-[11px] font-bold text-slate-300 whitespace-nowrap'>
                 عرض{' '}
                 <span className='text-sky-300 font-extrabold'>
                   {totalLogsItems === 0 ? 0 : logsStart + 1}–{logsEnd}
@@ -1255,13 +1420,13 @@ export default function AdminAuditPage() {
                 type='button'
                 disabled={safeLogsPage <= 1 || totalLogsItems === 0}
                 onClick={() => goLogsPage(safeLogsPage - 1)}
-                className='px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white disabled:opacity-35 transition cursor-pointer disabled:cursor-not-allowed inline-flex items-center gap-1'
+                className='px-2 py-1 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white disabled:opacity-35 transition cursor-pointer disabled:cursor-not-allowed inline-flex items-center gap-0.5 sm:gap-1'
               >
                 <ChevronRight className='w-3.5 h-3.5' />
                 <span>السابق</span>
               </button>
 
-              <span className='px-2 text-[11px] font-extrabold text-sky-300'>
+              <span className='px-1.5 sm:px-2 text-[10px] sm:text-[11px] font-extrabold text-sky-300'>
                 {safeLogsPage} / {totalLogsPages}
               </span>
 
@@ -1271,7 +1436,7 @@ export default function AdminAuditPage() {
                   safeLogsPage >= totalLogsPages || totalLogsItems === 0
                 }
                 onClick={() => goLogsPage(safeLogsPage + 1)}
-                className='px-2.5 py-1 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-35 transition cursor-pointer disabled:cursor-not-allowed inline-flex items-center gap-1'
+                className='px-2 py-1 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-35 transition cursor-pointer disabled:cursor-not-allowed inline-flex items-center gap-0.5 sm:gap-1'
               >
                 <span>التالي</span>
                 <ChevronLeft className='w-3.5 h-3.5' />
@@ -1281,65 +1446,98 @@ export default function AdminAuditPage() {
 
           {/* حاوية سجل العمليات بسكرول بار مريح */}
           {loading ? (
-            <div className='rounded-2xl glass-panel border border-white/10 p-6 text-center text-xs text-slate-300'>
+            <div className='rounded-2xl glass-panel border border-white/10 p-5 text-center text-xs text-slate-300'>
               جاري تحميل سجل العمليات...
             </div>
           ) : paginatedLogs.length === 0 ? (
-            <div className='rounded-2xl glass-panel border border-white/10 p-6 text-center text-xs text-slate-400'>
+            <div className='rounded-2xl glass-panel border border-white/10 p-5 text-center text-xs text-slate-400'>
               لا توجد أحداث مسجلة مطابقة للفلاتر الحالية.
             </div>
           ) : (
-            <div className='relative rounded-2xl glass-panel border border-white/10 p-3 sm:p-4'>
+            <div className='relative rounded-2xl glass-panel border border-white/10 p-2.5 sm:p-4'>
               <div
                 ref={logsScrollRef}
                 onScroll={(e) =>
                   setShowLogsTopBtn(e.currentTarget.scrollTop > 140)
                 }
-                className='audit-custom-scroll max-h-[480px] sm:max-h-[540px] overflow-y-auto pl-1.5 space-y-2.5'
+                className='audit-custom-scroll max-h-[380px] sm:max-h-[480px] overflow-y-auto pl-1 space-y-2'
               >
-                {paginatedLogs.map((item, idx) => {
-                  const isUnseen = !seenIds[item.id];
-                  const formattedMeta = parseMetadataText(item.metadata_json);
+                {paginatedLogs.map((rawItem, idx) => {
+                  const isUnseen = !seenIds[rawItem.id];
+                  const item = presentAuditLog(
+                    rawItem as unknown as RawAuditLog,
+                    auditMaps,
+                  );
+
+                  const severityStyles = {
+                    success: {
+                      card: 'border-emerald-500/25 bg-slate-900/85',
+                      title: 'text-emerald-300',
+                      badge:
+                        'bg-emerald-500/15 text-emerald-200 border-emerald-400/25',
+                    },
+                    warning: {
+                      card: 'border-amber-500/30 bg-slate-900/90',
+                      title: 'text-amber-300',
+                      badge:
+                        'bg-amber-500/15 text-amber-200 border-amber-400/25',
+                    },
+                    danger: {
+                      card: 'border-rose-500/35 bg-rose-950/15',
+                      title: 'text-rose-300',
+                      badge: 'bg-rose-500/15 text-rose-200 border-rose-400/25',
+                    },
+                    info: {
+                      card: 'border-sky-500/25 bg-slate-900/85',
+                      title: 'text-sky-300',
+                      badge: 'bg-sky-500/15 text-sky-200 border-sky-400/25',
+                    },
+                  }[item.severity];
 
                   return (
                     <div
                       key={item.id}
                       onClick={() => markLogSeen(item.id)}
-                      className={`rounded-2xl bg-slate-900/85 p-3.5 border text-xs space-y-2 transition cursor-pointer ${
+                      className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3.5 border text-xs space-y-1.5 sm:space-y-2 transition cursor-pointer ${
                         isUnseen
-                          ? 'border-amber-400/50 bg-amber-950/15'
-                          : 'border-white/10 opacity-90 hover:opacity-100'
+                          ? 'border-amber-400/60 bg-amber-950/20 shadow-sm'
+                          : `${severityStyles.card} opacity-95 hover:opacity-100`
                       }`}
                     >
-                      <div className='flex flex-wrap items-center justify-between gap-2'>
-                        <div className='flex flex-wrap items-center gap-2'>
-                          <span className='px-2 py-0.5 rounded-md bg-white/[0.07] text-slate-300 font-extrabold'>
+                      <div className='flex flex-wrap items-center justify-between gap-1.5 sm:gap-2'>
+                        <div className='flex flex-wrap items-center gap-1.5 min-w-0'>
+                          <span className='px-1.5 py-0.5 rounded-md bg-white/[0.07] text-slate-300 font-extrabold text-[10px] sm:text-[11px]'>
                             #{logsStart + idx + 1}
                           </span>
 
-                          <span className='font-extrabold text-blue-300'>
-                            {getFriendlyActionTitle(item.action_type)}
+                          <span
+                            className={`font-black text-[11px] sm:text-xs ${severityStyles.title}`}
+                          >
+                            {item.title}
                           </span>
 
-                          {item.target_table ? (
-                            <span
-                              dir='ltr'
-                              className='px-2 py-0.5 rounded bg-slate-950 border border-white/10 text-[10px] text-slate-300 font-bold'
-                            >
-                              {item.target_table}
+                          <span
+                            className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${severityStyles.badge}`}
+                          >
+                            {item.categoryLabel}
+                          </span>
+
+                          {item.villageLabel ? (
+                            <span className='px-2 py-0.5 rounded-full bg-slate-950/80 border border-white/10 text-[10px] font-bold text-slate-200'>
+                              {item.villageLabel}
                             </span>
                           ) : null}
 
                           {isUnseen ? (
-                            <span className='px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 font-black text-[10px]'>
+                            <span className='px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[10px]'>
                               جديد
                             </span>
                           ) : null}
                         </div>
 
-                        <div className='flex items-center gap-2'>
-                          <span className='text-slate-400'>
-                            {new Date(item.created_at).toLocaleString('ar-EG')}
+                        <div className='flex items-center gap-1.5 shrink-0'>
+                          <span className='text-[10px] sm:text-[11px] text-slate-400'>
+                            {new Date(item.createdAt).toLocaleString('ar-EG')}
                           </span>
                           {isUnseen ? (
                             <button
@@ -1348,7 +1546,7 @@ export default function AdminAuditPage() {
                                 e.stopPropagation();
                                 markLogSeen(item.id);
                               }}
-                              className='px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 font-bold inline-flex items-center gap-1 cursor-pointer'
+                              className='px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer'
                             >
                               <Eye className='w-3 h-3 text-emerald-300' />
                               <span>تمت المشاهدة</span>
@@ -1357,32 +1555,37 @@ export default function AdminAuditPage() {
                         </div>
                       </div>
 
-                      {item.actor_email || item.target_id ? (
-                        <div
-                          dir='ltr'
-                          className='flex flex-wrap items-center gap-3 text-[11px] text-slate-400'
-                        >
-                          {item.actor_email ? (
-                            <span>Actor: {item.actor_email}</span>
-                          ) : null}
-                          {item.target_id ? (
-                            <span>Target ID: {item.target_id}</span>
-                          ) : null}
-                        </div>
-                      ) : null}
+                      <p className='text-[11px] sm:text-xs font-bold text-white leading-relaxed'>
+                        {item.summary}
+                      </p>
 
-                      {formattedMeta ? (
-                        <div className='space-y-1'>
-                          <div className='flex items-center gap-1 text-[10px] font-bold text-slate-400'>
-                            <FileText className='w-3 h-3' />
-                            <span>بيانات الحدث:</span>
-                          </div>
-                          <pre
-                            dir='ltr'
-                            className='text-[11px] text-slate-300 bg-slate-950/85 border border-white/[0.08] rounded-xl p-2.5 overflow-x-auto max-h-32'
-                          >
-                            {formattedMeta}
-                          </pre>
+                      {item.chips.length > 0 || item.actorLabel ? (
+                        <div className='flex flex-wrap items-center gap-1.5 pt-0.5'>
+                          {item.chips.map((chip, cIdx) => (
+                            <span
+                              key={`${item.id}-chip-${cIdx}`}
+                              className='inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-950/85 border border-white/[0.08] text-[10px] sm:text-[11px]'
+                            >
+                              <span className='text-slate-400'>
+                                {chip.label}:
+                              </span>
+                              <span className='text-slate-100 font-bold'>
+                                {chip.value}
+                              </span>
+                            </span>
+                          ))}
+
+                          {item.actorLabel ? (
+                            <span className='inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-950/70 border border-white/[0.06] text-[10px] text-slate-400'>
+                              <span>بواسطة:</span>
+                              <span
+                                dir='ltr'
+                                className='text-slate-200 font-semibold'
+                              >
+                                {item.actorLabel}
+                              </span>
+                            </span>
+                          ) : null}
                         </div>
                       ) : null}
                     </div>
@@ -1400,15 +1603,27 @@ export default function AdminAuditPage() {
                     })
                   }
                   aria-label='العودة لأول سجل العمليات'
-                  className='absolute bottom-5 left-5 z-20 p-2.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white shadow-xl border border-blue-300/30 cursor-pointer'
+                  className='absolute bottom-4 left-4 z-20 p-2 rounded-full bg-blue-600 hover:bg-blue-500 text-white shadow-xl border border-blue-300/30 cursor-pointer'
                 >
-                  <ArrowUp className='w-4 h-4' />
+                  <ArrowUp className='w-3.5 h-3.5 sm:w-4 sm:h-4' />
                 </button>
               ) : null}
             </div>
           )}
         </section>
       ) : null}
+
+      {/* =========== */}
+
+      {/* =========== */}
+      {/* =========== */}
+      {/* =========== */}
+      {/* =========== */}
+      {/* =========== */}
+      {/* =========== */}
+      {/* =========== */}
+      {/* =========== */}
+      {/* =========== */}
     </div>
   );
 }

@@ -66,6 +66,13 @@ export default function AdminDriversPage() {
   );
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
+  // ==============================
+  // ==============================
+  // ==============================
+  // ==============================
+  // ==============================
+  // ==============================
+  // ==============================
 
   async function handleToggleBanDriverUser(
     driverUserId: string,
@@ -302,15 +309,15 @@ export default function AdminDriversPage() {
       })
       .eq('id', driver.id);
 
-if (nextStatus === 'approved' && driver.user_id) {
-  await supabase
-    .from('profiles')
-    .update({
-      is_banned: false,
-      ban_reason: null,
-    })
-    .eq('id', driver.user_id);
-}
+    if (nextStatus === 'approved' && driver.user_id) {
+      await supabase
+        .from('profiles')
+        .update({
+          is_banned: false,
+          ban_reason: null,
+        })
+        .eq('id', driver.user_id);
+    }
 
     await supabase.from('audit_logs').insert({
       action_type: `DRIVER_${nextStatus.toUpperCase()}`,
@@ -335,52 +342,118 @@ if (nextStatus === 'approved' && driver.user_id) {
   // ====================
   // ====================
   // ====================
-  // ====================
+  const normalizeText = (val: unknown) =>
+    String(val ?? '')
+      .toLowerCase()
+      .trim();
+
+  const normalizePhoneDigits = (val: unknown) => {
+    const digits = String(val ?? '').replace(/\D+/g, '');
+    if (digits.startsWith('20') && digits.length > 10) {
+      return digits.slice(2);
+    }
+    return digits;
+  };
+
+  const rawQuery = groupSearch.trim();
+  const q = normalizeText(rawQuery);
+  const qDigits = normalizePhoneDigits(rawQuery);
+
+  const matchesDriverQuery = (d: any) => {
+    if (!q) return true;
+
+    const profile = Array.isArray(d.profiles) ? d.profiles[0] : d.profiles;
+
+    const villageName = normalizeText(d.villages?.name);
+    const driverName = normalizeText(
+      profile?.full_name ||
+        profile?.name ||
+        d.full_name ||
+        d.name ||
+        d.telegram_display_name ||
+        d.telegram_username,
+    );
+    const rawPhone = profile?.phone || d.phone || '';
+    const phoneText = normalizeText(rawPhone);
+    const phoneDigits = normalizePhoneDigits(rawPhone);
+
+    const textMatch =
+      villageName.includes(q) ||
+      driverName.includes(q) ||
+      phoneText.includes(q);
+
+    const digitMatch =
+      qDigits.length >= 3 &&
+      phoneDigits.length > 0 &&
+      (phoneDigits.includes(qDigits) ||
+        `0${phoneDigits}`.includes(qDigits) ||
+        qDigits.includes(phoneDigits));
+
+    return textMatch || digitMatch;
+  };
+
   const filteredDrivers = drivers.filter((d) => {
     if (hiddenDriverIds.includes(d.id)) return false;
 
-    if (tab === 'pending') {
-      return (
-        d.approval_status === 'pending' || d.approval_status === 'cancelled'
-      );
-    }
+    const tabMatch =
+      tab === 'pending'
+        ? d.approval_status === 'pending' || d.approval_status === 'cancelled'
+        : tab === 'rejected'
+          ? d.approval_status === 'rejected'
+          : tab === 'blocked'
+            ? d.approval_status === 'blocked' ||
+              d.approval_status === 'suspended'
+            : d.approval_status === 'approved';
 
-    if (tab === 'rejected') {
-      return d.approval_status === 'rejected';
-    }
-
-    if (tab === 'blocked') {
-      return (
-        d.approval_status === 'blocked' || d.approval_status === 'suspended'
-      );
-    }
-
-    return d.approval_status === 'approved';
+    return tabMatch && matchesDriverQuery(d);
   });
 
-  // استخراج قائمة فريدة من القرى المرتبطة لفتح جروباتها بسرعة
-  const villageGroups = Array.from(
-    new Map(
-      drivers
-        .filter((d) => d.villages?.name)
-        .map((d) => [
-          d.village_id,
-          {
-            id: d.village_id,
-            name: d.villages?.name || '',
-            chatId: d.villages?.telegram_chat_id?.trim() || '',
-          },
-        ]),
-    ).values(),
-  ).filter((g) =>
-    g.name.toLowerCase().includes(groupSearch.trim().toLowerCase()),
-  );
+  const villageGroupsMap = new Map<
+    string,
+    {
+      id: string;
+      name: string;
+      chatId: string;
+    }
+  >();
+
+  for (const d of drivers) {
+    const villageName = d.villages?.name;
+    const villageId = d.village_id;
+    if (!villageName || !villageId) continue;
+
+    if (!matchesDriverQuery(d)) continue;
+
+    if (!villageGroupsMap.has(villageId)) {
+      villageGroupsMap.set(villageId, {
+        id: villageId,
+        name: villageName,
+        chatId: d.villages?.telegram_chat_id?.trim() || '',
+      });
+    }
+  }
+
+  const villageGroups = Array.from(villageGroupsMap.values());
+
   // ===============================
   // ===============================
   // ===============================
   // ===============================
-  // ===============================
-  // ===============================
+
+  const getWhatsappUrl = (phone: string) => {
+    const digits = phone.replace(/\D+/g, '');
+    if (!digits) return null;
+
+    // لو الرقم مصري وبيبدأ بـ 01 (مثلاً 010...) نحوله لـ 2010...
+    const formatted = digits.startsWith('0')
+      ? `2${digits}`
+      : digits.startsWith('20')
+        ? digits
+        : `20${digits}`;
+
+    return `https://wa.me/${formatted}`;
+  };
+
   // ===============================
   // ===============================
   // ==============================
@@ -503,18 +576,36 @@ if (nextStatus === 'approved' && driver.user_id) {
             ),
           )}
         </div>
-
-        {/* بحث سريع في جروبات القرى */}
-        <div className='relative w-full sm:w-64'>
-          <Search className='w-4 h-4 text-slate-400 absolute right-3 top-2.5' />
+        {/* === */}
+        {/* === */}
+        {/* بحث سريع في القرى والسائقين */}
+        <div className='relative w-full sm:w-80'>
+          <Search className='w-4 h-4 text-slate-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2' />
           <input
             type='text'
             value={groupSearch}
             onChange={(e) => setGroupSearch(e.target.value)}
-            placeholder='بحث باسم جروب القرية...'
-            className='w-full pr-9 pl-3 py-2 rounded-xl bg-slate-900/60 border border-slate-400/20 text-xs text-white'
+            placeholder='ابحث بالقرية، اسم السواق، أو رقم التليفون...'
+            className='w-full pr-10 pl-8 py-2.5 rounded-2xl bg-slate-900/75 border border-slate-400/20 focus:border-purple-400/60 focus:ring-2 focus:ring-purple-500/20 outline-none text-xs text-white placeholder:text-slate-400 transition-all'
           />
+          {groupSearch && (
+            <button
+              type='button'
+              onClick={() => setGroupSearch('')}
+              aria-label='مسح البحث'
+              className='absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs px-1.5 py-0.5 rounded-lg hover:bg-slate-800/80 transition-colors cursor-pointer'
+            >
+              ✕
+            </button>
+          )}
         </div>
+
+        {/* === */}
+        {/* === */}
+        {/* === */}
+        {/* === */}
+        {/* === */}
+        {/* === */}
       </div>
       {/* ============== */}
       {/* ============== */}
@@ -724,40 +815,51 @@ if (nextStatus === 'approved' && driver.user_id) {
       {/* ============== */}
       {/* ============== */}
       {/* ============== */}
-
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
       {/* قائمة السائقين */}
       {loading ? (
         <div className='rounded-2xl glass-panel p-8 text-center text-slate-300 text-sm'>
-          Loading Drivers...
+          جاري تحميل بيانات السائقين...
         </div>
       ) : filteredDrivers.length === 0 ? (
         <div className='rounded-2xl glass-panel p-8 text-center text-slate-300 text-sm'>
-          لا يوجد سائقون في هذا القسم حالياً.
+          لا يوجد سائقون مطابقون للبحث أو القسم الحالي.
         </div>
       ) : (
         <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
           {filteredDrivers.map((d) => {
-            const isBanned = Boolean(d.profiles?.is_banned);
+            const profile = Array.isArray(d.profiles)
+              ? d.profiles[0]
+              : d.profiles;
+            const isBanned = Boolean(profile?.is_banned);
             const isCancelledByDriver = d.approval_status === 'cancelled';
+            const driverDisplayName =
+              profile?.full_name ||
+              profile?.name ||
+              d.telegram_display_name ||
+              'Driver';
+            const driverPhone = profile?.phone || d.phone || 'غير مسجل';
 
             return (
               <div
                 key={`${d.approval_status}-${d.id}`}
-                className={`rounded-2xl glass-panel p-5 space-y-3 ${
+                className={`group rounded-2xl glass-panel p-5 space-y-3.5 border transition-all ${
                   isCancelledByDriver
-                    ? 'border-amber-400/40 bg-amber-950/15'
-                    : 'border-slate-400/20'
+                    ? 'border-amber-400/40 bg-amber-950/15 hover:border-amber-400/60'
+                    : 'border-slate-400/20 hover:border-purple-400/35'
                 }`}
               >
                 <div className='flex items-start justify-between gap-3'>
-                  <div className='space-y-1'>
+                  <div className='space-y-1.5 min-w-0'>
                     <div className='flex flex-wrap items-center gap-2'>
-                      <h3 className='text-base font-extrabold text-white'>
-                        {d.profiles?.full_name || 'Driver'}
+                      <h3 className='text-base font-extrabold text-white truncate'>
+                        {driverDisplayName}
                       </h3>
 
                       {isBanned && (
-                        <span className='px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-200 border border-rose-500/30'>
+                        <span className='px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-200 border border-rose-500/35'>
                           محظور
                         </span>
                       )}
@@ -774,25 +876,87 @@ if (nextStatus === 'approved' && driver.user_id) {
                       )}
                     </div>
 
-                    <p className='text-xs text-slate-300'>
-                      القرية: <strong>{d.villages?.name}</strong> • الهاتف:{' '}
-                      <span dir='ltr'>{d.profiles?.phone || 'غير مسجل'}</span>
-                    </p>
-                    <p className='text-[11px] text-slate-400'>
-                      وقت التقديم:{' '}
-                      {new Date(d.created_at).toLocaleString('ar-EG', {
-                        dateStyle: 'short',
-                        timeStyle: 'medium',
-                      })}
+                    <div className='flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-300'>
+                      <span>
+                        القرية:{' '}
+                        <strong className='text-white font-semibold'>
+                          {d.villages?.name || 'غير محدد'}
+                        </strong>
+                      </span>
+                      <span className='text-slate-500'>•</span>
+                      {/* ========= */}
+                      {/* ========= */}
+                      {/* ========= */}
+                      {/* ========= */}
+                      <span className='inline-flex flex-wrap items-center gap-2'>
+                        <span>الهاتف:</span>
+
+                        {driverPhone !== 'غير مسجل' ? (
+                          <>
+                            <span
+                              dir='ltr'
+                              className='font-mono text-purple-200'
+                            >
+                              {driverPhone}
+                            </span>
+
+                            {/* زر الاتصال المباشر */}
+                            <a
+                              href={`tel:${driverPhone}`}
+                              title='اتصال مباشر'
+                              aria-label='اتصال مباشر'
+                              className='inline-flex items-center justify-center w-6 h-6 rounded-lg bg-blue-500/20 hover:bg-blue-500/35 border border-blue-400/30 text-blue-300 transition-colors'
+                            >
+                              <Phone className='w-3.5 h-3.5' />
+                            </a>
+
+                            {/* زر الواتساب */}
+                            <a
+                              href={getWhatsappUrl(driverPhone) || undefined}
+                              target='_blank'
+                              rel='noopener noreferrer'
+                              title='مراسلة عبر واتساب'
+                              aria-label='مراسلة عبر واتساب'
+                              className='inline-flex items-center justify-center w-6 h-6 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/30 text-emerald-300 transition-colors'
+                            >
+                              <MessageCircle className='w-3.5 h-3.5' />
+                            </a>
+                          </>
+                        ) : (
+                          <span className='text-slate-400'>غير مسجل</span>
+                        )}
+                      </span>
+
+                      {/* ========= */}
+                      {/* ========= */}
+                      {/* ========= */}
+                      {/* ========= */}
+                    </div>
+
+                    <p className='text-[11px] text-slate-400 flex flex-wrap items-center gap-1.5'>
+                      <span>وقت التقديم:</span>
+                      <span
+                        dir='ltr'
+                        className='font-mono tabular-nums text-slate-300 bg-slate-900/60 border border-slate-400/15 px-2 py-0.5 rounded-md'
+                      >
+                        {new Date(d.created_at).toLocaleString('en-GB', {
+                          day: '2-digit',
+                          month: '2-digit',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          hour12: true,
+                        })}
+                      </span>
                     </p>
                   </div>
 
                   <span
                     dir='ltr'
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                    className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
                       d.telegram_linked
-                        ? 'bg-blue-500/20 text-blue-200'
-                        : 'bg-slate-500/20 text-slate-300'
+                        ? 'bg-blue-500/15 text-blue-200 border-blue-400/30'
+                        : 'bg-slate-500/15 text-slate-300 border-slate-400/20'
                     }`}
                   >
                     {d.telegram_linked
@@ -801,9 +965,11 @@ if (nextStatus === 'approved' && driver.user_id) {
                   </span>
                 </div>
 
-                <div className='flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-400/15'>
-                  <span className='text-xs text-slate-300'>
-                    بطاقة: ****{d.national_id_last4} • {d.vehicle_type}
+                <div className='flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-slate-400/15'>
+                  <span className='text-xs text-slate-300 font-medium'>
+                    بطاقة:{' '}
+                    <span className='font-mono'>****{d.national_id_last4}</span>{' '}
+                    • <span className='text-slate-200'>{d.vehicle_type}</span>
                   </span>
 
                   <div className='flex flex-wrap items-center gap-2'>
@@ -811,7 +977,7 @@ if (nextStatus === 'approved' && driver.user_id) {
                       <button
                         type='button'
                         onClick={() => handleHideOrDeleteCancelledDriver(d.id)}
-                        className='px-3 py-1.5 rounded-xl bg-slate-600/35 hover:bg-red-600/35 border border-slate-400/30 hover:border-red-400/40 text-slate-100 hover:text-red-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors'
+                        className='px-3 py-1.5 rounded-xl bg-slate-700/40 hover:bg-red-600/35 border border-slate-400/25 hover:border-red-400/40 text-slate-100 hover:text-red-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors'
                       >
                         <EyeOff className='w-3.5 h-3.5' />
                         <span>إخفاء وحذف الطلب</span>
@@ -837,7 +1003,7 @@ if (nextStatus === 'approved' && driver.user_id) {
                     <button
                       type='button'
                       onClick={() => setSelectedDriver(d)}
-                      className='px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer'
+                      className='px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-sm shadow-purple-950/50'
                     >
                       <Eye className='w-3.5 h-3.5' />
                       <span>Review</span>
@@ -850,6 +1016,21 @@ if (nextStatus === 'approved' && driver.user_id) {
         </div>
       )}
 
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
       {/* نافذة المراجعة الدقيقة للسائق (Modal) */}
       {selectedDriver ? (
         <div className='fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4'>
@@ -1006,6 +1187,17 @@ if (nextStatus === 'approved' && driver.user_id) {
           </div>
         </div>
       ) : null}
+      {/* ================= */}
+      {/* ================= */}
+      {/* ================= */}
+      {/* ================= */}
+      {/* ================= */}
+      {/* ================= */}
+      {/* ================= */}
+      {/* ================= */}
+      {/* ================= */}
+      {/* ================= */}
+      {/* ================= */}
     </div>
   );
 }

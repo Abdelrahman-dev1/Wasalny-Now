@@ -27,9 +27,11 @@ interface NavUserState {
   role: SessionRole;
 }
 
+type SupabaseBrowserClient = ReturnType<typeof createClient>;
+
 export default function Navbar() {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = usePathname() ?? '';
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
 
   const [navUser, setNavUser] = useState<NavUserState | null>(null);
@@ -38,31 +40,40 @@ export default function Navbar() {
 
   useEffect(() => {
     let mounted = true;
-    let supabase;
+    let supabase: SupabaseBrowserClient | null = null;
+
     try {
       supabase = createClient();
     } catch {
-      setLoadingAuth(false);
-      return;
+      queueMicrotask(() => {
+        if (mounted) {
+          setNavUser(null);
+          setLoadingAuth(false);
+        }
+      });
+      return () => {
+        mounted = false;
+      };
     }
+
+    const client = supabase;
 
     async function syncUser() {
       try {
         const {
           data: { user },
-        } = await supabase.auth.getUser();
+        } = await client.auth.getUser();
 
         if (!mounted) return;
 
         if (!user || !user.email) {
           setNavUser(null);
           setProfileOpen(false);
-          setLoadingAuth(false);
           return;
         }
 
         const email = user.email.toLowerCase();
-        const { data: profileRow } = await supabase
+        const { data: profileRow } = await client
           .from('profiles')
           .select('full_name, phone, role')
           .eq('id', user.id)
@@ -70,7 +81,7 @@ export default function Navbar() {
 
         if (!mounted) return;
 
-        const resolvedName =
+        const resolvedName: string =
           profileRow?.full_name ||
           (user.user_metadata?.full_name as string | undefined) ||
           email.split('@')[0];
@@ -82,11 +93,10 @@ export default function Navbar() {
             phone: profileRow?.phone || null,
             role: 'admin',
           });
-          setLoadingAuth(false);
           return;
         }
 
-        const { data: driverRow } = await supabase
+        const { data: driverRow } = await client
           .from('drivers')
           .select('id')
           .eq('user_id', user.id)
@@ -107,12 +117,12 @@ export default function Navbar() {
       }
     }
 
-    syncUser();
+    void syncUser();
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(() => {
-      syncUser();
+    } = client.auth.onAuthStateChange(() => {
+      void syncUser();
     });
 
     return () => {
@@ -149,7 +159,7 @@ export default function Navbar() {
 
   async function handleLogout() {
     try {
-      const supabase = createClient();
+      const supabase: SupabaseBrowserClient = createClient();
       await supabase.auth.signOut();
       setNavUser(null);
       setProfileOpen(false);
@@ -161,46 +171,60 @@ export default function Navbar() {
   }
 
   const badgeStyle: Record<Exclude<SessionRole, null>, string> = {
-    admin: 'bg-purple-500/20 text-purple-200 border-purple-400/35',
-    driver: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/35',
-    customer: 'bg-blue-500/20 text-blue-200 border-blue-400/35',
+    admin: 'bg-purple-500/18 text-purple-200 border-purple-400/35',
+    driver: 'bg-emerald-500/18 text-emerald-200 border-emerald-400/35',
+    customer: 'bg-sky-500/18 text-sky-200 border-sky-400/35',
   };
 
-  const isAdsRoute = pathname?.startsWith('/ads');
+  const isAdsActive = pathname.startsWith('/ads');
+  const isTrackActive = pathname.startsWith('/track');
+  const isDriverActive = pathname.startsWith('/driver');
+  const isAdminActive = pathname.startsWith('/admin');
+  const isLoginActive = pathname.startsWith('/login');
 
   return (
     <header className='sticky top-0 z-40 glass-panel border-b border-slate-400/15'>
       <div
         dir='ltr'
-        className='max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4'
+        className='max-w-6xl mx-auto px-2.5 sm:px-6 h-15 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-4 min-w-0'
       >
-        {/* 1. الأيقونة + اسم التطبيق من الشمال */}
+        {/* 1. الأيقونة + اسم التطبيق */}
         <Link
           href='/'
-          className='flex items-center gap-2 sm:gap-2.5 group shrink-0'
+          className='flex items-center gap-1.5 sm:gap-2.5 group shrink-0 min-w-0'
           aria-label={SITE_CONFIG.name}
         >
-          <div className='w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-purple-600 via-blue-600 to-emerald-500 flex items-center justify-center shadow-md transition-transform duration-200 group-hover:scale-105'>
-            <Navigation className='w-5 h-5 text-white' />
+          <div className='w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-purple-600/90 via-sky-600/90 to-emerald-500/90 flex items-center justify-center shadow-md transition-transform duration-200 group-hover:scale-105'>
+            <Navigation className='w-4 h-4 sm:w-5 sm:h-5 text-slate-50' />
           </div>
-          <span className='text-sm sm:text-lg font-extrabold tracking-tight bg-gradient-to-r from-white via-blue-100 to-purple-200 bg-clip-text text-transparent whitespace-nowrap'>
+          <span className='text-xs sm:text-lg font-extrabold tracking-tight bg-gradient-to-r from-slate-100 via-sky-100 to-purple-200 bg-clip-text text-transparent whitespace-nowrap'>
             {SITE_CONFIG.name}
           </span>
         </Link>
 
-        {/* 2. الروابط الأساسية: في الفون أيقونات فقط، وفي الشاشات الأكبر أيقونة + نص */}
-        <nav className='flex items-center gap-1 sm:gap-1.5 shrink-0'>
+        {/* 2. الروابط الأساسية مع تمييز واضح للعنصر النشط */}
+        <nav
+          aria-label='التنقل الرئيسي'
+          className='flex items-center gap-1 sm:gap-1.5 shrink-0'
+        >
           <Link
             href='/ads'
             title='الإعلانات والعروض'
             aria-label='الإعلانات والعروض'
-            className={`group p-2 sm:px-3 sm:py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-1.5 border ${
-              isAdsRoute
-                ? 'bg-gradient-to-r from-amber-500/25 to-emerald-500/25 text-amber-200 border-amber-400/45 shadow-sm shadow-amber-950/40'
-                : 'text-amber-200/90 hover:text-white bg-amber-500/10 hover:bg-amber-500/20 border-amber-400/25 hover:border-amber-400/45'
+            aria-current={isAdsActive ? 'page' : undefined}
+            className={`group p-2 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 border ${
+              isAdsActive
+                ? 'bg-amber-500/25 text-amber-100 border-amber-300/60 ring-1 ring-amber-300/40 shadow-sm shadow-amber-950/50'
+                : 'text-amber-200/85 hover:text-amber-100 bg-amber-500/10 hover:bg-amber-500/18 border-amber-400/20 hover:border-amber-400/40'
             }`}
           >
-            <Megaphone className='w-4 h-4 text-amber-300 shrink-0 transition-transform duration-200 group-hover:-rotate-12 group-hover:scale-110' />
+            <Megaphone
+              className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                isAdsActive
+                  ? 'text-amber-200 scale-110'
+                  : 'text-amber-300/90 group-hover:-rotate-12 group-hover:scale-110'
+              }`}
+            />
             <span className='hidden md:inline whitespace-nowrap'>Ads</span>
           </Link>
 
@@ -208,42 +232,71 @@ export default function Navbar() {
             href='/track'
             title='بروفايل'
             aria-label='بروفايل'
-            className='p-2 sm:px-3 sm:py-2 rounded-xl text-sm font-semibold text-slate-200 hover:text-white hover:bg-white/10 transition-colors flex items-center gap-1.5'
+            aria-current={isTrackActive ? 'page' : undefined}
+            className={`p-2 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 border ${
+              isTrackActive
+                ? 'bg-sky-500/25 text-sky-100 border-sky-300/60 ring-1 ring-sky-300/40 shadow-sm shadow-sky-950/50'
+                : 'text-slate-300/90 hover:text-slate-100 bg-transparent hover:bg-white/[0.07] border-transparent hover:border-white/10'
+            }`}
           >
-            <UserCircle2 className='w-4 h-4 text-blue-400 shrink-0' />
-            <span className='hidden md:inline'>Profile</span>
+            <UserCircle2
+              className={`w-4 h-4 shrink-0 transition-transform ${
+                isTrackActive ? 'text-sky-200 scale-110' : 'text-sky-400/90'
+              }`}
+            />
+            <span className='hidden md:inline whitespace-nowrap'>Profile</span>
           </Link>
 
           <Link
             href='/driver'
             title='السائقون'
             aria-label='السائقون'
-            className='p-2 sm:px-3 sm:py-2 rounded-xl text-sm font-semibold text-slate-200 hover:text-white hover:bg-white/10 transition-colors flex items-center gap-1.5'
+            aria-current={isDriverActive ? 'page' : undefined}
+            className={`p-2 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 border ${
+              isDriverActive
+                ? 'bg-emerald-500/25 text-emerald-100 border-emerald-300/60 ring-1 ring-emerald-300/40 shadow-sm shadow-emerald-950/50'
+                : 'text-slate-300/90 hover:text-slate-100 bg-transparent hover:bg-white/[0.07] border-transparent hover:border-white/10'
+            }`}
           >
-            <Truck className='w-4 h-4 text-emerald-400 shrink-0' />
-            <span className='hidden md:inline'>Drivers</span>
+            <Truck
+              className={`w-4 h-4 shrink-0 transition-transform ${
+                isDriverActive
+                  ? 'text-emerald-200 scale-110'
+                  : 'text-emerald-400/90'
+              }`}
+            />
+            <span className='hidden md:inline whitespace-nowrap'>Drivers</span>
           </Link>
         </nav>
 
         {/* 3. الجزء المتغير (Admin Dev + بروفايل المستخدم / دخول) */}
         <div
           ref={menuContainerRef}
-          className='flex items-center gap-1.5 sm:gap-2 relative shrink-0'
+          className='flex items-center gap-1 sm:gap-2 relative shrink-0'
         >
           <Link
             href='/admin'
             title='Admin Dev'
             aria-label='Admin Dev'
-            className='p-2 sm:px-3 sm:py-2 rounded-xl text-xs font-bold text-purple-200 bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/30 transition-colors flex items-center gap-1.5'
+            aria-current={isAdminActive ? 'page' : undefined}
+            className={`p-2 sm:px-3 sm:py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border ${
+              isAdminActive
+                ? 'bg-purple-500/28 text-purple-100 border-purple-300/60 ring-1 ring-purple-300/40 shadow-sm shadow-purple-950/50'
+                : 'text-purple-200/90 hover:text-purple-100 bg-purple-500/12 hover:bg-purple-500/22 border-purple-400/25'
+            }`}
           >
-            <SlidersHorizontal className='w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0' />
+            <SlidersHorizontal
+              className={`w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0 ${
+                isAdminActive ? 'text-purple-200 scale-110' : ''
+              }`}
+            />
             <span className='hidden lg:inline whitespace-nowrap'>
               Admin Dev
             </span>
           </Link>
 
           {loadingAuth ? (
-            <div className='w-9 h-9 sm:w-28 sm:h-9 rounded-xl bg-white/10 animate-pulse border border-white/10' />
+            <div className='w-8 h-8 sm:w-28 sm:h-9 rounded-xl bg-white/10 animate-pulse border border-white/10' />
           ) : navUser && navUser.role ? (
             <>
               <button
@@ -251,9 +304,14 @@ export default function Navbar() {
                 onClick={() => setProfileOpen((prev) => !prev)}
                 title={`${navUser.fullName} (${navUser.role})`}
                 aria-label='حساب المستخدم'
-                className='flex items-center gap-1.5 p-2 sm:px-3 sm:py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white transition-colors cursor-pointer'
+                aria-expanded={profileOpen}
+                className={`flex items-center gap-1 sm:gap-1.5 p-2 sm:px-3 sm:py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                  profileOpen || isTrackActive
+                    ? 'bg-white/15 border-sky-300/45 text-slate-100 ring-1 ring-sky-300/25'
+                    : 'bg-white/[0.08] hover:bg-white/[0.14] border-white/15 text-slate-100/95'
+                }`}
               >
-                <UserCheck className='w-4 h-4 sm:w-3.5 sm:h-3.5 text-emerald-400 shrink-0' />
+                <UserCheck className='w-4 h-4 sm:w-3.5 sm:h-3.5 text-emerald-300/95 shrink-0' />
                 <span className='hidden sm:inline max-w-[110px] md:max-w-[150px] truncate'>
                   {navUser.fullName.trim().split(/\s+/)[0]}
                 </span>
@@ -273,12 +331,12 @@ export default function Navbar() {
               {profileOpen ? (
                 <div
                   dir='ltr'
-                  className='fixed sm:absolute right-2.5 sm:right-0 top-14 sm:top-12 w-[calc(100vw-1.25rem)] max-w-[265px] sm:w-72 rounded-xl sm:rounded-2xl border border-slate-700/80 bg-slate-950 backdrop-blur-md p-3 sm:p-4 space-y-2.5 sm:space-y-3.5 z-50 shadow-2xl text-[11px] sm:text-xs text-left'
+                  className='fixed sm:absolute right-2.5 sm:right-0 top-14 sm:top-12 w-[calc(100vw-1.25rem)] max-w-[270px] sm:w-72 rounded-xl sm:rounded-2xl border border-slate-700/80 bg-slate-950/95 backdrop-blur-md p-3 sm:p-4 space-y-2.5 sm:space-y-3.5 z-50 shadow-2xl text-[11px] sm:text-xs text-left'
                 >
                   {/* Header: Name, Role Badge & Email */}
                   <div className='border-b border-slate-800 pb-2 sm:pb-3 space-y-1'>
                     <div className='flex items-center justify-between gap-1.5'>
-                      <p className='font-bold text-white text-xs sm:text-sm truncate'>
+                      <p className='font-bold text-slate-100 text-xs sm:text-sm truncate'>
                         {navUser.fullName}
                       </p>
                       <span
@@ -294,20 +352,20 @@ export default function Navbar() {
 
                   {/* Account Details */}
                   <div className='space-y-1.5 sm:space-y-2 text-slate-200'>
-                    <div className='flex items-center justify-between gap-2 rounded-lg bg-slate-900 px-2.5 py-1.5 border border-slate-800'>
+                    <div className='flex items-center justify-between gap-2 rounded-lg bg-slate-900/90 px-2.5 py-1.5 border border-slate-800'>
                       <span className='text-slate-400 text-[10px] sm:text-xs'>
                         Role
                       </span>
-                      <span className='font-semibold text-emerald-400 uppercase tracking-wide text-[10px] sm:text-[11px]'>
+                      <span className='font-semibold text-emerald-300/95 uppercase tracking-wide text-[10px] sm:text-[11px]'>
                         {navUser.role}
                       </span>
                     </div>
 
-                    <div className='flex items-center justify-between gap-2 rounded-lg bg-slate-900 px-2.5 py-1.5 border border-slate-800'>
+                    <div className='flex items-center justify-between gap-2 rounded-lg bg-slate-900/90 px-2.5 py-1.5 border border-slate-800'>
                       <span className='text-slate-400 text-[10px] sm:text-xs'>
                         Phone
                       </span>
-                      <span className='font-medium text-slate-100 truncate text-[10px] sm:text-[11px]'>
+                      <span className='font-medium text-slate-200 truncate text-[10px] sm:text-[11px]'>
                         {navUser.phone || 'Not registered'}
                       </span>
                     </div>
@@ -318,18 +376,18 @@ export default function Navbar() {
                     <Link
                       href='/track'
                       onClick={() => setProfileOpen(false)}
-                      className='flex-1 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg sm:rounded-xl bg-blue-500/20 hover:bg-blue-500/30 border border-blue-400/30 text-blue-200 font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors text-[11px] sm:text-xs'
+                      className='flex-1 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg sm:rounded-xl bg-sky-500/18 hover:bg-sky-500/28 border border-sky-400/35 text-sky-200 font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors text-[11px] sm:text-xs'
                     >
-                      <Route className='w-3 h-3 sm:w-3.5 sm:h-3.5 text-blue-400 shrink-0' />
+                      <Route className='w-3 h-3 sm:w-3.5 sm:h-3.5 text-sky-300 shrink-0' />
                       <span>Profile</span>
                     </Link>
 
                     <button
                       type='button'
-                      onClick={handleLogout}
-                      className='px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg sm:rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/30 text-rose-200 font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer text-[11px] sm:text-xs'
+                      onClick={() => void handleLogout()}
+                      className='px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg sm:rounded-xl bg-rose-500/18 hover:bg-rose-500/28 border border-rose-400/35 text-rose-200 font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer text-[11px] sm:text-xs'
                     >
-                      <LogOut className='w-3 h-3 sm:w-3.5 sm:h-3.5 text-rose-400 shrink-0' />
+                      <LogOut className='w-3 h-3 sm:w-3.5 sm:h-3.5 text-rose-300 shrink-0' />
                       <span>Logout</span>
                     </button>
                   </div>
@@ -341,7 +399,12 @@ export default function Navbar() {
               href='/login'
               title='تسجيل الدخول'
               aria-label='تسجيل الدخول'
-              className='p-2 sm:px-4 sm:py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 transition-all active:scale-95 flex items-center gap-1.5'
+              aria-current={isLoginActive ? 'page' : undefined}
+              className={`p-2 sm:px-4 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-50 transition-all active:scale-95 flex items-center gap-1.5 border ${
+                isLoginActive
+                  ? 'bg-gradient-to-r from-purple-500 to-sky-500 border-sky-200/60 ring-1 ring-sky-200/40'
+                  : 'bg-gradient-to-r from-purple-600/90 to-sky-600/90 hover:from-purple-500 hover:to-sky-500 border-transparent'
+              }`}
             >
               <ShieldCheck className='w-4 h-4 shrink-0' />
               <span className='hidden sm:inline'>Login</span>

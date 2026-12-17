@@ -8,22 +8,27 @@ import { GlobalBanGuard } from '@/components/auth/GlobalBanGuard';
 
 const cairo = Cairo({
   subsets: ['arabic'],
-  weight: ['400', '500', '600', '700', '800'],
+  weight: ['400', '600', '700', '800'],
   variable: '--font-cairo',
   display: 'swap',
 });
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
-  weight: ['500', '600', '700', '800'],
+  weight: ['600', '700'],
   variable: '--font-jakarta',
   display: 'swap',
+  preload: false,
 });
+
 
 export const metadata: Metadata = {
   title: `${SITE_CONFIG.name} | للتوصيل والنقل الذكي`,
   description: 'منصة التوصيل المحلية للقرى والمناطق بسرعة وأمان وتنظيم واضح.',
   manifest: '/manifest.json',
+  icons: {
+    icon: 'data:,',
+  },
 };
 
 export default function RootLayout({
