@@ -1,4 +1,7 @@
 'use client';
+
+import { createPortal } from 'react-dom';
+
 import Image from 'next/image';
 import React, {
   useCallback,
@@ -36,9 +39,13 @@ import {
   Trophy,
   X,
   Zap,
+  Plus,
+  Globe,
+  MapPin,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { isCampaignDeliverableNow } from '@/lib/wasalny-ads/typesAndEngine';
+import { CompareAdCard } from '../CompareAdCard';
 
 type TimeFilterKey = 'all' | 'today' | 'week' | 'month';
 type CategoryFilterKey =
@@ -1040,11 +1047,12 @@ const handleToggleVoiceSearch = () => {
       : [...favoriteIds, ad.id];
     persistFavorites(next);
     triggerPulse(ad.id);
-    showToast(
-      exists
-        ? `تمت إزالة "${ad.title}" من المفضلة`
-        : `تم حفظ "${ad.title}" في المفضلة`,
-    );
+  showToast(
+    exists
+      ? `تمت إزالة "${ad.title}" من المفضلة`
+      : `تم حفظ "${ad.title}" في المفضلة — اطلع لبوكسات الفلاتر للمعاينة`,
+  );
+
   };
 
   const handleLikeAd = async (ad: DirectoryAdItem) => {
@@ -1153,7 +1161,8 @@ const handleToggleVoiceSearch = () => {
         showToast('يمكنك مقارنة حتى 3 إعلانات كحد أقصى');
         return prev;
       }
-      showToast('تمت إضافة الإعلان لقائمة المقارنة السريعة');
+      showToast('تمت الإضافة؛ ستجد زر المقارنة أعلى الفلاتر للمعاينة');
+
       return [...prev, adId];
     });
   };
@@ -1332,6 +1341,13 @@ useEffect(() => {
   // =============
   // =============
   // =============
+
+    const [peekImgIdx, setPeekImgIdx] = useState<number>(0);
+
+    useEffect(() => {
+      setPeekImgIdx(0);
+    }, [quickPeekAdId]);
+
   // =============
   // =============
   // =============
@@ -1465,6 +1481,10 @@ const effectiveIntervalMs =
               {HOOK_LINES[hookIdx]}
             </p>
           </div>
+          {/* =========== */}
+          {/* =========== */}
+          {/* =========== */}
+          {/* =========== */}
 
           {/* أزرار السابق والتالي للـ Pagination في الأعلى + مفاجأة اليوم */}
           <div className='flex flex-wrap items-center justify-between lg:justify-end gap-2'>
@@ -1479,7 +1499,10 @@ const effectiveIntervalMs =
                 className='pointer-events-none absolute inset-y-0 -right-1/2 w-1/2 -skew-x-20 bg-gradient-to-r from-transparent via-amber-200/25 to-transparent translate-x-full group-hover:translate-x-[-280%] transition-transform duration-700 ease-out'
               />
 
-              <Zap className='w-3.5 h-3.5 text-amber-300 fill-amber-300/30 animate-pulse transition-transform duration-200 group-hover:scale-115 group-hover:-rotate-12' />
+              {/* <Zap className='w-3.5 h-3.5 text-amber-300 fill-amber-300/30 animate-pulse transition-transform duration-200 group-hover:scale-115 group-hover:-rotate-12' /> */}
+
+              <Zap className='w-3.5 h-3.5 text-amber-300 fill-amber-300/30 animate-bounce [animation-duration:2s] transition-transform duration-200 group-hover:scale-115 group-hover:-rotate-12' />
+
               <span className='relative z-10'>مفاجأة ليك</span>
             </button>
             {/* =========== */}
@@ -1487,18 +1510,18 @@ const effectiveIntervalMs =
             {/* =========== */}
             {/* =========== */}
             {/* =========== */}
-            <div className='flex items-center gap-1 bg-slate-900/90 border border-white/10 rounded-xl p-0.5'>
+            <div className='flex items-center gap-0.5 bg-slate-900/90 border border-white/10 rounded-lg p-0.5'>
               <button
                 type='button'
                 disabled={safePage <= 1 || totalItems === 0}
                 onClick={goPrevPage}
-                className='px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-white disabled:opacity-35 transition cursor-pointer disabled:cursor-not-allowed inline-flex items-center gap-0.5'
+                className='px-1.5 py-0.5 rounded-md text-[10px] leading-tight font-bold bg-slate-800 hover:bg-slate-700 text-white disabled:opacity-35 transition cursor-pointer disabled:cursor-not-allowed inline-flex items-center gap-0.5'
               >
-                <ChevronRight className='w-3.5 h-3.5' />
+                <ChevronRight className='w-3 h-3 shrink-0' />
                 <span>السابق</span>
               </button>
 
-              <span className='px-1.5 text-[11px] font-extrabold text-sky-300 whitespace-nowrap'>
+              <span className='px-1 text-[10px] leading-tight font-extrabold text-sky-300 whitespace-nowrap'>
                 {totalItems === 0
                   ? '0 / 0'
                   : `صفحة ${safePage} من ${totalPages}`}
@@ -1508,10 +1531,10 @@ const effectiveIntervalMs =
                 type='button'
                 disabled={safePage >= totalPages || totalItems === 0}
                 onClick={goNextPage}
-                className='px-2 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-35 transition cursor-pointer disabled:cursor-not-allowed inline-flex items-center gap-0.5'
+                className='px-1.5 py-0.5 rounded-md text-[10px] leading-tight font-bold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-35 transition cursor-pointer disabled:cursor-not-allowed inline-flex items-center gap-0.5'
               >
                 <span>التالي</span>
-                <ChevronLeft className='w-3.5 h-3.5' />
+                <ChevronLeft className='w-3 h-3 shrink-0' />
               </button>
             </div>
             {/* =========== */}
@@ -1524,6 +1547,9 @@ const effectiveIntervalMs =
             {/* =========== */}
             {/* =========== */}
           </div>
+          {/* =========== */}
+          {/* =========== */}
+          {/* =========== */}
         </div>
         {/* .================== */}
         {/* .================== */}
@@ -1918,20 +1944,20 @@ const effectiveIntervalMs =
       {/* ============ */}
       {/* ============ */}
       {/* بوكسات التحليلات الشاملة (الكل، قسم التفاصيل، النشطة، الرعاة، المفضلة، التفاعل) */}
-      <div className='grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3'>
+      <div className='grid grid-cols-3 lg:grid-cols-6 gap-1.5 sm:gap-3'>
         <button
           type='button'
           onClick={() => setCategoryFilter('all')}
-          className={`text-right p-2 sm:p-3 rounded-xl sm:rounded-2xl border transition cursor-pointer ${
+          className={`text-right px-2 py-1.5 sm:p-3 rounded-lg sm:rounded-2xl border transition cursor-pointer min-w-0 ${
             categoryFilter === 'all'
               ? 'bg-sky-600/25 border-sky-400 text-white shadow-md shadow-sky-950/35'
               : 'bg-slate-900/80 border-white/10 text-slate-300 hover:border-white/25'
           }`}
         >
-          <div className='text-[10px] sm:text-[11px] font-bold text-slate-300 leading-tight truncate'>
+          <div className='text-[9px] sm:text-[11px] font-bold text-slate-300 leading-tight truncate'>
             كل الإعلانات
           </div>
-          <div className='text-lg sm:text-2xl font-black mt-0.5 sm:mt-1 text-white leading-tight'>
+          <div className='text-sm sm:text-2xl font-black mt-0.5 sm:mt-1 text-white leading-tight'>
             {stats.totalCount}
           </div>
         </button>
@@ -1939,16 +1965,16 @@ const effectiveIntervalMs =
         <button
           type='button'
           onClick={() => setCategoryFilter('ad_details')}
-          className={`text-right p-2 sm:p-3 rounded-xl sm:rounded-2xl border transition cursor-pointer ${
+          className={`text-right px-2 py-1.5 sm:p-3 rounded-lg sm:rounded-2xl border transition cursor-pointer min-w-0 ${
             categoryFilter === 'ad_details'
               ? 'bg-emerald-600/25 border-emerald-400 text-white shadow-md shadow-emerald-950/35'
               : 'bg-slate-900/80 border-white/10 text-slate-300 hover:border-white/25'
           }`}
         >
-          <div className='text-[10px] sm:text-[11px] font-bold text-emerald-200 leading-tight truncate'>
+          <div className='text-[9px] sm:text-[11px] font-bold text-emerald-200 leading-tight truncate'>
             عروض التفاصيل
           </div>
-          <div className='text-lg sm:text-2xl font-black mt-0.5 sm:mt-1 text-emerald-300 leading-tight'>
+          <div className='text-sm sm:text-2xl font-black mt-0.5 sm:mt-1 text-emerald-300 leading-tight'>
             {stats.adDetailsCount}
           </div>
         </button>
@@ -1956,16 +1982,16 @@ const effectiveIntervalMs =
         <button
           type='button'
           onClick={() => setCategoryFilter('active')}
-          className={`text-right p-2 sm:p-3 rounded-xl sm:rounded-2xl border transition cursor-pointer ${
+          className={`text-right px-2 py-1.5 sm:p-3 rounded-lg sm:rounded-2xl border transition cursor-pointer min-w-0 ${
             categoryFilter === 'active'
               ? 'bg-amber-600/25 border-amber-400 text-white shadow-md shadow-amber-950/35'
               : 'bg-slate-900/80 border-white/10 text-slate-300 hover:border-white/25'
           }`}
         >
-          <div className='text-[10px] sm:text-[11px] font-bold text-amber-200 leading-tight truncate'>
+          <div className='text-[9px] sm:text-[11px] font-bold text-amber-200 leading-tight truncate'>
             متاحة ونشطة
           </div>
-          <div className='text-lg sm:text-2xl font-black mt-0.5 sm:mt-1 text-amber-300 leading-tight'>
+          <div className='text-sm sm:text-2xl font-black mt-0.5 sm:mt-1 text-amber-300 leading-tight'>
             {stats.activeCount}
           </div>
         </button>
@@ -1973,16 +1999,16 @@ const effectiveIntervalMs =
         <button
           type='button'
           onClick={() => setCategoryFilter('sponsors')}
-          className={`text-right p-2 sm:p-3 rounded-xl sm:rounded-2xl border transition cursor-pointer ${
+          className={`text-right px-2 py-1.5 sm:p-3 rounded-lg sm:rounded-2xl border transition cursor-pointer min-w-0 ${
             categoryFilter === 'sponsors'
               ? 'bg-rose-600/25 border-rose-400 text-white shadow-md shadow-rose-950/35'
               : 'bg-slate-900/80 border-white/10 text-slate-300 hover:border-white/25'
           }`}
         >
-          <div className='text-[10px] sm:text-[11px] font-bold text-rose-200 leading-tight truncate'>
+          <div className='text-[9px] sm:text-[11px] font-bold text-rose-200 leading-tight truncate'>
             الرعاة والشركاء
           </div>
-          <div className='text-lg sm:text-2xl font-black mt-0.5 sm:mt-1 text-rose-300 leading-tight'>
+          <div className='text-sm sm:text-2xl font-black mt-0.5 sm:mt-1 text-rose-300 leading-tight'>
             {stats.sponsorsCount}
           </div>
         </button>
@@ -1990,30 +2016,31 @@ const effectiveIntervalMs =
         <button
           type='button'
           onClick={() => setCategoryFilter('favorites')}
-          className={`text-right p-2 sm:p-3 rounded-xl sm:rounded-2xl border transition cursor-pointer ${
+          className={`text-right px-2 py-1.5 sm:p-3 rounded-lg sm:rounded-2xl border transition cursor-pointer min-w-0 ${
             categoryFilter === 'favorites'
               ? 'bg-fuchsia-600/25 border-fuchsia-400 text-white shadow-md shadow-fuchsia-950/35'
               : 'bg-slate-900/80 border-white/10 text-slate-300 hover:border-white/25'
           }`}
         >
-          <div className='text-[10px] sm:text-[11px] font-bold text-fuchsia-200 leading-tight truncate'>
+          <div className='text-[9px] sm:text-[11px] font-bold text-fuchsia-200 leading-tight truncate'>
             المفضلة المحفوظة
           </div>
-          <div className='text-lg sm:text-2xl font-black mt-0.5 sm:mt-1 text-fuchsia-300 leading-tight'>
+          <div className='text-sm sm:text-2xl font-black mt-0.5 sm:mt-1 text-fuchsia-300 leading-tight'>
             {stats.favoritesCount}
           </div>
         </button>
 
-        <div className='text-right p-2 sm:p-3 rounded-xl sm:rounded-2xl bg-slate-900/80 border border-white/10'>
-          <div className='text-[10px] sm:text-[11px] font-bold text-cyan-200 leading-tight truncate'>
+        <div className='text-right px-2 py-1.5 sm:p-3 rounded-lg sm:rounded-2xl bg-slate-900/80 border border-white/10 min-w-0'>
+          <div className='text-[9px] sm:text-[11px] font-bold text-cyan-200 leading-tight truncate'>
             إجمالي التفاعل
           </div>
-          <div className='text-lg sm:text-2xl font-black mt-0.5 sm:mt-1 text-cyan-300 leading-tight'>
+          <div className='text-sm sm:text-2xl font-black mt-0.5 sm:mt-1 text-cyan-300 leading-tight'>
             {stats.totalInteractions}
           </div>
         </div>
       </div>
       {/* ============ */}
+
       {/* ============ */}
       {/* ============ */}
       {/* ============ */}
@@ -2570,7 +2597,7 @@ const effectiveIntervalMs =
 
                         <div className='flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400'>
                           <span>{ad.locationText}</span>
-                          <div className='flex flex-wrap items-center gap-1.5'>
+                          {/* <div className='flex flex-wrap items-center gap-1.5'>
                             {ad.placements.slice(0, 3).map((p) => (
                               <span
                                 key={p}
@@ -2579,7 +2606,7 @@ const effectiveIntervalMs =
                                 {getFriendlyPlacementLabel(p)}
                               </span>
                             ))}
-                          </div>
+                          </div> */}
                         </div>
 
                         {/* شريط التفاعل والتواصل والمقارنة والمفضلة */}
@@ -2935,31 +2962,248 @@ const effectiveIntervalMs =
                     : 'للمفضلة'}
                 </button>
               </div>
+              {/* ==================== */}
+              {/* ==================== */}
+              {/* ==================== */}
+              {/* ==================== */}
+              {/* ==================== */}
+              {/* ==================== */}
+              {/* ==================== */}
+              {/* موديل المعاينة السريعة المدمج عبر createPortal */}
+              {quickPeekAd && typeof document !== 'undefined'
+                ? createPortal(
+                    <div
+                      dir='rtl'
+                      onClick={() => setQuickPeekAdId(null)}
+                      className='fixed inset-0 z-[9999] bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 pt-20'
+                    >
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className='w-full max-w-[360px] sm:max-w-[440px] max-h-[calc(100dvh-6.5rem)] rounded-2xl bg-slate-900 border border-sky-400/25 shadow-2xl p-3.5 flex flex-col gap-3 overflow-y-auto'
+                      >
+                        {/* هيدر الموديل + زر خروج واضح */}
+                        <div className='flex items-center justify-between gap-2 pb-2 border-b border-white/10 shrink-0'>
+                          <div className='min-w-0'>
+                            <span className='inline-block px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/25 text-sky-200 text-[10px] font-bold mb-0.5'>
+                              معاينة سريعة للعرض
+                            </span>
+                            <h3 className='text-xs sm:text-sm font-extrabold text-white truncate'>
+                              {quickPeekAd.title ||
+                                quickPeekAd.storeName ||
+                                'تفاصيل العرض'}
+                            </h3>
+                          </div>
 
-              <div className='flex items-center gap-1.5'>
-                {buildWhatsappHref(quickPeekAd) ? (
-                  <a
-                    href={buildWhatsappHref(quickPeekAd) || '#'}
-                    target='_blank'
-                    rel='noopener noreferrer'
-                    onClick={() => void recordMetric(quickPeekAd.id, 'click')}
-                    className='px-2.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white inline-flex items-center gap-1 transition'
-                  >
-                    <MessageCircle className='w-3 h-3' />
-                    <span>واتساب</span>
-                  </a>
-                ) : null}
-                {quickPeekAd.phone ? (
-                  <a
-                    href={`tel:${quickPeekAd.phone}`}
-                    onClick={() => void recordMetric(quickPeekAd.id, 'click')}
-                    className='px-2.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-extrabold bg-white/10 hover:bg-white/15 text-white inline-flex items-center gap-1 transition'
-                  >
-                    <Phone className='w-3 h-3 text-emerald-300' />
-                    <span>اتصال</span>
-                  </a>
-                ) : null}
-              </div>
+                          <button
+                            type='button'
+                            onClick={() => setQuickPeekAdId(null)}
+                            aria-label='إغلاق المعاينة السريعة'
+                            title='إغلاق'
+                            className='px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 border border-rose-300/30 text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer shadow-lg transition shrink-0'
+                          >
+                            <X className='w-4 h-4 stroke-[2.5]' />
+                            <span>خروج</span>
+                          </button>
+                        </div>
+
+                        {/* صور العرض مع التقليب بدون قص */}
+                        {(() => {
+                          const rawList = Array.isArray(quickPeekAd.images)
+                            ? quickPeekAd.images
+                            : [];
+                          const normalizedList = rawList
+                            .map((item: unknown) => {
+                              if (typeof item === 'string') return item.trim();
+                              if (item && typeof item === 'object') {
+                                const obj = item as Record<string, unknown>;
+                                const candidate =
+                                  obj.url ||
+                                  obj.image_url ||
+                                  obj.publicUrl ||
+                                  obj.public_url ||
+                                  obj.src;
+                                return typeof candidate === 'string'
+                                  ? candidate.trim()
+                                  : '';
+                              }
+                              return '';
+                            })
+                            .filter(Boolean);
+
+                          if (normalizedList.length === 0) return null;
+
+                          const safeIdx = Math.min(
+                            peekImgIdx,
+                            normalizedList.length - 1,
+                          );
+                          const currentSrc = normalizedList[safeIdx];
+
+                          return (
+                            <div className='space-y-2 shrink-0'>
+                              <div className='relative w-full h-[210px] sm:h-[250px] rounded-xl bg-slate-950 border border-white/10 overflow-hidden flex items-center justify-center'>
+                                <img
+                                  key={`${currentSrc}-${safeIdx}`}
+                                  src={currentSrc}
+                                  alt={quickPeekAd.title || 'صورة العرض'}
+                                  loading='eager'
+                                  decoding='async'
+                                  draggable={false}
+                                  className='max-w-full max-h-full w-auto h-auto object-contain p-1.5 select-none'
+                                />
+
+                                {normalizedList.length > 1 ? (
+                                  <>
+                                    <button
+                                      type='button'
+                                      onClick={() =>
+                                        setPeekImgIdx(
+                                          (prev) =>
+                                            (prev - 1 + normalizedList.length) %
+                                            normalizedList.length,
+                                        )
+                                      }
+                                      aria-label='الصورة السابقة'
+                                      className='absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-sky-300/30 text-sky-200 cursor-pointer shadow-md transition'
+                                    >
+                                      <ChevronRight className='w-4 h-4' />
+                                    </button>
+
+                                    <button
+                                      type='button'
+                                      onClick={() =>
+                                        setPeekImgIdx(
+                                          (prev) =>
+                                            (prev + 1) % normalizedList.length,
+                                        )
+                                      }
+                                      aria-label='الصورة التالية'
+                                      className='absolute left-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-sky-300/30 text-sky-200 cursor-pointer shadow-md transition'
+                                    >
+                                      <ChevronLeft className='w-4 h-4' />
+                                    </button>
+                                  </>
+                                ) : null}
+
+                                <span className='absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-slate-950/85 border border-white/10 text-cyan-200 text-[10px] font-bold tabular-nums'>
+                                  {safeIdx + 1} / {normalizedList.length}
+                                </span>
+                              </div>
+
+                              {normalizedList.length > 1 ? (
+                                <div className='flex items-center justify-center gap-1.5 overflow-x-auto pb-0.5'>
+                                  {normalizedList.map((src, idx) => (
+                                    <button
+                                      key={`${src}-${idx}`}
+                                      type='button'
+                                      onClick={() => setPeekImgIdx(idx)}
+                                      className={`relative w-10 h-10 rounded-lg overflow-hidden border shrink-0 cursor-pointer transition bg-slate-950 flex items-center justify-center ${
+                                        idx === safeIdx
+                                          ? 'border-emerald-400 ring-1 ring-emerald-400'
+                                          : 'border-white/15 opacity-60 hover:opacity-100'
+                                      }`}
+                                    >
+                                      <img
+                                        src={src}
+                                        alt={`صورة ${idx + 1}`}
+                                        loading='lazy'
+                                        decoding='async'
+                                        draggable={false}
+                                        className='max-w-full max-h-full w-auto h-auto object-contain p-0.5 select-none'
+                                      />
+                                    </button>
+                                  ))}
+                                </div>
+                              ) : null}
+                            </div>
+                          );
+                        })()}
+
+                        {/* بيانات العرض والوصف */}
+                        <div className='rounded-xl bg-slate-950/75 border border-white/[0.07] p-3 space-y-1.5'>
+                          <div className='flex flex-wrap items-center justify-between gap-2 text-[11px]'>
+                            {quickPeekAd.storeName ? (
+                              <span className='font-bold text-teal-300'>
+                                {quickPeekAd.storeName}
+                              </span>
+                            ) : null}
+
+                            {quickPeekAd.promoBadge ? (
+                              <span className='px-2 py-0.5 rounded-md bg-amber-400/15 border border-amber-300/25 text-amber-200 text-[10px] font-bold'>
+                                {quickPeekAd.promoBadge}
+                              </span>
+                            ) : null}
+                          </div>
+
+                          {quickPeekAd.description ? (
+                            <p className='text-xs text-slate-200/90 leading-relaxed whitespace-pre-line break-words'>
+                              {quickPeekAd.description}
+                            </p>
+                          ) : null}
+
+                          <div className='text-[11px] text-teal-200/80 flex items-center gap-1.5 pt-0.5'>
+                            {quickPeekAd.isOnline ? (
+                              <>
+                                <Globe className='w-3.5 h-3.5 text-sky-300 shrink-0' />
+                                <span className='truncate'>
+                                  أونلاين •{' '}
+                                  {quickPeekAd.locationText || 'توصيل محلي'}
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <MapPin className='w-3.5 h-3.5 text-emerald-300 shrink-0' />
+                                <span className='truncate'>
+                                  {quickPeekAd.locationText || 'داخل القرية'}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* أزرار التواصل السريع */}
+                        <div className='flex items-center gap-1.5 pt-0.5 shrink-0'>
+                          {buildWhatsappHref(quickPeekAd) ? (
+                            <a
+                              href={buildWhatsappHref(quickPeekAd) || '#'}
+                              target='_blank'
+                              rel='noopener noreferrer'
+                              onClick={() =>
+                                void recordMetric(quickPeekAd.id, 'click')
+                              }
+                              className='flex-1 px-2.5 py-2 rounded-xl text-[11px] sm:text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white inline-flex items-center justify-center gap-1 transition shadow-md'
+                            >
+                              <MessageCircle className='w-3.5 h-3.5' />
+                              <span>واتساب</span>
+                            </a>
+                          ) : null}
+                          {quickPeekAd.phone ? (
+                            <a
+                              href={`tel:${quickPeekAd.phone}`}
+                              onClick={() =>
+                                void recordMetric(quickPeekAd.id, 'click')
+                              }
+                              className='flex-1 px-2.5 py-2 rounded-xl text-[11px] sm:text-xs font-extrabold bg-white/10 hover:bg-white/15 border border-white/10 text-white inline-flex items-center justify-center gap-1 transition'
+                            >
+                              <Phone className='w-3.5 h-3.5 text-emerald-300' />
+                              <span>اتصال</span>
+                            </a>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>,
+                    document.body,
+                  )
+                : null}
+
+              {/* ==================== */}
+              {/* ==================== */}
+              {/* ==================== */}
+              {/* ==================== */}
+              {/* ==================== */}
+              {/* ==================== */}
+              {/* ==================== */}
+              {/* ==================== */}
+              {/* ==================== */}
             </div>
           </div>
         </div>
@@ -2979,112 +3223,115 @@ const effectiveIntervalMs =
       {/* =================== */}
       {/* =================== */}
       {/* نافذة المقارنة السريعة بين الإعلانات المختارة */}
-      {compareOpen && compareAds.length > 0 ? (
-        <div
-          onClick={() => setCompareOpen(false)}
-          className='fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center pt-16 sm:pt-20 pb-3 px-3 sm:p-4'
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className='w-full max-w-lg sm:max-w-3xl max-h-[calc(100dvh-5.5rem)] sm:max-h-[calc(100dvh-6.5rem)] overflow-y-auto rounded-2xl bg-slate-900 border border-white/15 p-3 sm:p-4 space-y-2.5 shadow-2xl ad-card-enter'
-          >
-            <div className='flex items-center justify-between gap-2 border-b border-white/10 pb-2'>
-              <div className='flex items-center gap-1.5 min-w-0'>
-                <Scale className='w-4 h-4 text-sky-400 shrink-0' />
-                <h3 className='text-xs sm:text-sm font-black text-white leading-snug break-words'>
-                  مقارنة سريعة ({compareAds.length})
-                </h3>
-              </div>
-              <div className='flex items-center gap-1.5 shrink-0'>
-                <button
-                  type='button'
-                  onClick={() => {
-                    setCompareIds([]);
-                    setCompareOpen(false);
-                  }}
-                  className='px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 cursor-pointer transition'
-                >
-                  مسح الكل
-                </button>
-                <button
-                  type='button'
-                  onClick={() => setCompareOpen(false)}
-                  aria-label='إغلاق'
-                  className='p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 cursor-pointer transition'
-                >
-                  <X className='w-3.5 h-3.5' />
-                </button>
-              </div>
-            </div>
+      {compareOpen && compareAds.length > 0
+        ? (() => {
+            const maxLikes = Math.max(
+              ...compareAds.map((item) => item.likesCount ?? 0),
+            );
+            const maxComments = Math.max(
+              ...compareAds.map((item) => item.commentsCount ?? 0),
+            );
+            const maxEngagement = Math.max(
+              ...compareAds.map(
+                (item) => (item.likesCount ?? 0) + (item.commentsCount ?? 0),
+              ),
+            );
 
-            <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-2.5'>
-              {compareAds.map((cAd) => (
+            return (
+              <div
+                onClick={() => setCompareOpen(false)}
+                className='fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center pt-14 sm:pt-20 pb-2.5 px-2.5 sm:p-4'
+              >
                 <div
-                  key={cAd.id}
-                  className='rounded-xl bg-slate-950/90 border border-white/10 p-2.5 flex flex-col justify-between space-y-2'
+                  onClick={(e) => e.stopPropagation()}
+                  className='w-full max-w-lg sm:max-w-4xl max-h-[calc(100dvh-4.25rem)] sm:max-h-[calc(100dvh-6.25rem)] overflow-y-auto rounded-2xl bg-slate-900/95 border border-sky-400/20 p-2.5 sm:p-3.5 space-y-2 shadow-2xl ad-card-enter'
                 >
-                  <div className='space-y-1.5 min-w-0'>
-                    <div className='h-24 sm:h-28 rounded-lg bg-slate-900 border border-white/10 p-1.5 flex items-center justify-center overflow-hidden'>
-                      {cAd.images[0] ? (
-                        <Image
-                          src={cAd.images[0]}
-                          alt={cAd.title}
-                          width={600}
-                          height={400}
-                          sizes='(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 260px'
-                          loading='lazy'
-                          decoding='async'
-                          draggable={false}
-                          className='w-full h-full max-w-full max-h-full object-contain select-none'
-                        />
-                      ) : (
-                        <span className='text-[10px] text-slate-500'>
-                          بدون صورة
-                        </span>
-                      )}
+                  {/* شريط حالة المقارنة العلوي */}
+                  <div className='flex items-center justify-between gap-1.5 border-b border-white/10 pb-2'>
+                    <div className='flex items-center gap-1.5 min-w-0 flex-wrap'>
+                      <span className='inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-[10px] sm:text-[11px] font-black shrink-0'>
+                        <Scale className='w-3 h-3 text-sky-400' />
+                        <span>وضع المقارنة</span>
+                      </span>
+                      <span className='text-[10px] sm:text-xs font-extrabold text-slate-200 whitespace-nowrap'>
+                        ({compareAds.length} / 3)
+                      </span>
                     </div>
-                    <div className='text-[10px] font-extrabold text-emerald-300 break-words leading-snug'>
-                      {cAd.storeName}
-                    </div>
-                    <h4 className='text-xs font-black text-white break-words leading-snug'>
-                      {cAd.title}
-                    </h4>
-                    <p className='text-[11px] text-slate-300 break-words leading-relaxed'>
-                      {cAd.description || cAd.locationText}
-                    </p>
-                    <div className='text-[10px] text-slate-400 flex flex-wrap items-center justify-between gap-1 pt-0.5'>
-                      <span>إعجاب: {cAd.likesCount}</span>
-                      <span>تعليق: {cAd.commentsCount}</span>
+
+                    <div className='flex items-center gap-1 shrink-0'>
+                      {compareAds.length < 3 ? (
+                        <button
+                          type='button'
+                          onClick={() => {
+                            setCompareOpen(false);
+                            showToast('اختر إعلانًا إضافيًا لإضافته للمقارنة');
+                          }}
+                          className='px-2 py-1 rounded-lg text-[10px] font-bold bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-200 inline-flex items-center gap-0.5 cursor-pointer transition'
+                        >
+                          <Plus className='w-3 h-3' />
+                          <span>إضافة</span>
+                        </button>
+                      ) : null}
+
+                      <button
+                        type='button'
+                        onClick={() => {
+                          setCompareIds([]);
+                          setCompareOpen(false);
+                        }}
+                        className='px-2 py-1 rounded-lg text-[10px] font-bold bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 cursor-pointer transition'
+                      >
+                        مسح الكل
+                      </button>
+
+                      <button
+                        type='button'
+                        onClick={() => setCompareOpen(false)}
+                        aria-label='إغلاق'
+                        className='p-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 cursor-pointer transition'
+                      >
+                        <X className='w-3.5 h-3.5' />
+                      </button>
                     </div>
                   </div>
 
-                  <div className='flex items-center gap-1.5 pt-2 border-t border-white/10'>
-                    {buildWhatsappHref(cAd) ? (
-                      <a
-                        href={buildWhatsappHref(cAd) || '#'}
-                        target='_blank'
-                        rel='noopener noreferrer'
-                        onClick={() => void recordMetric(cAd.id, 'click')}
-                        className='flex-1 py-1 px-2 rounded-lg text-center text-[10px] sm:text-[11px] font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white transition'
-                      >
-                        واتساب
-                      </a>
-                    ) : null}
-                    <button
-                      type='button'
-                      onClick={() => toggleCompareAd(cAd.id)}
-                      className='px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold bg-white/10 hover:bg-white/15 text-slate-200 cursor-pointer transition'
-                    >
-                      إزالة
-                    </button>
+                  {/* شبكة كروت المقارنة */}
+                  <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-2.5'>
+                    {compareAds.map((cAd, idx) => (
+                      <CompareAdCard
+                        key={cAd.id}
+                        cAd={cAd}
+                        cardIndex={idx}
+                        isTopEngagement={
+                          maxEngagement > 0 &&
+                          (cAd.likesCount ?? 0) + (cAd.commentsCount ?? 0) ===
+                            maxEngagement
+                        }
+                        isTopLikes={
+                          maxLikes > 0 && (cAd.likesCount ?? 0) === maxLikes
+                        }
+                        isTopComments={
+                          maxComments > 0 &&
+                          (cAd.commentsCount ?? 0) === maxComments
+                        }
+                        isFavorite={favoriteIds.includes(cAd.id)}
+                        onLike={() => void handleLikeAd(cAd)}
+                        onToggleFavorite={() => toggleFavorite(cAd)}
+                        onRemove={() => toggleCompareAd(cAd.id)}
+                        onRecordClick={(id) => {
+                          void recordMetric(id, 'click');
+                        }}
+                        whatsappHref={buildWhatsappHref(cAd)}
+                      />
+                    ))}
                   </div>
                 </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      ) : null}
+              </div>
+            );
+          })()
+        : null}
       {/* ============ */}
+
       {/* ============ */}
       {/* ============ */}
       {/* ============ */}
