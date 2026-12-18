@@ -721,119 +721,315 @@ export default function UnifiedAdBanner({
         {/* ============= */}
         {/* ============= */}
         {/* ============= */}
+        {/* ============= */}
+        {/* ============= */}
+        {/* ============= */}
+        {/* ============= */}
+        {/* ============= */}
+        {/* ============= */}
+        {/* ============= */}
+        {/* ============= */}
         {/* عمود النصوص والتفاعل (45% أو كامل العرض لو لا توجد صورة) */}
         <div
           className={`${
             activeImage ? 'w-[45%]' : 'w-full'
-          } min-w-0 p-1.5 sm:p-2 flex flex-col justify-between gap-1.5 overflow-hidden bg-gradient-to-br from-slate-900/90 via-slate-950/95 to-teal-950/35`}
+          } min-w-0 p-1.5 sm:p-2 md:p-2.5 flex flex-col justify-between gap-1.5 overflow-hidden bg-gradient-to-br from-slate-900/90 via-slate-950/95 to-teal-950/35`}
         >
           <div className='space-y-1 min-w-0'>
-            {campaign.promo_badge ? (
-              <span className='inline-block max-w-full px-1 py-0.5 rounded bg-amber-400/12 border border-amber-300/25 text-amber-200 text-[6px] sm:text-[6.5px] font-bold leading-none truncate'>
-                {campaign.promo_badge}
-              </span>
-            ) : null}
+            {/* 0. شارة العرض: صغيرة ومرتبة مع تصغير/طي عند الطول */}
+            {campaign.promo_badge
+              ? (() => {
+                  const badgeText = campaign.promo_badge.trim();
+                  const isLongBadge = badgeText.length > 22;
+                  const isVeryLongBadge = badgeText.length > 36;
 
-            {/* العنوان: حجم صغير + لون هندسي سماوي + يتحول لأيقونة عند الطول */}
-            <div className='min-w-0'>
-              {isLongTitle && !expandedTitle ? (
-                <div className='flex items-center justify-between gap-1 min-w-0'>
-                  <span className='font-bold text-sky-200 text-[7.5px] sm:text-[8.5px] leading-tight truncate min-w-0'>
-                    {campaign.title}
-                  </span>
-                  <button
-                    type='button'
-                    onClick={() => setExpandedTitle(true)}
-                    aria-label='إظهار العنوان كاملاً'
-                    title='إظهار العنوان كاملاً'
-                    className='px-1 py-0.5 rounded bg-sky-400/15 hover:bg-sky-400/25 border border-sky-300/25 text-sky-200 text-[6.5px] font-bold leading-none shrink-0 cursor-pointer transition'
+                  if (isVeryLongBadge && !expandedBody) {
+                    return (
+                      <div className='flex items-center justify-between gap-1 min-w-0'>
+                        <span className='inline-block px-1.5 py-0.5 rounded bg-amber-400/12 border border-amber-300/25 text-amber-200 text-[6.5px] sm:text-[7px] font-bold leading-none truncate min-w-0'>
+                          {badgeText}
+                        </span>
+                        <button
+                          type='button'
+                          onClick={() => setExpandedBody(true)}
+                          aria-label='إظهار شارة العرض كاملة'
+                          title='إظهار شارة العرض كاملة'
+                          className='px-1 py-0.5 rounded bg-amber-400/15 hover:bg-amber-400/25 border border-amber-300/25 text-amber-200 text-[6.5px] font-bold inline-flex items-center gap-0.5 leading-none shrink-0 cursor-pointer transition'
+                        >
+                          <Eye className='w-2 h-2 shrink-0' />
+                          <span>+</span>
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className='flex items-start justify-between gap-1 min-w-0'>
+                      <span
+                        className={`inline-block max-w-full px-1.5 py-0.5 rounded bg-amber-400/12 border border-amber-300/25 text-amber-200 font-bold leading-tight break-words min-w-0 ${
+                          isLongBadge
+                            ? 'text-[6.5px] sm:text-[7px]'
+                            : 'text-[7px] sm:text-[7.5px]'
+                        }`}
+                      >
+                        {badgeText}
+                      </span>
+                      {isVeryLongBadge ? (
+                        <button
+                          type='button'
+                          onClick={() => setExpandedBody(false)}
+                          aria-label='طي شارة العرض'
+                          title='طي شارة العرض'
+                          className='p-0.5 rounded bg-amber-400/15 hover:bg-amber-400/25 border border-amber-300/25 text-amber-200 text-[6.5px] font-bold leading-none shrink-0 cursor-pointer transition'
+                        >
+                          <EyeOff className='w-2 h-2 shrink-0' />
+                        </button>
+                      ) : null}
+                    </div>
+                  );
+                })()
+              : null}
+
+            {/* 1. العنوان: أوضح عنصر نصي بتوازن، يصغّر تلقائياً عند الطول + فتح وغلق */}
+            {/* 1. العنوان: الأوضح والأقوى، ويصغّر تلقائياً إذا زاد عن 55 حرف مع زر فتح/غلق */}
+            {campaign.title
+              ? (() => {
+                  const titleText = campaign.title.trim();
+                  const isOver55 = titleText.length > 55;
+                  const shouldCollapseTitle = Boolean(isLongTitle) || isOver55;
+                  const titleSizeClass = isOver55
+                    ? 'text-[7px] sm:text-[7.5px] md:text-[8px] leading-snug'
+                    : 'text-[7.5px] sm:text-[8px] md:text-[8.5px] leading-snug';
+
+                  if (shouldCollapseTitle && !expandedTitle) {
+                    return (
+                      <div className='flex items-center justify-between gap-1 min-w-0'>
+                        <span
+                          className={`font-bold text-sky-200 truncate min-w-0 ${titleSizeClass}`}
+                        >
+                          {titleText}
+                        </span>
+                        <button
+                          type='button'
+                          onClick={() => setExpandedTitle(true)}
+                          aria-label='إظهار العنوان كاملاً'
+                          title='إظهار العنوان كاملاً'
+                          className='px-1 py-0.5 rounded bg-sky-400/15 hover:bg-sky-400/25 border border-sky-300/25 text-sky-200 text-[6.5px] font-bold inline-flex items-center gap-0.5 leading-none shrink-0 cursor-pointer transition'
+                        >
+                          <Eye className='w-2 h-2 shrink-0' />
+                          <span>+</span>
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className='flex items-start justify-between gap-1 min-w-0'>
+                      <h3
+                        className={`font-bold text-sky-200 break-words min-w-0 flex-1 ${titleSizeClass}`}
+                      >
+                        {titleText}
+                      </h3>
+                      {shouldCollapseTitle ? (
+                        <button
+                          type='button'
+                          onClick={() => setExpandedTitle(false)}
+                          aria-label='إخفاء العنوان الطويل'
+                          title='إخفاء العنوان الطويل'
+                          className='p-0.5 rounded bg-sky-400/15 hover:bg-sky-400/25 border border-sky-300/25 text-sky-200 text-[6.5px] font-bold leading-none shrink-0 cursor-pointer transition'
+                        >
+                          <EyeOff className='w-2 h-2 shrink-0' />
+                        </button>
+                      ) : null}
+                    </div>
+                  );
+                })()
+              : null}
+
+            {/* 2. اسم المتجر: هوية المكان بوزن واضح + يصغّر ويدعم فتح/غلق لو طويل */}
+            {!activeImage && sub.store_name
+              ? (() => {
+                  const storeText = sub.store_name.trim();
+                  const isLongStore = storeText.length > 34;
+                  const isVeryLongStore = storeText.length > 52;
+                  const storeSizeClass = isLongStore
+                    ? 'text-[7px] sm:text-[7.5px] md:text-[8px] leading-snug'
+                    : 'text-[7.5px] sm:text-[8px] md:text-[8.5px] leading-snug';
+
+                  if (isVeryLongStore && !expandedTitle) {
+                    return (
+                      <div className='flex items-center justify-between gap-1 min-w-0'>
+                        <span
+                          className={`font-bold text-teal-300/95 truncate min-w-0 ${storeSizeClass}`}
+                        >
+                          {storeText}
+                        </span>
+                        <button
+                          type='button'
+                          onClick={() => setExpandedTitle(true)}
+                          aria-label='إظهار اسم المتجر كاملاً'
+                          title='إظهار اسم المتجر كاملاً'
+                          className='px-1 py-0.5 rounded bg-teal-400/15 hover:bg-teal-400/25 border border-teal-300/25 text-teal-200 text-[6.5px] font-bold inline-flex items-center gap-0.5 leading-none shrink-0 cursor-pointer transition'
+                        >
+                          <Eye className='w-2 h-2 shrink-0' />
+                          <span>+</span>
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className='flex items-start justify-between gap-1 min-w-0'>
+                      <p
+                        className={`font-bold text-teal-300/95 break-words min-w-0 flex-1 ${storeSizeClass}`}
+                      >
+                        {storeText}
+                      </p>
+                      {isVeryLongStore ? (
+                        <button
+                          type='button'
+                          onClick={() => setExpandedTitle(false)}
+                          aria-label='طي اسم المتجر'
+                          title='طي اسم المتجر'
+                          className='p-0.5 rounded bg-teal-400/15 hover:bg-teal-400/25 border border-teal-300/25 text-teal-200 text-[6.5px] font-bold leading-none shrink-0 cursor-pointer transition'
+                        >
+                          <EyeOff className='w-2 h-2 shrink-0' />
+                        </button>
+                      ) : null}
+                    </div>
+                  );
+                })()
+              : null}
+
+            {/* 3. الوصف: حجم متوازن + يصغّر لو طويل + يتحول لأيقونة فتح وغلق عند الطول */}
+            {campaign.hook_body
+              ? (() => {
+                  const trimmedBody = campaign.hook_body.trim();
+                  const shouldCollapseBody =
+                    Boolean(isLongBody) || trimmedBody.length > 90;
+                  const isDenseBody = trimmedBody.length > 85;
+                  const bodySizeClass = isDenseBody
+                    ? 'text-[7px] sm:text-[7.5px] md:text-[8px] leading-snug'
+                    : 'text-[7.5px] sm:text-[8px] md:text-[8.5px] leading-snug';
+
+                  if (shouldCollapseBody && !expandedBody) {
+                    return (
+                      <div className='flex items-center justify-between gap-1 min-w-0'>
+                        <span
+                          className={`text-slate-300/85 truncate min-w-0 ${bodySizeClass}`}
+                        >
+                          {campaign.hook_body}
+                        </span>
+                        <button
+                          type='button'
+                          onClick={() => setExpandedBody(true)}
+                          aria-label='إظهار الوصف'
+                          title='إظهار الوصف'
+                          className='px-1.5 py-0.5 rounded bg-teal-400/15 hover:bg-teal-400/25 border border-teal-300/25 text-teal-200 text-[6.5px] sm:text-[7px] font-bold inline-flex items-center gap-0.5 leading-none shrink-0 cursor-pointer transition'
+                        >
+                          <Eye className='w-2.5 h-2.5 shrink-0' />
+                          <span>+</span>
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className='flex items-start justify-between gap-1 min-w-0'>
+                      <p
+                        className={`text-slate-300/90 break-words whitespace-pre-line min-w-0 flex-1 ${bodySizeClass}`}
+                      >
+                        {campaign.hook_body}
+                      </p>
+                      {shouldCollapseBody ? (
+                        <button
+                          type='button'
+                          onClick={() => setExpandedBody(false)}
+                          aria-label='إخفاء الوصف'
+                          title='إخفاء الوصف'
+                          className='px-1.5 py-0.5 rounded bg-teal-400/15 hover:bg-teal-400/25 border border-teal-300/25 text-teal-200 text-[6.5px] sm:text-[7px] font-bold inline-flex items-center gap-0.5 leading-none shrink-0 cursor-pointer transition'
+                        >
+                          <EyeOff className='w-2.5 h-2.5 shrink-0' />
+                          <span>−</span>
+                        </button>
+                      ) : null}
+                    </div>
+                  );
+                })()
+              : null}
+
+            {/* 4. الموقع: معلومة ثانوية هادئة وأصغر درجة + تصغير وفتح/غلق لو طويل جداً */}
+            {(() => {
+              const locLabel =
+                sub.location_type === 'online'
+                  ? `أونلاين • ${sub.address_details || 'توصيل محلي'}`
+                  : sub.address_details || 'داخل القرية';
+              const trimmedLoc = locLabel.trim();
+              const isLongLoc = trimmedLoc.length > 32;
+              const isVeryLongLoc = trimmedLoc.length > 48;
+              const locSizeClass = isLongLoc
+                ? 'text-[6.5px] sm:text-[7px] leading-tight'
+                : 'text-[7px] sm:text-[7.5px] leading-tight';
+
+              if (isVeryLongLoc && !expandedBody) {
+                return (
+                  <div
+                    className={`text-teal-200/80 flex items-center justify-between gap-1 pt-0.5 min-w-0 ${locSizeClass}`}
                   >
-                    + عنوان
-                  </button>
-                </div>
-              ) : (
-                <div className='flex items-start justify-between gap-1 min-w-0'>
-                  <h3 className='font-bold text-sky-200 break-words min-w-0 flex-1 text-[7.5px] sm:text-[8.5px] leading-snug'>
-                    {campaign.title}
-                  </h3>
-                  {isLongTitle ? (
-                    <button
-                      type='button'
-                      onClick={() => setExpandedTitle(false)}
-                      aria-label='إخفاء العنوان الطويل'
-                      title='إخفاء العنوان الطويل'
-                      className='p-0.5 rounded bg-sky-400/15 hover:bg-sky-400/25 border border-sky-300/25 text-sky-200 text-[6.5px] font-bold leading-none shrink-0 cursor-pointer transition'
-                    >
-                      −
-                    </button>
-                  ) : null}
-                </div>
-              )}
-            </div>
-
-            {!activeImage && sub.store_name ? (
-              <p className='text-[6.5px] sm:text-[7px] font-semibold text-teal-300/90 truncate'>
-                {sub.store_name}
-              </p>
-            ) : null}
-
-            {/* الوصف: حجم صغير + لون هندسي رمادي-فيروزي + يتحول لأيقونة عند الطول */}
-            {campaign.hook_body ? (
-              <div className='min-w-0'>
-                {isLongBody && !expandedBody ? (
-                  <div className='flex items-center justify-between gap-1 min-w-0'>
-                    <span className='text-slate-300/80 text-[6.5px] sm:text-[7px] leading-tight truncate min-w-0'>
-                      {campaign.hook_body}
-                    </span>
+                    <div className='flex items-center gap-1 min-w-0'>
+                      {sub.location_type === 'online' ? (
+                        <Globe className='w-2.5 h-2.5 text-sky-300/85 shrink-0' />
+                      ) : (
+                        <MapPin className='w-2.5 h-2.5 text-emerald-300/85 shrink-0' />
+                      )}
+                      <span className='truncate min-w-0'>{trimmedLoc}</span>
+                    </div>
                     <button
                       type='button'
                       onClick={() => setExpandedBody(true)}
-                      aria-label='إظهار الوصف كاملاً'
-                      title='إظهار الوصف كاملاً'
-                      className='px-1 py-0.5 rounded bg-teal-400/15 hover:bg-teal-400/25 border border-teal-300/25 text-teal-200 text-[6.5px] font-bold leading-none shrink-0 cursor-pointer transition'
+                      aria-label='إظهار العنوان كاملاً'
+                      title='إظهار العنوان كاملاً'
+                      className='px-1 py-0.5 rounded bg-teal-400/15 hover:bg-teal-400/25 border border-teal-300/25 text-teal-200 text-[6.5px] font-bold inline-flex items-center gap-0.5 leading-none shrink-0 cursor-pointer transition'
                     >
-                      + وصف
+                      <Eye className='w-2 h-2 shrink-0' />
+                      <span>+</span>
                     </button>
                   </div>
-                ) : (
-                  <div className='flex items-start justify-between gap-1 min-w-0'>
-                    <p className='text-slate-300/85 break-words whitespace-pre-line min-w-0 flex-1 text-[6.5px] sm:text-[7.5px] leading-snug'>
-                      {campaign.hook_body}
-                    </p>
-                    {isLongBody ? (
-                      <button
-                        type='button'
-                        onClick={() => setExpandedBody(false)}
-                        aria-label='إخفاء الوصف الطويل'
-                        title='إخفاء الوصف الطويل'
-                        className='p-0.5 rounded bg-teal-400/15 hover:bg-teal-400/25 border border-teal-300/25 text-teal-200 text-[6.5px] font-bold leading-none shrink-0 cursor-pointer transition'
-                      >
-                        −
-                      </button>
-                    ) : null}
-                  </div>
-                )}
-              </div>
-            ) : null}
+                );
+              }
 
-            {/* الموقع */}
-            <div className='text-[6px] sm:text-[6.5px] text-teal-200/75 flex items-center gap-1 pt-0.5 leading-none min-w-0'>
-              {sub.location_type === 'online' ? (
-                <>
-                  <Globe className='w-2 h-2 text-sky-300/85 shrink-0' />
-                  <span className='truncate min-w-0'>
-                    أونلاين • {sub.address_details || 'توصيل محلي'}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <MapPin className='w-2 h-2 text-emerald-300/85 shrink-0' />
-                  <span className='truncate min-w-0'>
-                    {sub.address_details || 'داخل القرية'}
-                  </span>
-                </>
-              )}
-            </div>
+              return (
+                <div
+                  className={`text-teal-200/80 flex items-start justify-between gap-1 pt-0.5 min-w-0 ${locSizeClass}`}
+                >
+                  <div className='flex items-start gap-1 min-w-0 flex-1'>
+                    {sub.location_type === 'online' ? (
+                      <Globe className='w-2.5 h-2.5 text-sky-300/85 shrink-0 mt-0.5' />
+                    ) : (
+                      <MapPin className='w-2.5 h-2.5 text-emerald-300/85 shrink-0 mt-0.5' />
+                    )}
+                    <span
+                      className={`min-w-0 ${
+                        isVeryLongLoc ? 'break-words' : 'truncate'
+                      }`}
+                    >
+                      {trimmedLoc}
+                    </span>
+                  </div>
+                  {isVeryLongLoc ? (
+                    <button
+                      type='button'
+                      onClick={() => setExpandedBody(false)}
+                      aria-label='طي العنوان'
+                      title='طي العنوان'
+                      className='p-0.5 rounded bg-teal-400/15 hover:bg-teal-400/25 border border-teal-300/25 text-teal-200 text-[6.5px] font-bold leading-none shrink-0 cursor-pointer transition'
+                    >
+                      <EyeOff className='w-2 h-2 shrink-0' />
+                    </button>
+                  ) : null}
+                </div>
+              );
+            })()}
           </div>
 
           {/* التفاعل والتواصل: صف أول للتفاعل والمعاينة، وصف ثانٍ للواتساب والاتصال بمسافات مريحة */}
@@ -844,7 +1040,7 @@ export default function UnifiedAdBanner({
                   <button
                     type='button'
                     onClick={() => void handleToggleLike()}
-                    className={`px-1 py-0.5 rounded text-[6px] sm:text-[6.5px] font-bold inline-flex items-center gap-0.5 border cursor-pointer active:scale-95 transition whitespace-nowrap leading-none shrink-0 ${
+                    className={`px-1.5 py-0.5 rounded text-[6.5px] sm:text-[7px] font-bold inline-flex items-center gap-0.5 border cursor-pointer active:scale-95 transition whitespace-nowrap leading-none shrink-0 ${
                       isLiked
                         ? 'bg-rose-500/15 border-rose-400/30 text-rose-200'
                         : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.08] text-slate-300'
@@ -862,18 +1058,12 @@ export default function UnifiedAdBanner({
                     </span>
                   </button>
                 ) : null}
-                {/* ========= */}
-                {/* ========= */}
-                {/* ========= */}
-                {/* ========= */}
-                {/* ========= */}
-                {/* ========= */}
-                {/* ========= */}
+
                 {campaign.allow_comments ? (
                   <button
                     type='button'
                     onClick={() => void handleToggleCommentsDrawer()}
-                    className='px-1 py-0.5 rounded bg-sky-500/10 hover:bg-sky-500/18 border border-sky-400/20 text-sky-200 text-[6px] sm:text-[6.5px] font-bold inline-flex items-center gap-0.5 cursor-pointer active:scale-95 transition whitespace-nowrap leading-none shrink-0'
+                    className='px-1.5 py-0.5 rounded bg-sky-500/10 hover:bg-sky-500/18 border border-sky-400/20 text-sky-200 text-[6.5px] sm:text-[7px] font-bold inline-flex items-center gap-0.5 cursor-pointer active:scale-95 transition whitespace-nowrap leading-none shrink-0'
                   >
                     <MessageSquare className='w-2 h-2 text-sky-300/85 shrink-0' />
                     <span className='tabular-nums'>
@@ -881,15 +1071,6 @@ export default function UnifiedAdBanner({
                     </span>
                   </button>
                 ) : null}
-
-                {/* ========= */}
-                {/* ========= */}
-                {/* ========= */}
-                {/* ========= */}
-                {/* ========= */}
-                {/* ========= */}
-                {/* ========= */}
-                {/* ========= */}
               </div>
 
               {imagesCount > 0 ? (
@@ -901,9 +1082,9 @@ export default function UnifiedAdBanner({
                   }}
                   title='معاينة صور العرض'
                   aria-label='معاينة صور العرض'
-                  className='px-1.5 py-0.5 rounded bg-sky-500/15 hover:bg-sky-500/25 border border-sky-300/25 text-sky-200 text-[6px] sm:text-[6.5px] font-bold inline-flex items-center gap-0.5 active:scale-95 transition whitespace-nowrap leading-none shrink-0 cursor-pointer'
+                  className='px-3 py-1 rounded-md bg-sky-500/15 hover:bg-sky-500/25 border border-sky-300/25 text-sky-200 text-[8.5px] sm:text-[9px] font-bold inline-flex items-center gap-1 active:scale-95 transition whitespace-nowrap leading-none shrink-0 cursor-pointer'
                 >
-                  <Eye className='w-2 h-2 shrink-0' />
+                  <Eye className='w-3 h-3 shrink-0' />
                   <span>معاينة</span>
                 </button>
               ) : null}
@@ -918,9 +1099,9 @@ export default function UnifiedAdBanner({
                   onClick={() => void handleTrackContactClick()}
                   className={`${
                     campaign.contact_phone || sub.phone ? '' : 'col-span-2'
-                  } px-1.5 py-1 rounded bg-emerald-600/85 hover:bg-emerald-500 text-slate-50 text-[6.5px] sm:text-[7px] font-bold inline-flex items-center justify-center gap-0.5 active:scale-95 transition whitespace-nowrap leading-none min-w-0`}
+                  } px-1.5 py-1 rounded bg-emerald-600/85 hover:bg-emerald-500 text-slate-50 text-[7px] sm:text-[7.5px] font-bold inline-flex items-center justify-center gap-0.5 active:scale-95 transition whitespace-nowrap leading-none min-w-0`}
                 >
-                  <MessageCircle className='w-2 h-2 shrink-0' />
+                  <MessageCircle className='w-2.5 h-2.5 shrink-0' />
                   <span className='truncate'>واتساب</span>
                 </a>
               ) : null}
@@ -930,15 +1111,24 @@ export default function UnifiedAdBanner({
                 onClick={() => void handleTrackContactClick()}
                 className={`${
                   waUrl ? '' : 'col-span-2'
-                } px-1.5 py-1 rounded bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-300/20 text-cyan-100 text-[6.5px] sm:text-[7px] font-bold inline-flex items-center justify-center gap-0.5 active:scale-95 transition whitespace-nowrap leading-none min-w-0`}
+                } px-1.5 py-1 rounded bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-300/20 text-cyan-100 text-[7px] sm:text-[7.5px] font-bold inline-flex items-center justify-center gap-0.5 active:scale-95 transition whitespace-nowrap leading-none min-w-0`}
               >
-                <Phone className='w-2 h-2 text-teal-300 shrink-0' />
+                <Phone className='w-2.5 h-2.5 text-teal-300 shrink-0' />
                 <span className='truncate'>اتصال</span>
               </a>
             </div>
           </div>
         </div>
 
+        {/* ============= */}
+        {/* ============= */}
+        {/* ============= */}
+        {/* ============= */}
+        {/* ============= */}
+        {/* ============= */}
+        {/* ============= */}
+        {/* ============= */}
+        {/* ============= */}
         {/* ============= */}
         {/* ============= */}
       </div>

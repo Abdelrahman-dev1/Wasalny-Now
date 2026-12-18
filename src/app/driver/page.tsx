@@ -57,6 +57,9 @@ interface DriverRecord {
   vehicle_type: VehicleType;
   vehicle_plate: string | null;
   approval_status: ApprovalStatus;
+  subscription_active?: boolean;
+  subscription_fee?: number;
+  subscription_expires_at?: string | null;
   telegram_linked: boolean;
   telegram_connect_code: string | null;
   id_card_cloudinary_url: string | null;
@@ -204,7 +207,7 @@ export default function DriverPortalPage() {
           supabase
             .from('drivers')
             .select(
-              'id, village_id, national_id_last4, vehicle_type, vehicle_plate, approval_status, telegram_linked, telegram_connect_code, id_card_cloudinary_url, created_at',
+              'id, village_id, national_id_last4, vehicle_type, vehicle_plate, approval_status, subscription_active, subscription_fee, subscription_expires_at, telegram_linked, telegram_connect_code, id_card_cloudinary_url, created_at',
             )
             .eq('user_id', user.id)
             .maybeSingle(),
@@ -258,6 +261,13 @@ export default function DriverPortalPage() {
     },
     [supabase],
   );
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  // ==============
 
   useEffect(() => {
     let active = true;
@@ -714,7 +724,7 @@ export default function DriverPortalPage() {
   // ========
   // ========
   // ========
-const [justJoinedKey, setJustJoinedKey] = useState('');
+  const [justJoinedKey, setJustJoinedKey] = useState('');
   // ========
   // ========
   // ========
@@ -887,28 +897,90 @@ const [justJoinedKey, setJustJoinedKey] = useState('');
                 <h2 className='text-xl font-extrabold text-white'>
                   {userName}
                 </h2>
-
+                {/* ============= */}
+                {/* ============= */}
+                {/* ============= */}
+                {/* ============= */}
+                {/* ============= */}
+                {/* ============= */}
                 {driver.approval_status === 'approved' ? (
-                  <div className='inline-flex items-center gap-2.5 rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-emerald-200'>
-                    <span>
-                      تم قبول حسابك كسائق بنجاح، يمكنك الآن استقبال الطلبات في
-                      قريتك.
-                    </span>
-                    <span className='inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-400/20 text-emerald-300 animate-bounce'>
-                      <svg
-                        className='h-4 w-4'
-                        viewBox='0 0 24 24'
-                        fill='none'
-                        stroke='currentColor'
-                        strokeWidth='2.5'
-                        strokeLinecap='round'
-                        strokeLinejoin='round'
-                      >
-                        <path d='M20 6 9 17l-5-5' />
-                      </svg>
-                    </span>
-                  </div>
-                ) : driver.approval_status === 'pending' ? (
+                  driver.subscription_active === false ? (
+                    <div className='inline-flex items-center gap-2.5 rounded-xl bg-amber-500/15 border border-amber-400/40 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-amber-200'>
+                      <span>
+                        اشتراكك الشهري غير نشط حاليًا، يرجى دفع وتفعيل الاشتراك
+                        والتواصل مع الإدارة لاستئناف العمل.
+                      </span>
+                      <span className='inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-400/20 text-amber-300 animate-pulse'>
+                        <svg
+                          className='h-4 w-4'
+                          viewBox='0 0 24 24'
+                          fill='none'
+                          stroke='currentColor'
+                          strokeWidth='2.3'
+                          strokeLinecap='round'
+                          strokeLinejoin='round'
+                        >
+                          <path d='M12 9v4' />
+                          <path d='M12 17h.01' />
+                          <circle cx='12' cy='12' r='10' />
+                        </svg>
+                      </span>
+                    </div>
+                  ) : (
+                    // =====================
+                    // =====================
+                    // =====================
+                    // =====================
+                    // =====================
+                    // =====================
+                    // =====================
+
+                    <div className='inline-flex items-center gap-2.5 rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-emerald-200'>
+                      <span>
+                        تم قبول حسابك كسائق بنجاح، يمكنك الآن استقبال الطلبات في
+                        قريتك.
+                      </span>
+                      <span className='inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-400/20 text-emerald-300 animate-bounce'>
+                        <svg
+                          className='h-4 w-4'
+                          viewBox='0 0 24 24'
+                          fill='none'
+                          stroke='currentColor'
+                          strokeWidth='2.5'
+                          strokeLinecap='round'
+                          strokeLinejoin='round'
+                        >
+                          <path d='M20 6 9 17l-5-5' />
+                        </svg>
+                      </span>
+                    </div>
+                  )
+                ) : // ====
+                // ====
+                // ====
+                // ====
+                // ====
+                // =====================
+
+                // =====================
+                // =====================
+                // =====================
+                // =====================
+                // =====================
+                // =====================
+                // =====================
+                // =====================
+
+                // ===============
+                // ===============
+                // ===============
+                // ===============
+                // ===============
+                // ===============
+                // ===============
+                // ===============
+
+                driver.approval_status === 'pending' ? (
                   <div className='inline-flex items-center gap-2.5 rounded-xl bg-blue-500/15 border border-blue-400/35 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-blue-200'>
                     <span>
                       طلبك قيد المراجعة حالياً من الإدارة، سيتم إشعارك فور
@@ -929,7 +1001,13 @@ const [justJoinedKey, setJustJoinedKey] = useState('');
                       </svg>
                     </span>
                   </div>
-                ) : (driver.approval_status as string) === 'blocked' ||
+                ) : // =====================
+                // =====================
+                // =====================
+                // =====================
+                // =====================
+                // =====================
+                (driver.approval_status as string) === 'blocked' ||
                   driver.approval_status === 'suspended' ? (
                   <div className='inline-flex items-center gap-2.5 rounded-xl bg-rose-600/20 border border-rose-500/40 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-rose-200'>
                     <span>
@@ -974,6 +1052,17 @@ const [justJoinedKey, setJustJoinedKey] = useState('');
                     </span>
                   </div>
                 )}
+                {/* ============= */}
+                {/* ============= */}
+                {/* ============= */}
+                {/* ============= */}
+                {/* ============= */}
+                {/* ============= */}
+                {/* ============= */}
+                {/* ============= */}
+                {/* ============= */}
+                {/* ============= */}
+                {/* ============= */}
               </div>
               {/* =========== */}
 
@@ -1072,52 +1161,126 @@ const [justJoinedKey, setJustJoinedKey] = useState('');
                 </div>
               ))}
           </div>
-
+          {/* ===================== */}
+          {/* ===================== */}
+          {/* ===================== */}
+          {/* ===================== */}
+          {/* ===================== */}
+          {/* ===================== */}
+          {/* ===================== */}
+          {/* ===================== */}
+          {/* ===================== */}
+          {/* ===================== */}
           {driver.approval_status === 'approved' ? (
-            <div className='p-5 rounded-2xl bg-emerald-500/10 border border-emerald-400/30 space-y-4'>
-              <div className='flex items-start gap-3'>
-                <CheckCircle2 className='w-6 h-6 text-emerald-400 shrink-0 mt-0.5' />
-                <div className='space-y-1'>
-                  <h3 className='text-base font-extrabold text-white'>
-                    مبروك! تم اعتماد حسابك وأصبحت عضواً نشطاً
-                  </h3>
-                  <p className='text-sm text-slate-200 leading-relaxed'>
-                    يمكنك الآن الذهاب إلى <strong>أي مكتبة</strong> وطباعة بطاقة
-                    الـ <strong>QR Code</strong> الخاصة بك وتثبيتها على
-                    الماكينة/التوك توك الخاص بك لتسهيل وصول الركاب وطلب مشوارك
-                    بسهولة.
-                  </p>
+            driver.subscription_active === false ? (
+              <div className='p-5 rounded-2xl bg-amber-500/10 border border-amber-400/35 space-y-4'>
+                <div className='flex items-start gap-3'>
+                  <Clock className='w-5 h-5 text-amber-300 shrink-0 mt-0.5' />
+                  <div className='space-y-1.5 text-sm text-slate-200'>
+                    <p className='font-bold text-white'>
+                      تم إيقاف التشغيل مؤقتًا — مطلوب دفع وتفعيل الاشتراك الشهري
+                    </p>
+                    <p className='leading-relaxed'>
+                      حسابك مقبول كسائق، ولكن اشتراكك غير نشط حاليًا ولن تتمكن
+                      من استقبال أو تنفيذ الطلبات حتى يتم سداد وتفعيل الاشتراك
+                      الشهري مع الإدارة.
+                    </p>
+                    {(Number(driver.subscription_fee || 0) > 0 ||
+                      driver.subscription_expires_at) && (
+                      <div className='flex flex-wrap items-center gap-3 pt-1 text-xs text-amber-200 font-semibold'>
+                        {Number(driver.subscription_fee || 0) > 0 && (
+                          <span>
+                            قيمة الاشتراك:{' '}
+                            {Number(driver.subscription_fee).toLocaleString(
+                              'ar-EG',
+                            )}{' '}
+                            ج.م
+                          </span>
+                        )}
+                        {driver.subscription_expires_at && (
+                          <span>
+                            تاريخ الانتهاء:{' '}
+                            {new Date(
+                              driver.subscription_expires_at,
+                            ).toLocaleDateString('ar-EG')}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className='flex flex-wrap items-center gap-3'>
+                  <a
+                    href={`https://wa.me/201016605189?text=${encodeURIComponent(
+                      `السلام عليكم، أنا سائق (${
+                        userName || 'سائق'
+                      } - ${currentVillageName || 'قريتي'}) وأرغب في دفع وتفعيل الاشتراك الشهري على موقع وصلني ناو.`,
+                    )}`}
+                    target='_blank'
+                    rel='noopener noreferrer'
+                    className='px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm inline-flex items-center gap-2 transition-colors'
+                  >
+                    <MessageCircle className='w-4 h-4' />
+                    <span>تواصل واتساب مع الإدارة لدفع وتفعيل الاشتراك</span>
+                  </a>
                 </div>
               </div>
+            ) : (
+              <div className='p-5 rounded-2xl bg-emerald-500/10 border border-emerald-400/30 space-y-4'>
+                <div className='flex items-start gap-3'>
+                  <CheckCircle2 className='w-6 h-6 text-emerald-400 shrink-0 mt-0.5' />
+                  <div className='space-y-1'>
+                    <h3 className='text-base font-extrabold text-white'>
+                      مبروك! تم اعتماد حسابك وأصبحت عضواً نشطاً
+                    </h3>
+                    <p className='text-sm text-slate-200 leading-relaxed'>
+                      يمكنك الآن الذهاب إلى <strong>أي مكتبة</strong> وطباعة
+                      بطاقة الـ <strong>QR Code</strong> الخاصة بك وتثبيتها على
+                      الماكينة/التوك توك الخاص بك لتسهيل وصول الركاب وطلب مشوارك
+                      بسهولة.
+                    </p>
+                  </div>
+                </div>
 
-              <div className='flex flex-wrap items-center gap-3'>
-                <button
-                  type='button'
-                  onClick={() =>
-                    generatePrintableQrCardPdf({
-                      driverId: driver.id,
-                      fullName: userName,
-                      phone: userPhone || '01000000000',
-                      nationalIdLast4: driver.national_id_last4,
-                      villageName: currentVillageName,
-                      vehicleType: driver.vehicle_type,
-                      profileUrl: `${window.location.origin}/driver?d=${encodeURIComponent(driver.id)}`,
-                      idCardDataUrl: mergedCardPreview,
-                    })
-                  }
-                  className='px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm inline-flex items-center gap-2 cursor-pointer'
-                >
-                  <QrCode className='w-4 h-4' />
-                  <span>Download QR Card</span>
-                </button>
+                <div className='flex flex-wrap items-center gap-3'>
+                  <button
+                    type='button'
+                    onClick={() =>
+                      generatePrintableQrCardPdf({
+                        driverId: driver.id,
+                        fullName: userName,
+                        phone: userPhone || '01000000000',
+                        nationalIdLast4: driver.national_id_last4,
+                        villageName: currentVillageName,
+                        vehicleType: driver.vehicle_type,
+                        profileUrl: `${window.location.origin}/driver?d=${encodeURIComponent(driver.id)}`,
+                        idCardDataUrl: mergedCardPreview,
+                      })
+                    }
+                    className='px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm inline-flex items-center gap-2 cursor-pointer'
+                  >
+                    <QrCode className='w-4 h-4' />
+                    <span>Download QR Card</span>
+                  </button>
+                </div>
+
+                <DriverLiveDispatch
+                  driverId={driver.id}
+                  villageId={driver.village_id}
+                />
               </div>
+            )
+          ) : // =======================
+          // =======================
+          // =======================
+          // =======================
+          // =======================
+          // =======================
+          // =======================
+          // =======================
 
-              <DriverLiveDispatch
-                driverId={driver.id}
-                villageId={driver.village_id}
-              />
-            </div>
-          ) : (driver.approval_status as string) === 'blocked' ||
+          (driver.approval_status as string) === 'blocked' ||
             driver.approval_status === 'suspended' ? (
             <div className='p-5 rounded-2xl bg-rose-600/10 border border-rose-500/35 space-y-4'>
               <div className='flex items-start gap-3'>
@@ -1224,6 +1387,20 @@ const [justJoinedKey, setJustJoinedKey] = useState('');
           </div>
         </div>
       ) : (
+        // =============
+        // =============
+        // =============
+        // =============
+        // =============
+        // =============
+        // =============
+        // =============
+        // =============
+        // =============
+        // =============
+        // =============
+        // =============
+        // =============
         <form
           // ==============
           // ==============

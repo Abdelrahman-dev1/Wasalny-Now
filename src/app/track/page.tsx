@@ -63,6 +63,8 @@ interface DriverSummaryInfo {
   vehicle_plate?: string | null;
   approval_status: string;
   subscription_active: boolean;
+  subscription_fee?: number | null;
+  subscription_expires_at?: string | null;
   rating_avg: number;
   completed_rides?: number | null;
 }
@@ -376,7 +378,7 @@ const handleToggleVoiceSearch = () => {
       const { data: drvRow } = await supabase
         .from('drivers')
         .select(
-          'id, vehicle_type, vehicle_plate, approval_status, subscription_active, rating_avg, completed_rides',
+          'id, vehicle_type, vehicle_plate, approval_status, subscription_active, subscription_fee, subscription_expires_at, rating_avg, completed_rides',
         )
         .eq('user_id', targetUserId)
         .maybeSingle();
@@ -819,7 +821,18 @@ const effectiveRoleTab: 'driver' | 'customer' =
   )}`;
 
   const isBanned = Boolean(profile?.is_banned);
+// ===
+// ===
+const isDriverApproved = driverInfo?.approval_status === 'approved';
+const isSubscriptionInactive =
+  !isBanned && isDriverApproved && driverInfo?.subscription_active === false;
 
+const adminWhatsappSubscriptionUrl = `https://wa.me/201016605189?text=${encodeURIComponent(
+  `السلام عليكم، أنا سائق (${profile?.full_name || 'سائق'}) وأرغب في دفع وتفعيل الاشتراك الشهري على موقع وصلني ناو.`,
+)}`;
+// ===
+// ===
+// ===
   return (
     <div className='max-w-4xl mx-auto space-y-6'>
       {/* شريط معاينة الأدمن لحساب العميل */}
@@ -1229,6 +1242,17 @@ const effectiveRoleTab: 'driver' | 'customer' =
             </div>
           </details>
         ) : null}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
 
         {/* رسالة الحظر الفعلي + التواصل مع الإدارة واتساب */}
         {isBanned ? (
@@ -1266,7 +1290,79 @@ const effectiveRoleTab: 'driver' | 'customer' =
             ) : null}
           </div>
         ) : null}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* تنبيه إيقاف الاشتراك الشهري للسائق المقبول */}
+        {isSubscriptionInactive ? (
+          <div className='px-3 py-2.5 sm:p-3.5 rounded-xl bg-amber-950/50 border border-amber-500/45 text-[11px] sm:text-xs text-amber-100 space-y-2 min-w-0'>
+            <div className='flex items-start gap-2 min-w-0'>
+              <ShieldAlert className='w-4 h-4 text-amber-400 shrink-0 mt-0.5' />
+              <div className='space-y-1 min-w-0 flex-1'>
+                <h3 className='text-xs sm:text-sm font-extrabold text-white leading-snug'>
+                  اشتراك السائق غير نشط حاليًا
+                </h3>
+                <p className='text-amber-200 leading-relaxed'>
+                  حسابك مقبول كسائق، ولكن تم إيقاف استقبال الطلبات مؤقتًا لحين
+                  دفع وتفعيل الاشتراك الشهري مع الإدارة.
+                </p>
+                {(Number(driverInfo?.subscription_fee || 0) > 0 ||
+                  driverInfo?.subscription_expires_at) && (
+                  <div className='flex flex-wrap items-center gap-3 pt-0.5 text-[10px] sm:text-[11px] text-amber-200/90 font-semibold'>
+                    {Number(driverInfo?.subscription_fee || 0) > 0 && (
+                      <span>
+                        قيمة الاشتراك:{' '}
+                        {Number(driverInfo?.subscription_fee).toLocaleString(
+                          'ar-EG',
+                        )}{' '}
+                        ج.م
+                      </span>
+                    )}
+                    {driverInfo?.subscription_expires_at && (
+                      <span>
+                        تاريخ الانتهاء:{' '}
+                        {new Date(
+                          driverInfo.subscription_expires_at,
+                        ).toLocaleDateString('ar-EG')}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
 
+            {!isAdminInspecting ? (
+              <div className='pt-0.5 flex flex-wrap items-center gap-2'>
+                <a
+                  href={adminWhatsappSubscriptionUrl}
+                  target='_blank'
+                  rel='noopener noreferrer'
+                  className='w-full sm:w-auto justify-center px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] sm:text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition whitespace-nowrap'
+                >
+                  <MessageCircle className='w-3.5 h-3.5 shrink-0' />
+                  <span>تواصل واتساب لدفع وتفعيل الاشتراك</span>
+                </a>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
         {/* ملف السائق المضغوط */}
         {driverInfo ? (
           <div className='px-3 py-2.5 sm:p-3 rounded-xl bg-emerald-950/30 border border-emerald-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] sm:text-xs min-w-0'>
@@ -1368,9 +1464,6 @@ const effectiveRoleTab: 'driver' | 'customer' =
           </button>
         </div>
 
-
-
-
         {/* تبديل شغل السواق / الطلبات كعميل */}
         {isApprovedDriver ? (
           <div className='grid grid-cols-2 gap-1.5 sm:inline-flex rounded-xl bg-slate-900/90 p-1 border border-slate-800 w-full sm:w-auto'>
@@ -1398,9 +1491,6 @@ const effectiveRoleTab: 'driver' | 'customer' =
             </button>
           </div>
         ) : null}
-
-
-
 
         {/* فلتر الفترة الزمنية */}
         <div className='flex items-center gap-1 overflow-x-auto pb-0.5 no-scrollbar'>
@@ -1534,10 +1624,10 @@ const effectiveRoleTab: 'driver' | 'customer' =
         const halfWindow = Math.floor(VISIBLE_PAGE_NUMBERS / 2);
         let windowStart = Math.max(1, activePage - halfWindow);
 
-      const windowEnd = Math.min(
-        totalPages,
-        windowStart + VISIBLE_PAGE_NUMBERS - 1,
-      );
+        const windowEnd = Math.min(
+          totalPages,
+          windowStart + VISIBLE_PAGE_NUMBERS - 1,
+        );
 
         windowStart = Math.max(1, windowEnd - VISIBLE_PAGE_NUMBERS + 1);
 
@@ -1545,11 +1635,11 @@ const effectiveRoleTab: 'driver' | 'customer' =
           { length: windowEnd - windowStart + 1 },
           (_, idx) => windowStart + idx,
         );
-// ==============
-// ==============
-// ==============
-// ==============
-// ==============
+        // ==============
+        // ==============
+        // ==============
+        // ==============
+        // ==============
         return (
           <section className='rounded-3xl glass-panel p-5 sm:p-6 border border-emerald-400/20 bg-gradient-to-b from-slate-950/90 via-slate-950/80 to-slate-900/85 shadow-2xl shadow-cyan-950/20 space-y-4'>
             <div className='flex flex-col gap-3 pb-3.5 border-b border-slate-800/80'>
