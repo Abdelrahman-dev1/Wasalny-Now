@@ -1,5 +1,5 @@
 'use client';
-
+import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -194,8 +194,15 @@ export default function Navbar() {
           className='flex items-center gap-1.5 sm:gap-2.5 group shrink-0 min-w-0'
           aria-label={SITE_CONFIG.name}
         >
-          <div className='w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-purple-600/90 via-sky-600/90 to-emerald-500/90 flex items-center justify-center shadow-md transition-transform duration-200 group-hover:scale-105'>
-            <Navigation className='w-4 h-4 sm:w-5 sm:h-5 text-slate-50' />
+          <div className='w-8 h-8 sm:w-10 sm:h-10 rounded-xl overflow-hidden shadow-md transition-transform duration-200 group-hover:scale-105 bg-slate-800/50 flex items-center justify-center'>
+            <Image
+              src='/logo.webp' // غير الاسم حسب اسم الصورة اللي هتحطها في مجلد public
+              alt={SITE_CONFIG.name}
+              width={40}
+              height={40}
+              className='w-full h-full object-cover'
+              priority // عشان اللوجو يحمل فوراً من غير تأخير
+            />
           </div>
           <span className='text-xs sm:text-lg font-extrabold tracking-tight bg-gradient-to-r from-slate-100 via-sky-100 to-purple-200 bg-clip-text text-transparent whitespace-nowrap'>
             {SITE_CONFIG.name}

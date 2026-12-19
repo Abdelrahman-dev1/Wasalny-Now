@@ -132,6 +132,56 @@ function toWhatsAppEgyptPhone(rawPhone?: string | null): string | null {
 // =======================
 // =======================
 // =======================
+// =======================
+// =======================
+// =======================
+// =======================
+async function emitOfferUpdated(
+  targetRideId: string,
+  targetDriverId?: string | null,
+) {
+  const supabase = createClient();
+  const ch = supabase.channel(`order-live-${targetRideId}`);
+
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (!settled) {
+        settled = true;
+        resolve();
+      }
+    };
+
+    const timer = setTimeout(finish, 1500);
+    ch.subscribe((status) => {
+      if (
+        status === 'SUBSCRIBED' ||
+        status === 'CHANNEL_ERROR' ||
+        status === 'TIMED_OUT'
+      ) {
+        clearTimeout(timer);
+        finish();
+      }
+    });
+  });
+
+  await ch.send({
+    type: 'broadcast',
+    event: 'offer_updated',
+    payload: {
+      rideId: targetRideId,
+      driverId: targetDriverId ?? null,
+      at: Date.now(),
+    },
+  });
+
+  void supabase.removeChannel(ch);
+}
+// =======================
+// =======================
+// =======================
+// =======================
+// =======================
 export default function DriverLiveDispatch({
   driverId,
   villageId,
@@ -698,6 +748,10 @@ export default function DriverLiveDispatch({
         'broadcast',
         { event: 'ride_cancelled_before_accept' },
         ({ payload }) => {
+          console.log(
+            '[driver-broadcast] ride_cancelled_before_accept:',
+            payload,
+          );
           handlePreAcceptCancelled(
             (payload || {}) as {
               rideId?: string;
@@ -709,7 +763,18 @@ export default function DriverLiveDispatch({
           );
         },
       )
-      .subscribe();
+      .on('broadcast', { event: 'offer_updated' }, ({ payload }) => {
+        console.log('[driver-broadcast] offer_updated:', payload);
+        void loadDispatchData(true);
+      })
+      .subscribe((status, err) => {
+        console.log(
+          '[driver-broadcast] status:',
+          targetChannelName,
+          status,
+          err ?? '',
+        );
+      });
 
     return () => {
       void supabase.removeChannel(broadcastChannel);
@@ -771,7 +836,6 @@ export default function DriverLiveDispatch({
   // ==================
   // ==================
   // ==================
-  // ==================
   async function handleAcceptRide(
     rideId: string,
     agreedPrice: number | null = null,
@@ -798,15 +862,12 @@ export default function DriverLiveDispatch({
       }
 
       const supabase = createClient();
+
       const { data, error } = await supabase.rpc('accept_ride', {
         p_ride_id: rideId,
         p_driver_id: driverId,
         p_agreed_price_egp: agreedPrice,
       });
-
-      if (error) {
-        console.error('accept_ride RPC error:', error);
-      }
 
       const result = data as { ok?: boolean; message?: string } | null;
 
@@ -826,11 +887,7 @@ export default function DriverLiveDispatch({
           .update(updatePayload)
           .eq('id', rideId)
           .eq('status', 'open')
-          .select('id');
-
-        if (directErr) {
-          console.error('rides direct update error:', directErr);
-        }
+          .select('id, status, driver_id');
 
         if (directErr || !updatedRows || updatedRows.length === 0) {
           const reason =
@@ -844,11 +901,25 @@ export default function DriverLiveDispatch({
         }
       }
 
-      await supabase
+      const { error: offerErr } = await supabase
         .from('ride_offers')
         .update({ status: 'accepted', last_actor: 'driver' })
         .eq('ride_id', rideId)
-        .eq('driver_id', driverId);
+        .eq('driver_id', driverId)
+        .select('id, status');
+
+      if (!offerErr) {
+        void emitOfferUpdated(rideId, driverId);
+      }
+
+      // إشعار العميل لحظياً على تليجرام (السيرفر سيجلب بيانات السائق والرحلة كاملة تلقائياً)
+      void fetch('/api/notify-accepted', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rideId }),
+      }).catch((err) => {
+        console.error('[notify-accepted] fetch error:', err);
+      });
 
       setErrorMessage(null);
       setStatusMessage(result?.message || 'تم حجز الطلب بنجاح.');
@@ -875,8 +946,6 @@ export default function DriverLiveDispatch({
       setBusyRideId(null);
     }
   }
-  // ==================
-  // ==================
   // ==================
   // ==================
   // ==================
@@ -983,6 +1052,7 @@ export default function DriverLiveDispatch({
 
     setStatusMessage('تم سحب عرض التفاوض.');
     void loadDispatchData(true);
+    void emitOfferUpdated(rideId, driverId);
   }
 
   async function handleRejectCounter(offerId: string, rideId: string) {
@@ -1014,6 +1084,7 @@ export default function DriverLiveDispatch({
 
     setStatusMessage('تم رفض سعر الفصال وإبلاغ العميل.');
     void loadDispatchData(true);
+    void emitOfferUpdated(rideId, driverId);
   }
 
   async function handleMarkArrived() {
@@ -1046,6 +1117,9 @@ export default function DriverLiveDispatch({
 
     setStatusMessage('تم إرسال تنبيه للعميل: أنا وصلت عندك بره.');
     void loadDispatchData(true);
+    if (activeRide?.id) {
+      void emitOfferUpdated(activeRide.id, driverId);
+    }
   }
   // ================
   // ================

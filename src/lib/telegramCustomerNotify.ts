@@ -13,11 +13,15 @@ function getAdminSupabase() {
   });
 }
 
+const DEFAULT_APP_URL = "https://wasalny-now.vercel.app";
+
 function getAppBaseUrl(): string {
   const explicit =
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
     process.env.NEXT_PUBLIC_APP_URL?.trim() ||
     process.env.APP_URL?.trim() ||
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL.trim()}` : "");
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL.trim()}` : "") ||
+    DEFAULT_APP_URL;
 
   return explicit.replace(/\/+$/, "");
 }
@@ -41,6 +45,20 @@ function escapeHtml(value: unknown): string {
     .replace(/"/g, "&quot;");
 }
 
+function formatCurrencyEgp(value: unknown): string {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) return "";
+  return `${num} جنيه`;
+}
+
+function formatRideType(value: unknown): string {
+  const raw = String(value || "").trim().toLowerCase();
+  if (raw === "parcel") return "توصيل طرد";
+  if (raw === "ride") return "مشوار";
+  if (raw === "errand") return "مهمة / مشوار خاص";
+  return raw ? cleanText(raw, "") : "";
+}
+
 export interface NotifyCustomerRideAcceptedParams {
   rideId: string;
   driverName?: string | null;
@@ -54,34 +72,47 @@ export async function notifyCustomerRideAccepted(
   const { rideId, driverName, driverPhone, vehicleType } = params;
 
   if (!rideId) {
+    console.warn("[notify-accepted] missing_ride_id");
     return { ok: false, reason: "missing_ride_id" };
   }
 
   const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
   if (!botToken) {
+    console.warn("[notify-accepted] missing_bot_token");
     return { ok: false, skipped: true, reason: "missing_bot_token" };
   }
 
   const supabase = getAdminSupabase();
 
-  // 1. جلب بيانات الرحلة والتأكد من عدم إرسال إشعار القبول مسبقاً
+  // 1. جلب بيانات الرحلة بالكامل (لتفادي أي خطأ بسبب أسماء أعمدة اختيارية)
   const { data: ride, error: rideErr } = await supabase
     .from("rides")
-    .select(
-      "id, customer_id, tracking_code, pickup_address, dropoff_address, scheduled_for, security_code, customer_tg_accepted_sent_at",
-    )
+    .select("*")
     .eq("id", rideId)
     .maybeSingle();
 
   if (rideErr || !ride) {
+    console.error("[notify-accepted] ride lookup failed:", {
+      rideId,
+      rideErr,
+    });
     return { ok: false, reason: "ride_not_found" };
   }
 
-  if (ride.customer_tg_accepted_sent_at) {
+  const rideRow = ride as Record<string, unknown>;
+
+  if (rideRow.customer_tg_accepted_sent_at) {
+    console.log("[notify-accepted] already_sent:", {
+      rideId,
+      sentAt: rideRow.customer_tg_accepted_sent_at,
+    });
     return { ok: true, skipped: true, reason: "already_sent" };
   }
 
-  if (!ride.customer_id) {
+  const customerId =
+    typeof rideRow.customer_id === "string" ? rideRow.customer_id : null;
+  if (!customerId) {
+    console.warn("[notify-accepted] missing_customer_id:", { rideId });
     return { ok: false, skipped: true, reason: "missing_customer_id" };
   }
 
@@ -89,57 +120,108 @@ export async function notifyCustomerRideAccepted(
   const { data: customer, error: customerErr } = await supabase
     .from("profiles")
     .select("id, full_name, telegram_chat_id")
-    .eq("id", ride.customer_id)
+    .eq("id", customerId)
     .maybeSingle();
 
   if (customerErr || !customer?.telegram_chat_id) {
+    console.warn("[notify-accepted] customer_not_linked:", {
+      rideId,
+      customerId,
+      customerErr,
+      hasChatId: Boolean(customer?.telegram_chat_id),
+    });
     return { ok: false, skipped: true, reason: "customer_not_linked" };
   }
 
-  // 3. قفل إرسال مبدئي لمنع إرسال الرسالة مرتين في نفس اللحظة (Race Condition Guard)
+  // 3. جلب بيانات السائق تلقائياً من السيرفر إن لم تكن مرسلة من الواجهة
+  let resolvedDriverName = driverName ? cleanText(driverName, "") : "";
+  let resolvedDriverPhone = driverPhone ? String(driverPhone).trim() : "";
+  let resolvedVehicleType = vehicleType ? cleanText(vehicleType, "") : "";
+
+  const driverId =
+    typeof rideRow.driver_id === "string" ? rideRow.driver_id : null;
+
+  if (
+    driverId &&
+    (!resolvedDriverName || !resolvedDriverPhone || !resolvedVehicleType)
+  ) {
+    const { data: driverProfile } = await supabase
+      .from("profiles")
+      .select("full_name, phone, vehicle_type")
+      .eq("id", driverId)
+      .maybeSingle();
+
+    if (driverProfile) {
+      const dp = driverProfile as Record<string, unknown>;
+      if (!resolvedDriverName && dp.full_name) {
+        resolvedDriverName = cleanText(dp.full_name, "");
+      }
+      if (!resolvedDriverPhone && dp.phone) {
+        resolvedDriverPhone = String(dp.phone).trim();
+      }
+      if (!resolvedVehicleType && dp.vehicle_type) {
+        resolvedVehicleType = cleanText(dp.vehicle_type, "");
+      }
+    }
+  }
+
+  // 4. قفل إرسال مبدئي لمنع إرسال الرسالة مرتين في نفس اللحظة (Race Condition Guard)
   const sentTimestamp = new Date().toISOString();
   const { data: lockedRide, error: lockErr } = await supabase
     .from("rides")
     .update({ customer_tg_accepted_sent_at: sentTimestamp })
-    .eq("id", ride.id)
+    .eq("id", String(rideRow.id))
     .is("customer_tg_accepted_sent_at", null)
     .select("id")
     .maybeSingle();
 
   if (lockErr || !lockedRide) {
+    console.warn("[notify-accepted] already_locked_or_sent:", {
+      rideId: String(rideRow.id),
+      lockErr,
+      lockedRide,
+    });
     return { ok: true, skipped: true, reason: "already_locked_or_sent" };
   }
 
-  // 4. تجهيز رسالة القبول المختصرة والواضحة
-  const baseUrl = getAppBaseUrl();
-  const orderUrl = baseUrl ? `${baseUrl}/orders/${ride.id}` : "";
-  const pickupClean = cleanText(ride.pickup_address, "نقطة البداية");
-  const dropoffClean = cleanText(ride.dropoff_address, "نقطة النهاية");
-  const codeClean = ride.tracking_code ? String(ride.tracking_code) : "—";
-  const driverClean = driverName ? cleanText(driverName, "سائق معتمد") : "";
-  const vehicleClean = vehicleType ? cleanText(vehicleType, "") : "";
-  const phoneClean = driverPhone ? String(driverPhone).trim() : "";
+  // 5. تجهيز رسالة القبول المنظمة والرابط المباشر لصفحة الرحلة
+  const baseUrl = getAppBaseUrl() || "http://localhost:3000";
+  const orderUrl = `${baseUrl}/orders/${String(rideRow.id)}`;
+
+  const pickupClean = cleanText(rideRow.pickup_address, "نقطة البداية");
+  const dropoffClean = cleanText(rideRow.dropoff_address, "نقطة النهاية");
+  const codeClean = rideRow.tracking_code ? String(rideRow.tracking_code) : "—";
+  const rideTypeLabel = formatRideType(rideRow.ride_type);
+
+  const priceLabel =
+    formatCurrencyEgp(rideRow.final_price_egp) ||
+    formatCurrencyEgp(rideRow.agreed_price_egp) ||
+    formatCurrencyEgp(rideRow.offered_price_egp) ||
+    formatCurrencyEgp(rideRow.estimated_price_egp);
+
+  const notesClean = rideRow.notes ? cleanText(rideRow.notes, "") : "";
+  const securityCode =
+    typeof rideRow.security_code === "string" ||
+      typeof rideRow.security_code === "number"
+      ? String(rideRow.security_code).trim()
+      : "";
 
   const lines: string[] = [
-    "🚖 <b>تم قبول طلبك على Wasalny-Now!</b>",
+    "🚖 <b>تم قبول طلبك بنجاح على Wasalny-Now!</b>",
+    "━━━━━━━━━━━━━━━━━━━━",
+    `🆔 <b>كود الرحلة:</b> <code>${escapeHtml(codeClean)}</code>`,
+    ...(rideTypeLabel ? [`📦 <b>نوع الطلب:</b> ${escapeHtml(rideTypeLabel)}`] : []),
+    ...(priceLabel
+      ? [`💰 <b>السعر المتفق عليه:</b> <b>${escapeHtml(priceLabel)}</b>`]
+      : []),
     "",
-    `• <b>كود الرحلة:</b> <code>${escapeHtml(codeClean)}</code>`,
-    `• <b>من:</b> ${escapeHtml(pickupClean)}`,
-    `• <b>إلى:</b> ${escapeHtml(dropoffClean)}`,
+    "📍 <b>تفاصيل المسار</b>",
+    `🟢 <b>من:</b> ${escapeHtml(pickupClean)}`,
+    `🔴 <b>إلى:</b> ${escapeHtml(dropoffClean)}`,
   ];
 
-  if (driverClean) {
-    lines.push(
-      `• <b>السائق:</b> ${escapeHtml(driverClean)}${vehicleClean ? ` (${escapeHtml(vehicleClean)})` : ""}`,
-    );
-  }
-
-  if (phoneClean) {
-    lines.push(`• <b>هاتف السائق:</b> <code>${escapeHtml(phoneClean)}</code>`);
-  }
-
-  if (ride.scheduled_for) {
-    const formattedDate = new Date(String(ride.scheduled_for)).toLocaleString(
+  if (rideRow.scheduled_for) {
+    const formattedDate = new Date(String(rideRow.scheduled_for)).toLocaleString(
       "ar-EG",
       {
         day: "numeric",
@@ -148,22 +230,42 @@ export async function notifyCustomerRideAccepted(
         minute: "2-digit",
       },
     );
-    lines.push(`• <b>موعد الحجز المسبق:</b> ${escapeHtml(formattedDate)}`);
+    lines.push(`🗓️ <b>موعد الحجز المسبق:</b> ${escapeHtml(formattedDate)}`);
   }
 
-  if (ride.security_code) {
+  if (resolvedDriverName || resolvedVehicleType || resolvedDriverPhone) {
+    lines.push("", "🧑‍✈️ <b>بيانات السائق</b>");
+    if (resolvedDriverName) {
+      lines.push(`• <b>الاسم:</b> ${escapeHtml(resolvedDriverName)}`);
+    }
+    if (resolvedVehicleType) {
+      lines.push(`• <b>الوسيلة:</b> ${escapeHtml(resolvedVehicleType)}`);
+    }
+    if (resolvedDriverPhone) {
+      lines.push(`• <b>الهاتف:</b> <code>${escapeHtml(resolvedDriverPhone)}</code>`);
+    }
+  }
+
+  if (notesClean) {
+    lines.push("", `📝 <b>ملاحظات:</b> ${escapeHtml(notesClean)}`);
+  }
+
+  lines.push("");
+  if (securityCode) {
     lines.push(
-      `• <b>كود الأمان (4 أرقام):</b> <code>${escapeHtml(String(ride.security_code))}</code> — احتفظ به وأعطه للسائق عند إنهاء الرحلة.`,
+      `🔐 <b>كود الأمان:</b> <code>${escapeHtml(securityCode)}</code> — سلمه للسائق عند إنهاء الرحلة.`,
     );
   } else {
     lines.push(
-      "• <b>كود الأمان:</b> احتفظ بكود الأمان المكون من 4 أرقام في صفحة الرحلة وأعطه للسائق عند إنهاء الرحلة.",
+      "🔐 <b>كود الأمان:</b> راجع الكود المكون من 4 أرقام داخل صفحة الرحلة وأعطه للسائق عند الإنهاء.",
     );
   }
 
-  if (orderUrl) {
-    lines.push("", `🔗 <a href="${escapeHtml(orderUrl)}">فتح صفحة متابعة الرحلة</a>`);
-  }
+  lines.push(
+    "",
+    `🔗 <a href="${escapeHtml(orderUrl)}">فتح صفحة متابعة الرحلة الآن</a>`,
+    `<code>${escapeHtml(orderUrl)}</code>`,
+  );
 
   const messageText = lines.join("\n");
 
@@ -182,15 +284,34 @@ export async function notifyCustomerRideAccepted(
   );
 
   if (!tgRes.ok) {
-    // فك القفل لو تليجرام رجع خطأ عشان نقدر نحاول تاني لاحقاً
-    await supabase
+    const tgBody = await tgRes.text().catch(() => "");
+    console.error("[notify-accepted] telegram sendMessage failed:", {
+      rideId: String(rideRow.id),
+      chatId: customer.telegram_chat_id,
+      status: tgRes.status,
+      body: tgBody,
+    });
+
+    const { error: unlockErr } = await supabase
       .from("rides")
       .update({ customer_tg_accepted_sent_at: null })
-      .eq("id", ride.id)
+      .eq("id", String(rideRow.id))
       .eq("customer_tg_accepted_sent_at", sentTimestamp);
+
+    if (unlockErr) {
+      console.error("[notify-accepted] unlock failed:", {
+        rideId: String(rideRow.id),
+        unlockErr,
+      });
+    }
 
     return { ok: false, reason: "telegram_api_failed" };
   }
+
+  console.log("[notify-accepted] sent successfully:", {
+    rideId: String(rideRow.id),
+    chatId: customer.telegram_chat_id,
+  });
 
   return { ok: true };
 }
@@ -199,11 +320,13 @@ export async function notifyCustomerRideReminder(
   rideId: string,
 ): Promise<{ ok: boolean; skipped?: boolean; reason?: string }> {
   if (!rideId) {
+    console.warn("[notify-reminder] missing_ride_id");
     return { ok: false, reason: "missing_ride_id" };
   }
 
   const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
   if (!botToken) {
+    console.warn("[notify-reminder] missing_bot_token");
     return { ok: false, skipped: true, reason: "missing_bot_token" };
   }
 
@@ -219,6 +342,7 @@ export async function notifyCustomerRideReminder(
     .maybeSingle();
 
   if (rideErr || !ride) {
+    console.error("[notify-reminder] ride lookup failed:", { rideId, rideErr });
     return { ok: false, reason: "ride_not_found" };
   }
 
@@ -260,6 +384,11 @@ export async function notifyCustomerRideReminder(
     .maybeSingle();
 
   if (customerErr || !customer?.telegram_chat_id) {
+    console.warn("[notify-reminder] customer_not_linked:", {
+      rideId,
+      customerId: ride.customer_id,
+      customerErr,
+    });
     return { ok: true, skipped: true, reason: "customer_not_linked" };
   }
 
@@ -274,12 +403,17 @@ export async function notifyCustomerRideReminder(
     .maybeSingle();
 
   if (lockErr || !lockedRide) {
+    console.warn("[notify-reminder] already_locked_or_sent:", {
+      rideId: ride.id,
+      lockErr,
+      lockedRide,
+    });
     return { ok: true, skipped: true, reason: "already_locked_or_sent" };
   }
 
-  // 4. تجهيز رسالة التذكير المختصرة
-  const baseUrl = getAppBaseUrl();
-  const orderUrl = baseUrl ? `${baseUrl}/orders/${ride.id}` : "";
+  // 4. تجهيز رسالة التذكير المنظمة
+  const baseUrl = getAppBaseUrl() || "http://localhost:3000";
+  const orderUrl = `${baseUrl}/orders/${ride.id}`;
   const pickupClean = cleanText(ride.pickup_address, "نقطة البداية");
   const dropoffClean = cleanText(ride.dropoff_address, "نقطة النهاية");
   const codeClean = ride.tracking_code ? String(ride.tracking_code) : "—";
@@ -292,16 +426,17 @@ export async function notifyCustomerRideReminder(
 
   const lines: string[] = [
     "⏰ <b>تذكير بموعد رحلتك المجدولة على Wasalny-Now</b>",
+    "━━━━━━━━━━━━━━━━━━━━",
+    `🗓️ <b>الموعد:</b> ${escapeHtml(formattedTime)}`,
+    `🆔 <b>كود الرحلة:</b> <code>${escapeHtml(codeClean)}</code>`,
     "",
-    `• <b>الموعد:</b> ${escapeHtml(formattedTime)}`,
-    `• <b>كود الرحلة:</b> <code>${escapeHtml(codeClean)}</code>`,
-    `• <b>من:</b> ${escapeHtml(pickupClean)}`,
-    `• <b>إلى:</b> ${escapeHtml(dropoffClean)}`,
+    "📍 <b>تفاصيل المسار</b>",
+    `🟢 <b>من:</b> ${escapeHtml(pickupClean)}`,
+    `🔴 <b>إلى:</b> ${escapeHtml(dropoffClean)}`,
+    "",
+    `🔗 <a href="${escapeHtml(orderUrl)}">فتح صفحة متابعة الرحلة الآن</a>`,
+    `<code>${escapeHtml(orderUrl)}</code>`,
   ];
-
-  if (orderUrl) {
-    lines.push("", `🔗 <a href="${escapeHtml(orderUrl)}">فتح صفحة متابعة الرحلة</a>`);
-  }
 
   const tgRes = await fetch(
     `https://api.telegram.org/bot${botToken}/sendMessage`,
@@ -318,14 +453,34 @@ export async function notifyCustomerRideReminder(
   );
 
   if (!tgRes.ok) {
-    await supabase
+    const tgBody = await tgRes.text().catch(() => "");
+    console.error("[notify-reminder] telegram sendMessage failed:", {
+      rideId: ride.id,
+      chatId: customer.telegram_chat_id,
+      status: tgRes.status,
+      body: tgBody,
+    });
+
+    const { error: unlockErr } = await supabase
       .from("rides")
       .update({ customer_tg_reminder_sent_at: null })
       .eq("id", ride.id)
       .eq("customer_tg_reminder_sent_at", reminderTimestamp);
 
+    if (unlockErr) {
+      console.error("[notify-reminder] unlock failed:", {
+        rideId: ride.id,
+        unlockErr,
+      });
+    }
+
     return { ok: false, reason: "telegram_api_failed" };
   }
+
+  console.log("[notify-reminder] sent successfully:", {
+    rideId: ride.id,
+    chatId: customer.telegram_chat_id,
+  });
 
   return { ok: true };
 }

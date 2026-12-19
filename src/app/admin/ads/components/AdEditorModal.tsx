@@ -13,6 +13,8 @@ import {
   Globe,
   Phone,
   MessageCircle,
+  ChevronRight,
+  ChevronLeft,
 } from 'lucide-react';
 import type {
   AdCampaignRow,
@@ -49,6 +51,7 @@ export interface AdEditorSubmitPayload {
   timeWindowEnabled: boolean;
   startTimeStr: string;
   endTimeStr: string;
+  displayOrder?: number;
   startsAtIso: string;
   endsAtIso: string;
   totalAmount: number;
@@ -124,7 +127,15 @@ export default function AdEditorModal({
   const [locationType, setLocationType] =
     useState<AdLocationType>('village_address');
   const [addressDetails, setAddressDetails] = useState('');
+  // ========
+  // ========
 
+  const [displayOrder, setDisplayOrder] = useState<number>(
+    editingRecord?.campaign?.display_order ?? 100,
+  );
+  // ========
+  // ========
+  // ========
   const [planTier, setPlanTier] = useState<AdPlanTier>('vip');
   const [durationType, setDurationType] = useState<AdDurationType>('monthly');
   const [durationDays, setDurationDays] = useState<number>(30);
@@ -179,6 +190,14 @@ export default function AdEditorModal({
 
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // =========
+  // =========
+  // =========
+  // =========
+  // =========
+  // =========
+  // =========
+  // =========
 
   useEffect(() => {
     if (!isOpen) return;
@@ -217,6 +236,7 @@ export default function AdEditorModal({
       setAdminNotes(sub.admin_notes || '');
 
       if (campaign) {
+        setDisplayOrder(campaign.display_order ?? 100);
         setTitle(campaign.title || '');
         setPromoBadge(campaign.promo_badge || '');
         setHookBody(campaign.hook_body || '');
@@ -245,7 +265,7 @@ export default function AdEditorModal({
       const days = 30;
       const end = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
       const reminder = new Date(end.getTime() - 24 * 60 * 60 * 1000);
-
+setDisplayOrder(100);
       setMerchantName('');
       setStoreName('');
       setPhone('');
@@ -294,7 +314,14 @@ export default function AdEditorModal({
       setIsArchived(false);
     }
   }, [isOpen, editingRecord]);
-
+  // =========
+  // =========
+  // =========
+  // =========
+  // =========
+  // =========
+  // =========
+  // =========
   if (!isOpen) return null;
 
   const planCfg = AD_PLAN_CONFIG[planTier] || AD_PLAN_CONFIG.standard;
@@ -342,54 +369,18 @@ export default function AdEditorModal({
       return [...prev, p];
     });
   };
+  // ==========
+  // ==========
+  // ==========
+  // ==========
 
-  const handleFileUpload = async (filesList: FileList | null) => {
-    if (!filesList || filesList.length === 0) return;
-    if (images.length >= planCfg.maxImages) {
-      setErrorMsg(
-        `الحد الأقصى للصور في ${planCfg.labelAr} هو ${planCfg.maxImages} صور.`,
-      );
-      return;
-    }
-
-    setErrorMsg(null);
-    setUploadingImage(true);
-    try {
-      const remainingSlots = planCfg.maxImages - images.length;
-      const filesToUpload = Array.from(filesList).slice(0, remainingSlots);
-
-      for (const file of filesToUpload) {
-        const fd = new FormData();
-        fd.append('file', file);
-
-        const res = await fetch('/api/ads-media', {
-          method: 'POST',
-          body: fd,
-        });
-        const data = await res.json();
-        if (!res.ok || !data?.ok || !data?.image) {
-          throw new Error(data?.error || 'فشل رفع الصورة');
-        }
-        setImages((prev) => [...prev, data.image as CloudinaryAdImage]);
-      }
-    } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'خطأ أثناء رفع الصورة');
-    } finally {
-      setUploadingImage(false);
-    }
-  };
-
-  const handleRemoveImage = (idx: number) => {
-    const target = images[idx];
-    if (target?.public_id) {
-      setRemovedPublicIds((prev) =>
-        prev.includes(target.public_id) ? prev : [...prev, target.public_id],
-      );
-    }
-    setImages((prev) => prev.filter((_, i) => i !== idx));
-    setPreviewImgIdx(0);
-  };
-
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
   const handleFormSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (
@@ -420,6 +411,7 @@ export default function AdEditorModal({
 
       await onSubmit({
         subId: editingRecord?.sub.id,
+        displayOrder: Number(displayOrder) || 100,
         campaignId: editingRecord?.campaign?.id,
         merchantName: merchantName.trim(),
         storeName: storeName.trim(),
@@ -475,7 +467,15 @@ export default function AdEditorModal({
       setSubmitting(false);
     }
   };
-
+  // =================
+  // =================
+  // =================
+  // =================
+  // =================
+  // =================
+  // =================
+  // =================
+  // =================
   // معاينة مباشرة لشكل المكون
   const previewCampaignObj: AdCampaignRow = {
     id: editingRecord?.campaign?.id || 'preview',
@@ -487,6 +487,7 @@ export default function AdEditorModal({
     contact_whatsapp: contactWhatsapp || whatsappPhone || phone || null,
     whatsapp_preset_prefix: whatsappPresetPrefix,
     placements,
+    display_order: Number(displayOrder) || 100,
     priority_weight: planCfg.defaultPriority,
     slide_duration_sec: slideDurationSec,
     allow_comments: allowComments,
@@ -547,7 +548,137 @@ export default function AdEditorModal({
     previewSubObj,
   );
   const currentPreviewImg = images[previewImgIdx] || images[0] || null;
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // ==========
+  const handleFileUpload = async (filesList: FileList | null) => {
+    if (!filesList || filesList.length === 0) return;
+    if (images.length >= planCfg.maxImages) {
+      setErrorMsg(
+        `الحد الأقصى للصور في ${planCfg.labelAr} هو ${planCfg.maxImages} صور.`,
+      );
+      return;
+    }
 
+    const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+    const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
+    if (!cloudName || !uploadPreset) {
+      setErrorMsg('إعدادات Cloudinary غير مكتملة.');
+      return;
+    }
+
+    setErrorMsg(null);
+    setUploadingImage(true);
+    try {
+      const remainingSlots = planCfg.maxImages - images.length;
+      const filesToUpload = Array.from(filesList).slice(0, remainingSlots);
+
+      for (const file of filesToUpload) {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('upload_preset', uploadPreset);
+
+        const res = await fetch(
+          `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
+          { method: 'POST', body: fd },
+        );
+        const data = await res.json();
+        if (!res.ok || !data?.secure_url || !data?.public_id) {
+          throw new Error(data?.error?.message || 'فشل رفع الصورة');
+        }
+
+        const nextImage: CloudinaryAdImage = {
+          url: data.secure_url,
+          public_id: data.public_id,
+        };
+        setImages((prev) => [...prev, nextImage]);
+      }
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'خطأ أثناء رفع الصورة');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+  // ==========
+  // ==========
+  const handleRemoveImage = (idx: number) => {
+    const target = images[idx];
+    if (target?.public_id) {
+      setRemovedPublicIds((prev) =>
+        prev.includes(target.public_id) ? prev : [...prev, target.public_id],
+      );
+    }
+    setImages((prev) => prev.filter((_, i) => i !== idx));
+    setPreviewImgIdx(0);
+  };
+  // =============
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // تحويل أي صورة إلى رئيسية (نقلها لـ index 0)
+  const handleSetMainImage = (idx: number) => {
+    if (idx <= 0 || idx >= images.length) return;
+    setImages((prev) => {
+      const next = [...prev];
+      const [picked] = next.splice(idx, 1);
+      next.unshift(picked);
+      return next;
+    });
+    setPreviewImgIdx(0);
+  };
+
+  // تحريك صورة يمين/شمال في الترتيب
+  const handleMoveImage = (idx: number, direction: 'prev' | 'next') => {
+    const targetIdx = direction === 'prev' ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= images.length) return;
+
+    setImages((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(idx, 1);
+      next.splice(targetIdx, 0, moved);
+      return next;
+    });
+
+    setPreviewImgIdx((prev) => {
+      if (prev === idx) return targetIdx;
+      if (prev === targetIdx) return idx;
+      return prev;
+    });
+  };
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
+  // =======================================
   return (
     <div className='fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-start justify-center p-3 sm:p-5 overflow-y-auto'>
       <div
@@ -637,16 +768,20 @@ export default function AdEditorModal({
                     <option value='online'>أونلاين فقط</option>
                   </select>
 
-                  <input
-                    type='text'
+                  <textarea
+                    rows={1}
                     value={addressDetails}
-                    onChange={(e) => setAddressDetails(e.target.value)}
+                    onChange={(e) => {
+                      setAddressDetails(e.target.value);
+                      e.currentTarget.style.height = 'auto';
+                      e.currentTarget.style.height = `${e.currentTarget.scrollHeight}px`;
+                    }}
                     placeholder={
                       locationType === 'online'
                         ? 'مثال: توصيل داخل القرى أونلاين'
                         : 'مثال: شارع المركز أمام المسجد'
                     }
-                    className='sm:col-span-2 px-3 py-2 rounded-xl bg-slate-900 border border-white/10 text-xs text-white'
+                    className='sm:col-span-2 w-full min-h-[38px] max-h-32 px-3 py-2 rounded-xl bg-slate-900 border border-white/10 text-xs text-white leading-relaxed resize-none overflow-y-auto focus:outline-none focus:border-emerald-500/50'
                   />
                 </div>
               </div>
@@ -793,6 +928,10 @@ export default function AdEditorModal({
                   ) : null}
                 </div>
               </div>
+              {/* ============= */}
+              {/* ============= */}
+              {/* ============= */}
+              {/* ============= */}
 
               {/* 3. الحسابات والتذكير عبر الكرون وبوت التيلجرام الجديد */}
               <div className='rounded-2xl bg-slate-950/50 border border-white/10 p-4 space-y-3'>
@@ -885,7 +1024,12 @@ export default function AdEditorModal({
                   ) : null}
                 </div>
               </div>
-
+              {/* ============= */}
+              {/* ============= */}
+              {/* ============= */}
+              {/* ============= */}
+              {/* ============= */}
+              {/* ============= */}
               {/* 4. محتوى الإعلان والصفحات والصور */}
               <div className='rounded-2xl bg-slate-950/50 border border-white/10 p-4 space-y-3'>
                 <h3 className='text-xs sm:text-sm font-extrabold text-emerald-200'>
@@ -939,6 +1083,18 @@ export default function AdEditorModal({
                       <span className='px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-extrabold'>
                         {slideDurationSec} ث
                       </span>
+                      {/* ============= */}
+                      {/* ============= */}
+                      {/* ============= */}
+                      {/* ============= */}
+
+                      {/* ============= */}
+                      {/* ============= */}
+                      {/* ============= */}
+                      {/* ============= */}
+                      {/* ============= */}
+                      {/* ============= */}
+                      {/* ============= */}
                     </div>
 
                     <input
@@ -963,6 +1119,38 @@ export default function AdEditorModal({
                   placeholder='مقدمة رسالة الواتساب الجاهزة...'
                   className='w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/10 text-xs text-white'
                 />
+                {/* ========== */}
+                {/* ========== */}
+                {/* ========== */}
+                {/* ========== */}
+
+                {/* ترتيب ظهور الإعلان */}
+                <div className='space-y-1.5 pt-1'>
+                  <label
+                    htmlFor='display-order-input'
+                    className='text-[11px] font-bold text-slate-300 block'
+                  >
+                    ترتيب ظهور الإعلان (الرقم الأصغر يظهر أولًا — الافتراضي
+                    100):
+                  </label>
+                  <input
+                    id='display-order-input'
+                    type='number'
+                    min={1}
+                    value={displayOrder}
+                    onChange={(e) =>
+                      setDisplayOrder(
+                        Math.max(1, Number(e.target.value) || 100),
+                      )
+                    }
+                    className='w-full sm:w-52 px-3 py-2 rounded-xl bg-slate-900 border border-white/10 text-xs text-white tabular-nums focus:outline-none focus:border-emerald-500/50'
+                  />
+                </div>
+                {/* ========== */}
+                {/* ========== */}
+                {/* ========== */}
+                {/* ========== */}
+                {/* ========== */}
 
                 {/* الصفحات المختارة */}
                 <div className='space-y-1.5'>
@@ -989,7 +1177,11 @@ export default function AdEditorModal({
                     })}
                   </div>
                 </div>
-
+                {/* ========== */}
+                {/* ========== */}
+                {/* ========== */}
+                {/* ========== */}
+                {/* ========== */}
                 {/* خيارات الكومنتات والتفاعل والإيقاف/الأرشفة */}
                 <div className='flex flex-wrap gap-4 pt-1 text-xs text-slate-200'>
                   <label className='inline-flex items-center gap-1.5 cursor-pointer'>
@@ -1025,16 +1217,31 @@ export default function AdEditorModal({
                     <span>نقل للأرشيف</span>
                   </label>
                 </div>
+                {/* ===================== */}
+                {/* ===================== */}
+                {/* ===================== */}
+                {/* ===================== */}
+                {/* ===================== */}
+                {/* ===================== */}
+                {/* ===================== */}
 
                 {/* رفع وحذف الصور عبر Cloudinary */}
                 <div className='space-y-2.5 pt-2 border-t border-white/[0.06]'>
                   <div className='flex items-center justify-between gap-2'>
-                    <label className='inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/35 text-xs font-bold text-emerald-200 cursor-pointer'>
-                      <UploadCloud className='w-4 h-4' />
+                    <label
+                      className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-bold transition ${
+                        uploadingImage || images.length >= planCfg.maxImages
+                          ? 'bg-slate-800/60 border-white/10 text-slate-500 cursor-not-allowed opacity-70'
+                          : 'bg-emerald-600/20 hover:bg-emerald-600/30 border-emerald-500/35 text-emerald-200 cursor-pointer'
+                      }`}
+                    >
+                      <UploadCloud className='w-4 h-4 shrink-0' />
                       <span>
                         {uploadingImage
                           ? 'جاري الرفع والضغط...'
-                          : 'رفع صور للمنتج'}
+                          : images.length >= planCfg.maxImages
+                            ? 'اكتمل الحد الأقصى'
+                            : 'رفع صور للمنتج'}
                       </span>
                       <input
                         type='file'
@@ -1043,43 +1250,132 @@ export default function AdEditorModal({
                         disabled={
                           uploadingImage || images.length >= planCfg.maxImages
                         }
-                        onChange={(e) => void handleFileUpload(e.target.files)}
+                        onChange={(e) => {
+                          const files = e.target.files;
+                          void handleFileUpload(files);
+                          e.target.value = '';
+                        }}
                         className='hidden'
                       />
                     </label>
-                    <span className='text-[11px] text-slate-400'>
+                    <span className='text-[11px] text-slate-400 tabular-nums'>
                       {images.length} / {planCfg.maxImages} صور
                     </span>
                   </div>
 
                   {images.length > 0 ? (
-                    <div className='flex flex-wrap gap-2'>
-                      {images.map((img, i) => (
-                        <div
-                          key={img.public_id || i}
-                          className='relative w-20 h-20 rounded-xl overflow-hidden border border-white/15 bg-slate-900 group'
-                        >
-                          <img
-                            src={img.url}
-                            alt={`صورة ${i + 1}`}
-                            className='w-full h-full object-cover cursor-pointer'
-                            onClick={() => setPreviewImgIdx(i)}
-                          />
-                          <button
-                            type='button'
-                            onClick={() => handleRemoveImage(i)}
-                            title='حذف الصورة ومسحها من Cloudinary'
-                            className='absolute top-1 left-1 p-1 rounded-lg bg-rose-600/90 text-white hover:bg-rose-500 cursor-pointer'
+                    <div className='flex flex-wrap gap-3'>
+                      {images.map((img, i) => {
+                        const isMain = i === 0;
+                        const isActive = previewImgIdx === i;
+                        return (
+                          <div
+                            key={img.public_id || i}
+                            className='flex flex-col items-center gap-1'
                           >
-                            <Trash2 className='w-3 h-3' />
-                          </button>
-                        </div>
-                      ))}
+                            <div
+                              className={`relative w-20 h-20 rounded-xl overflow-hidden bg-slate-900 group transition ${
+                                isActive
+                                  ? 'border-2 border-emerald-400 ring-2 ring-emerald-500/25'
+                                  : 'border border-white/15 hover:border-white/30'
+                              }`}
+                            >
+                              <img
+                                src={img.url}
+                                alt={`صورة ${i + 1}`}
+                                className='w-full h-full object-cover cursor-pointer'
+                                onClick={() => setPreviewImgIdx(i)}
+                              />
+
+                              {/* رقم الصورة */}
+                              <span className='pointer-events-none absolute top-1 right-1 px-1 py-0.5 rounded bg-slate-950/80 text-[9px] font-bold text-slate-200 tabular-nums'>
+                                #{i + 1}
+                              </span>
+
+                              {/* زر الحذف */}
+                              <button
+                                type='button'
+                                onClick={() => handleRemoveImage(i)}
+                                title='إزالة الصورة (سيتم حذفها من Cloudinary عند الحفظ)'
+                                className='absolute top-1 left-1 p-1 rounded-lg bg-rose-600/90 text-white hover:bg-rose-500 opacity-90 group-hover:opacity-100 transition cursor-pointer'
+                              >
+                                <Trash2 className='w-3 h-3' />
+                              </button>
+
+                              {/* بادج الرئيسية أو زر تحويلها لرئيسية */}
+                              {isMain ? (
+                                <span className='pointer-events-none absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-emerald-600/95 text-[9px] font-extrabold text-white shadow'>
+                                  رئيسية
+                                </span>
+                              ) : (
+                                <button
+                                  type='button'
+                                  onClick={() => handleSetMainImage(i)}
+                                  title='تعيين كصورة رئيسية'
+                                  className='opacity-95 group-hover:opacity-100 absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-slate-950/85 hover:bg-emerald-600 text-[9px] font-bold text-slate-200 hover:text-white border border-white/15 transition cursor-pointer'
+                                >
+                                  رئيسية؟
+                                </button>
+                              )}
+                            </div>
+
+                            {/* أزرار ترتيب الصورة */}
+                            {images.length > 1 ? (
+                              <div className='flex items-center gap-1'>
+                                <button
+                                  type='button'
+                                  disabled={i === 0}
+                                  onClick={() => handleMoveImage(i, 'prev')}
+                                  title='تحريك للخلف (أقرب للبداية)'
+                                  className='p-1 rounded-md bg-slate-800/90 hover:bg-slate-700 disabled:opacity-35 disabled:cursor-not-allowed border border-white/10 text-slate-200 cursor-pointer'
+                                >
+                                  <ChevronRight className='w-3 h-3' />
+                                </button>
+                                <button
+                                  type='button'
+                                  disabled={i === images.length - 1}
+                                  onClick={() => handleMoveImage(i, 'next')}
+                                  title='تحريك للأمام (أبعد عن البداية)'
+                                  className='p-1 rounded-md bg-slate-800/90 hover:bg-slate-700 disabled:opacity-35 disabled:cursor-not-allowed border border-white/10 text-slate-200 cursor-pointer'
+                                >
+                                  <ChevronLeft className='w-3 h-3' />
+                                </button>
+                              </div>
+                            ) : null}
+                          </div>
+                        );
+                      })}
                     </div>
-                  ) : null}
+                  ) : (
+                    <p className='text-[11px] text-slate-500'>
+                      الصيغ المدعومة: JPG, PNG, WebP. أول صورة تكون الرئيسية.
+                    </p>
+                  )}
                 </div>
               </div>
+              {/* ===================== */}
+              {/* ===================== */}
+              {/* ===================== */}
+              {/* ===================== */}
+              {/* ===================== */}
+              {/* ===================== */}
+              {/* ===================== */}
+              {/* ===================== */}
+              {/* ===================== */}
+              {/* ===================== */}
+              {/* ===================== */}
+              {/* ===================== */}
             </div>
+            {/* ================================ */}
+            {/* ================================ */}
+            {/* ================================ */}
+            {/* ================================ */}
+            {/* ================================ */}
+            {/* ================================ */}
+            {/* ================================ */}
+            {/* ================================ */}
+            {/* ================================ */}
+            {/* ================================ */}
 
             {/* العمود الأيسر: المعاينة المباشرة قبل الحفظ (5 أعمدة) */}
             <div className='lg:col-span-5 space-y-2.5 min-w-0'>
@@ -1096,7 +1392,7 @@ export default function AdEditorModal({
 
                 {/* بطاقة المعاينة */}
                 <div className='rounded-xl bg-slate-900/90 border border-white/10 overflow-hidden shadow-md min-w-0'>
-                  <div className='relative h-32 sm:h-36 bg-slate-950/90 flex items-center justify-center overflow-hidden p-1.5'>
+                  <div className='relative h-36 sm:h-44 bg-slate-950/90 flex items-center justify-center overflow-hidden p-2'>
                     {currentPreviewImg ? (
                       <Image
                         key={`${currentPreviewImg.url}-${previewImgIdx}`}
@@ -1104,7 +1400,7 @@ export default function AdEditorModal({
                         alt={previewCampaignObj.title}
                         fill
                         sizes='(max-width: 640px) 100vw, (max-width: 1024px) 100vw, 420px'
-                        className='object-contain p-1.5 transition-opacity duration-300'
+                        className='object-contain p-2 transition-opacity duration-300'
                       />
                     ) : (
                       <span className='text-[11px] text-slate-500 text-center px-2 break-words'>
@@ -1119,21 +1415,58 @@ export default function AdEditorModal({
                     ) : null}
 
                     {images.length > 1 ? (
-                      <div className='absolute bottom-1.5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-black/45'>
-                        {images.map((_, i) => (
-                          <button
-                            key={i}
-                            type='button'
-                            onClick={() => setPreviewImgIdx(i)}
-                            aria-label={`صورة ${i + 1}`}
-                            className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                              i === previewImgIdx
-                                ? 'w-3.5 bg-white'
-                                : 'w-1.5 bg-white/45 hover:bg-white/75'
-                            }`}
-                          />
-                        ))}
-                      </div>
+                      <>
+                        {/* سهم السابق (يمين في RTL) */}
+                        <button
+                          type='button'
+                          onClick={() =>
+                            setPreviewImgIdx((prev) =>
+                              prev <= 0 ? images.length - 1 : prev - 1,
+                            )
+                          }
+                          aria-label='الصورة السابقة'
+                          title='الصورة السابقة'
+                          className='absolute right-1.5 top-1/2 -translate-y-1/2 z-10 w-7 h-7 rounded-full bg-slate-950/75 hover:bg-slate-900 border border-white/15 text-white flex items-center justify-center shadow transition cursor-pointer'
+                        >
+                          <ChevronRight className='w-4 h-4' />
+                        </button>
+
+                        {/* سهم التالي (شمال في RTL) */}
+                        <button
+                          type='button'
+                          onClick={() =>
+                            setPreviewImgIdx((prev) =>
+                              prev >= images.length - 1 ? 0 : prev + 1,
+                            )
+                          }
+                          aria-label='الصورة التالية'
+                          title='الصورة التالية'
+                          className='absolute left-1.5 top-1/2 -translate-y-1/2 z-10 w-7 h-7 rounded-full bg-slate-950/75 hover:bg-slate-900 border border-white/15 text-white flex items-center justify-center shadow transition cursor-pointer'
+                        >
+                          <ChevronLeft className='w-4 h-4' />
+                        </button>
+
+                        {/* عداد صغير + نقاط التنقل */}
+                        <span className='pointer-events-none absolute top-2 left-2 z-10 px-1.5 py-0.5 rounded-full bg-black/55 text-[9px] font-bold text-slate-200 tabular-nums'>
+                          {previewImgIdx + 1} / {images.length}
+                        </span>
+
+                        <div className='absolute bottom-1.5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-black/45'>
+                          {images.map((_, i) => (
+                            <button
+                              key={i}
+                              type='button'
+                              onClick={() => setPreviewImgIdx(i)}
+                              aria-label={`صورة ${i + 1}`}
+                              className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                                i === previewImgIdx
+                                  ? 'w-3.5 bg-white'
+                                  : 'w-1.5 bg-white/45 hover:bg-white/75'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </>
                     ) : null}
                   </div>
 
@@ -1194,7 +1527,17 @@ export default function AdEditorModal({
               </div>
             </div>
           </div>
-
+          {/* ================================ */}
+          {/* ================================ */}
+          {/* ================================ */}
+          {/* ================================ */}
+          {/* ================================ */}
+          {/* ================================ */}
+          {/* ================================ */}
+          {/* ================================ */}
+          {/* ================================ */}
+          {/* ================================ */}
+          {/* ================================ */}
           {/* أزرار الحفظ والإلغاء */}
           <div className='pt-3 border-t border-white/10 flex items-center justify-end gap-2.5'>
             <button

@@ -92,8 +92,8 @@ export default function AdminAdsManagementPage() {
         supabase
           .from('ad_campaigns')
           .select('*')
-          .order('priority_weight', { ascending: false })
-          .order('created_at', { ascending: false }),
+          .order('display_order', { ascending: true })
+          .order('created_at', { ascending: true }),
         supabase
           .from('ad_payment_logs')
           .select('*')
@@ -300,6 +300,7 @@ export default function AdminAdsManagementPage() {
       whatsapp_preset_prefix: payload.whatsappPresetPrefix,
       placements: payload.placements,
       priority_weight: priorityWeight,
+      display_order: Number(payload.displayOrder) || 100,
       slide_duration_sec: payload.slideDurationSec,
       allow_comments: payload.allowComments,
       allow_reactions: payload.allowReactions,
@@ -356,7 +357,43 @@ export default function AdminAdsManagementPage() {
 
     await loadAllAdsData(true);
   };
+// =============
+// =============
+// =============
+// =============
+const handleChangeDisplayOrder = async (
+  campaignId: string,
+  nextOrder: number,
+) => {
+  const supabase = createClient();
+  const safeOrder = Math.max(1, Number(nextOrder) || 100);
 
+  const { error } = await supabase
+    .from('ad_campaigns')
+    .update({
+      display_order: safeOrder,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', campaignId);
+
+  if (error) {
+    console.error('Failed to update display_order:', error.message);
+    return;
+  }
+
+  setCampaigns((prev) =>
+    prev.map((c) =>
+      c.id === campaignId ? { ...c, display_order: safeOrder } : c,
+    ),
+  );
+};
+// =============
+// =============
+// =============
+// =============
+// =============
+// =============
+// =============
   const handleAddPayment = async (
     subId: string,
     amount: number,
@@ -532,6 +569,7 @@ export default function AdminAdsManagementPage() {
                 setEngagementTarget({ campaign, storeName })
               }
               onAddPayment={handleAddPayment}
+              onChangeDisplayOrder={handleChangeDisplayOrder}
             />
           )}
         </div>

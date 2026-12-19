@@ -74,6 +74,7 @@ export interface AdCampaignRow {
   id: string;
   subscription_id: string;
   title: string;
+  display_order: number;
   promo_badge: string | null;
   hook_body: string;
   contact_phone: string;

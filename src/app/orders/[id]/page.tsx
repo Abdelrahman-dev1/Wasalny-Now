@@ -153,234 +153,245 @@ export default function OrderDetailsPage() {
   // ===================
   // ===================
 
-  const loadOrderData = useCallback(async () => {
-    if (!rideId) return;
-    setLoading(true);
-    setErrorMsg(null);
-
-    try {
-      const supabase = createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      const currentUid = user?.id || null;
-      setCurrentUserId(currentUid);
-
-      if (user) {
-        const { data: drv } = await supabase
-          .from('drivers')
-          .select(
-            'id, user_id, vehicle_type, rating_avg, completed_rides, village_id',
-          )
-          .eq('user_id', user.id)
-          .maybeSingle();
-
-        if (drv) {
-          const { data: drvProf } = await supabase
-            .from('profiles')
-            .select('full_name, phone, is_banned')
-            .eq('id', drv.user_id)
-            .maybeSingle();
-          setMyDriverRow({
-            ...(drv as DriverRecord),
-            profiles: (drvProf as DriverRecord['profiles']) || null,
-          });
-        } else {
-          setMyDriverRow(null);
-        }
+  const loadOrderData = useCallback(
+    async (options?: { silent?: boolean }) => {
+      if (!rideId) return;
+      const silent = Boolean(options?.silent);
+      if (!silent) {
+        setLoading(true);
+        setErrorMsg(null);
       }
 
-      const { data: rideRow, error: rideErr } = await supabase
-        .from('rides')
-        .select('*')
-        .eq('id', rideId)
-        .maybeSingle();
+      try {
+        const supabase = createClient();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        const currentUid = user?.id || null;
+        setCurrentUserId(currentUid);
 
-      if (rideErr || !rideRow) {
-        setErrorMsg('تعذر العثور على هذا الطلب.');
-        setRide(null);
-        setLoading(false);
-        return;
-      }
-
-      const typedRide = rideRow as FullRideRecord;
-      setRide(typedRide);
-
-      let resolvedVillageName = '';
-      if (typedRide.village_id) {
-        const { data: vRow } = await supabase
-          .from('villages')
-          .select('name, min_fare_egp, max_fare_egp')
-          .eq('id', typedRide.village_id)
-          .maybeSingle();
-
-        resolvedVillageName = vRow?.name || '';
-        if (vRow?.name) setVillageName(vRow.name);
-        setVillageFareLimits({
-          minFare: Number(vRow?.min_fare_egp ?? 5),
-          maxFare: Number(vRow?.max_fare_egp ?? 1000),
-        });
-      }
-
-      if (typedRide.customer_id) {
-        const { data: custRow } = await supabase
-          .from('profiles')
-          .select('id, full_name, phone, is_banned')
-          .eq('id', typedRide.customer_id)
-          .maybeSingle();
-        setCustomerProfile((custRow as CustomerRecord | null) || null);
-
-        const { data: trustData } = await supabase.rpc(
-          'get_customer_trust_summary',
-          { p_customer_id: typedRide.customer_id },
-        );
-        if (trustData && typeof trustData === 'object') {
-          setTrustSummary(trustData as CustomerTrustSummary);
-        }
-      }
-
-      // فحص هل العميل قيّم هذه الرحلة مسبقاً من قاعدة البيانات
-      const targetCustomerId = currentUid || typedRide.customer_id || null;
-      if (
-        typedRide.id &&
-        typedRide.status === 'completed' &&
-        targetCustomerId
-      ) {
-        const { data: existingRating } = await supabase
-          .from('ratings')
-          .select('id, stars, comment')
-          .eq('ride_id', typedRide.id)
-          .eq('customer_id', targetCustomerId)
-          .maybeSingle();
-
-        if (existingRating) {
-          setRatingSubmitted(true);
-          setRatingStars(existingRating.stars || 5);
-          setRatingComment(existingRating.comment || '');
-        } else {
-          setRatingSubmitted(false);
-        }
-      } else {
-        setRatingSubmitted(false);
-      }
-
-      if (typedRide.driver_id) {
-        const { data: assignedDrv } = await supabase
-          .from('drivers')
-          .select(
-            'id, user_id, vehicle_type, rating_avg, completed_rides, completed_trips, village_id',
-          )
-          .eq('id', typedRide.driver_id)
-          .maybeSingle();
-
-        if (assignedDrv) {
-          const { data: assignedProf } = await supabase
-            .from('profiles')
-            .select('full_name, phone')
-            .eq('id', assignedDrv.user_id)
+        if (user) {
+          const { data: drv } = await supabase
+            .from('drivers')
+            .select(
+              'id, user_id, vehicle_type, rating_avg, completed_rides, village_id',
+            )
+            .eq('user_id', user.id)
             .maybeSingle();
 
-          setDriverProfile({
-            id: assignedDrv.id,
-            user_id: assignedDrv.user_id,
-            full_name: assignedProf?.full_name || 'سائق المنصة',
-            phone: assignedProf?.phone || null,
-            vehicle_type: assignedDrv.vehicle_type,
-            rating_avg: Number(assignedDrv.rating_avg || 5),
-            completed_rides: assignedDrv.completed_rides ?? 0,
-            village_name: resolvedVillageName,
-          });
-        }
-      } else {
-        setDriverProfile(null);
-      }
-
-      const { data: offerRows } = await supabase
-        .from('ride_offers')
-        .select('*')
-        .eq('ride_id', typedRide.id)
-        .order('created_at', { ascending: false });
-
-      const rawOffers = (offerRows as RideOfferItem[]) || [];
-      const driverIds = Array.from(
-        new Set(rawOffers.map((o) => o.driver_id).filter(Boolean)),
-      );
-
-      const driversMap: Record<
-        string,
-        {
-          id: string;
-          vehicle_type: string;
-          rating_avg: number;
-          completed_rides?: number | null;
-          profiles?: { full_name: string | null; phone: string | null } | null;
-        }
-      > = {};
-
-      if (driverIds.length > 0) {
-        const { data: drvsList } = await supabase
-          .from('drivers')
-          .select(
-            'id, user_id, vehicle_type, rating_avg, completed_rides, completed_trips',
-          )
-          .in('id', driverIds);
-
-        const userIds = Array.from(
-          new Set(
-            ((drvsList as { user_id: string }[]) || []).map((d) => d.user_id),
-          ),
-        );
-        const profsMap: Record<
-          string,
-          { full_name: string | null; phone: string | null }
-        > = {};
-
-        if (userIds.length > 0) {
-          const { data: profsList } = await supabase
-            .from('profiles')
-            .select('id, full_name, phone')
-            .in('id', userIds);
-
-          for (const p of (profsList as {
-            id: string;
-            full_name: string | null;
-            phone: string | null;
-          }[]) || []) {
-            profsMap[p.id] = { full_name: p.full_name, phone: p.phone };
+          if (drv) {
+            const { data: drvProf } = await supabase
+              .from('profiles')
+              .select('full_name, phone, is_banned')
+              .eq('id', drv.user_id)
+              .maybeSingle();
+            setMyDriverRow({
+              ...(drv as DriverRecord),
+              profiles: (drvProf as DriverRecord['profiles']) || null,
+            });
+          } else {
+            setMyDriverRow(null);
           }
         }
 
-        for (const d of (drvsList as Array<{
-          id: string;
-          user_id: string;
-          vehicle_type: string;
-          rating_avg: number;
-          completed_rides?: number | null;
-          completed_trips?: number | null;
-        }>) || []) {
-          const tripsCount = Number(
-            d.completed_rides ?? d.completed_trips ?? 0,
+        const { data: rideRow, error: rideErr } = await supabase
+          .from('rides')
+          .select('*')
+          .eq('id', rideId)
+          .maybeSingle();
+
+        if (rideErr || !rideRow) {
+          setErrorMsg('تعذر العثور على هذا الطلب.');
+          setRide(null);
+          setLoading(false);
+          return;
+        }
+
+        const typedRide = rideRow as FullRideRecord;
+        setRide(typedRide);
+
+        let resolvedVillageName = '';
+        if (typedRide.village_id) {
+          const { data: vRow } = await supabase
+            .from('villages')
+            .select('name, min_fare_egp, max_fare_egp')
+            .eq('id', typedRide.village_id)
+            .maybeSingle();
+
+          resolvedVillageName = vRow?.name || '';
+          if (vRow?.name) setVillageName(vRow.name);
+          setVillageFareLimits({
+            minFare: Number(vRow?.min_fare_egp ?? 5),
+            maxFare: Number(vRow?.max_fare_egp ?? 1000),
+          });
+        }
+
+        if (typedRide.customer_id) {
+          const { data: custRow } = await supabase
+            .from('profiles')
+            .select('id, full_name, phone, is_banned')
+            .eq('id', typedRide.customer_id)
+            .maybeSingle();
+          setCustomerProfile((custRow as CustomerRecord | null) || null);
+
+          const { data: trustData } = await supabase.rpc(
+            'get_customer_trust_summary',
+            { p_customer_id: typedRide.customer_id },
           );
-          driversMap[d.id] = {
-            id: d.id,
-            vehicle_type: d.vehicle_type,
-            rating_avg: Number(d.rating_avg || 5),
-            completed_rides: tripsCount,
-            profiles: profsMap[d.user_id] || null,
-          };
+          if (trustData && typeof trustData === 'object') {
+            setTrustSummary(trustData as CustomerTrustSummary);
+          }
+        }
+
+        // فحص هل العميل قيّم هذه الرحلة مسبقاً من قاعدة البيانات
+        const targetCustomerId = currentUid || typedRide.customer_id || null;
+        if (
+          typedRide.id &&
+          typedRide.status === 'completed' &&
+          targetCustomerId
+        ) {
+          const { data: existingRating } = await supabase
+            .from('ratings')
+            .select('id, stars, comment')
+            .eq('ride_id', typedRide.id)
+            .eq('customer_id', targetCustomerId)
+            .maybeSingle();
+
+          if (existingRating) {
+            setRatingSubmitted(true);
+            setRatingStars(existingRating.stars || 5);
+            setRatingComment(existingRating.comment || '');
+          } else {
+            setRatingSubmitted(false);
+          }
+        } else {
+          setRatingSubmitted(false);
+        }
+
+        if (typedRide.driver_id) {
+          const { data: assignedDrv } = await supabase
+            .from('drivers')
+            .select(
+              'id, user_id, vehicle_type, rating_avg, completed_rides, completed_trips, village_id',
+            )
+            .eq('id', typedRide.driver_id)
+            .maybeSingle();
+
+          if (assignedDrv) {
+            const { data: assignedProf } = await supabase
+              .from('profiles')
+              .select('full_name, phone')
+              .eq('id', assignedDrv.user_id)
+              .maybeSingle();
+
+            setDriverProfile({
+              id: assignedDrv.id,
+              user_id: assignedDrv.user_id,
+              full_name: assignedProf?.full_name || 'سائق المنصة',
+              phone: assignedProf?.phone || null,
+              vehicle_type: assignedDrv.vehicle_type,
+              rating_avg: Number(assignedDrv.rating_avg || 5),
+              completed_rides: assignedDrv.completed_rides ?? 0,
+              village_name: resolvedVillageName,
+            });
+          }
+        } else {
+          setDriverProfile(null);
+        }
+
+        const { data: offerRows } = await supabase
+          .from('ride_offers')
+          .select('*')
+          .eq('ride_id', typedRide.id)
+          .order('created_at', { ascending: false });
+
+        const rawOffers = (offerRows as RideOfferItem[]) || [];
+        const driverIds = Array.from(
+          new Set(rawOffers.map((o) => o.driver_id).filter(Boolean)),
+        );
+
+        const driversMap: Record<
+          string,
+          {
+            id: string;
+            vehicle_type: string;
+            rating_avg: number;
+            completed_rides?: number | null;
+            profiles?: {
+              full_name: string | null;
+              phone: string | null;
+            } | null;
+          }
+        > = {};
+
+        if (driverIds.length > 0) {
+          const { data: drvsList } = await supabase
+            .from('drivers')
+            .select(
+              'id, user_id, vehicle_type, rating_avg, completed_rides, completed_trips',
+            )
+            .in('id', driverIds);
+
+          const userIds = Array.from(
+            new Set(
+              ((drvsList as { user_id: string }[]) || []).map((d) => d.user_id),
+            ),
+          );
+          const profsMap: Record<
+            string,
+            { full_name: string | null; phone: string | null }
+          > = {};
+
+          if (userIds.length > 0) {
+            const { data: profsList } = await supabase
+              .from('profiles')
+              .select('id, full_name, phone')
+              .in('id', userIds);
+
+            for (const p of (profsList as {
+              id: string;
+              full_name: string | null;
+              phone: string | null;
+            }[]) || []) {
+              profsMap[p.id] = { full_name: p.full_name, phone: p.phone };
+            }
+          }
+
+          for (const d of (drvsList as Array<{
+            id: string;
+            user_id: string;
+            vehicle_type: string;
+            rating_avg: number;
+            completed_rides?: number | null;
+            completed_trips?: number | null;
+          }>) || []) {
+            const tripsCount = Number(
+              d.completed_rides ?? d.completed_trips ?? 0,
+            );
+            driversMap[d.id] = {
+              id: d.id,
+              vehicle_type: d.vehicle_type,
+              rating_avg: Number(d.rating_avg || 5),
+              completed_rides: tripsCount,
+              profiles: profsMap[d.user_id] || null,
+            };
+          }
+        }
+
+        setOffers(
+          rawOffers.map((o) => ({
+            ...o,
+            driver: driversMap[o.driver_id] || null,
+          })),
+        );
+      } finally {
+        if (!silent) {
+          setLoading(false);
         }
       }
-
-      setOffers(
-        rawOffers.map((o) => ({
-          ...o,
-          driver: driversMap[o.driver_id] || null,
-        })),
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [rideId]);
+    },
+    [rideId],
+  );
 
   useEffect(() => {
     let active = true;
@@ -415,55 +426,85 @@ export default function OrderDetailsPage() {
   // ===================
   // ===================
   // ===================
-  // ===================
-  // اشتراك لحظي مباشر بدون أي تأخير
   useEffect(() => {
     if (!rideId) return;
+    let cancelled = false;
     const supabase = createClient();
+    let channel: ReturnType<typeof supabase.channel> | null = null;
 
-    const channel = supabase
-      .channel(`order-live-${rideId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'rides',
-          filter: `id=eq.${rideId}`,
-        },
-        (payload) => {
-          if (payload.new && typeof payload.new === 'object') {
-            setRide((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    ...(payload.new as Partial<FullRideRecord>),
-                  }
-                : prev,
+    void (async () => {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (session?.access_token) {
+        await supabase.realtime.setAuth(session.access_token);
+      }
+
+      if (cancelled) return;
+
+      channel = supabase
+        .channel(`order-live-${rideId}`)
+        .on('broadcast', { event: 'offer_updated' }, (payload) => {
+          console.log('[order-live] broadcast offer_updated:', payload);
+          void loadOrderData({ silent: true });
+        })
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'rides',
+            filter: `id=eq.${rideId}`,
+          },
+          (payload) => {
+            console.log(
+              '[order-live] rides event:',
+              payload.eventType,
+              payload.new,
             );
-          }
-          void loadOrderData();
-        },
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'ride_offers',
-          filter: `ride_id=eq.${rideId}`,
-        },
-        () => {
-          void loadOrderData();
-        },
-      )
-      .subscribe();
+            if (payload.new && typeof payload.new === 'object') {
+              setRide((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      ...(payload.new as Partial<FullRideRecord>),
+                    }
+                  : prev,
+              );
+            }
+            void loadOrderData({ silent: true });
+          },
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'ride_offers',
+            filter: `ride_id=eq.${rideId}`,
+          },
+          (payload) => {
+            console.log(
+              '[order-live] ride_offers event:',
+              payload.eventType,
+              payload.new,
+            );
+            void loadOrderData({ silent: true });
+          },
+        )
+        .subscribe((status, err) => {
+          console.log('[order-live] status:', rideId, status, err ?? '');
+        });
+    })();
 
     return () => {
-      void supabase.removeChannel(channel);
+      cancelled = true;
+      if (channel) {
+        void supabase.removeChannel(channel);
+      }
     };
   }, [rideId, loadOrderData]);
-  // ===================
   // ===================
   // ===================
   // ===================

@@ -38,6 +38,10 @@ interface AdsTableControllerProps {
   onDeleteRecord: (record: AdCombinedRecord) => void;
   onOpenEngagements: (campaign: AdCampaignRow, storeName: string) => void;
   onAddPayment: (subId: string, amount: number, note: string) => Promise<void>;
+  onChangeDisplayOrder: (
+    campaignId: string,
+    nextOrder: number,
+  ) => Promise<void> | void;
 }
 
 const DAY_SHORT_AR = [
@@ -56,6 +60,7 @@ export default function AdsTableController({
   onDeleteRecord,
   onOpenEngagements,
   onAddPayment,
+  onChangeDisplayOrder,
 }: AdsTableControllerProps) {
   const [pageSize, setPageSize] = useState<number>(10);
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -249,6 +254,7 @@ export default function AdsTableController({
               <tr className='border-b border-white/10 bg-slate-950/40 text-[11px] font-extrabold text-slate-300'>
                 <th className='py-3 px-3.5'>المحل والتاجر</th>
                 <th className='py-3 px-3'>الباقة والجدولة</th>
+                <th className='py-3 px-3'>الترتيب</th>
                 <th className='py-3 px-3'>الحسابات والدفعات</th>
                 <th className='py-3 px-3'>حالة الظهور والصفحات</th>
                 <th className='py-3 px-3'>التفاعل والإحصائيات</th>
@@ -313,7 +319,6 @@ export default function AdsTableController({
                         </p>
                       ) : null}
                     </td>
-
                     {/* الباقة والجدولة */}
                     <td className='py-3.5 px-3 space-y-1.5'>
                       <span
@@ -343,7 +348,67 @@ export default function AdsTableController({
                         {new Date(sub.ends_at).toLocaleDateString('ar-EG')}
                       </p>
                     </td>
-
+                    {/* الترتيب */}
+                    {/* الترتيب */}
+                    <td className='py-3.5 px-3 whitespace-nowrap'>
+                      {campaign ? (
+                        <div className='inline-flex items-center gap-1 rounded-lg bg-slate-900/90 border border-white/10 p-1'>
+                          <button
+                            type='button'
+                            onClick={() =>
+                              onChangeDisplayOrder(
+                                campaign.id,
+                                Math.max(
+                                  1,
+                                  (campaign.display_order ?? 100) - 1,
+                                ),
+                              )
+                            }
+                            title='تقديم الإعلان (رقم أصغر = يظهر أولًا)'
+                            className='w-6 h-6 rounded-md bg-slate-800 hover:bg-emerald-600 text-[10px] text-slate-200 hover:text-white transition cursor-pointer'
+                          >
+                            ▲
+                          </button>
+                          <input
+                            key={`${campaign.id}-${campaign.display_order ?? 100}`}
+                            type='number'
+                            min={1}
+                            defaultValue={campaign.display_order ?? 100}
+                            aria-label='ترتيب الإعلان'
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.currentTarget.blur();
+                              }
+                            }}
+                            onBlur={(e) => {
+                              const next = Math.max(
+                                1,
+                                Number(e.currentTarget.value) || 100,
+                              );
+                              if (next !== (campaign.display_order ?? 100)) {
+                                onChangeDisplayOrder(campaign.id, next);
+                              }
+                            }}
+                            className='w-14 h-6 px-1.5 rounded-md bg-slate-950 border border-emerald-500/25 focus:border-emerald-400 focus:outline-none text-center text-[11px] font-bold text-emerald-300 tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none'
+                          />
+                          <button
+                            type='button'
+                            onClick={() =>
+                              onChangeDisplayOrder(
+                                campaign.id,
+                                (campaign.display_order ?? 100) + 1,
+                              )
+                            }
+                            title='تأخير الإعلان'
+                            className='w-6 h-6 rounded-md bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-200 hover:text-white transition cursor-pointer'
+                          >
+                            ▼
+                          </button>
+                        </div>
+                      ) : (
+                        <span className='text-[11px] text-slate-500'>—</span>
+                      )}
+                    </td>
                     {/* الحسابات والدفعات */}
                     <td className='py-3.5 px-3 space-y-1'>
                       <div className='text-[11px] text-slate-300'>
@@ -375,7 +440,6 @@ export default function AdsTableController({
                         <span>إضافة دفعة</span>
                       </button>
                     </td>
-
                     {/* حالة الظهور والصفحات */}
                     <td className='py-3.5 px-3 space-y-1.5'>
                       <span
@@ -400,7 +464,6 @@ export default function AdsTableController({
                         </div>
                       ) : null}
                     </td>
-
                     {/* التفاعل والإحصائيات */}
                     <td className='py-3.5 px-3 space-y-1.5'>
                       {campaign ? (
@@ -436,7 +499,6 @@ export default function AdsTableController({
                         <span className='text-[11px] text-slate-500'>—</span>
                       )}
                     </td>
-
                     {/* التذكير */}
                     <td className='py-3.5 px-3 space-y-1'>
                       {sub.reminder_enabled && sub.reminder_at ? (
@@ -461,7 +523,6 @@ export default function AdsTableController({
                         </span>
                       )}
                     </td>
-
                     {/* إجراءات */}
                     <td className='py-3.5 px-3.5'>
                       <div className='flex items-center justify-center gap-1.5'>

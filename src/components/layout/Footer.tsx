@@ -103,13 +103,33 @@ export default function Footer() {
           <span dir='ltr' className='font-medium text-slate-400/95'>
             © 2027 {SITE_CONFIG.name}
           </span>
-
-          <span dir='ltr' className='text-slate-400/90'>
+          {/* === */}
+          {/* === */}
+          {/* === */}
+          <span
+            dir='ltr'
+            className='inline-flex items-center gap-1.5 text-slate-400/90'
+          >
             Developed by{' '}
             <span className='font-semibold text-teal-200/90'>
               Dev Abdelrahman Ashraf
             </span>
+            <a
+              href={`https://wa.me/201016605189?text=${encodeURIComponent(
+                'السلام عليكم م/ عبدالرحمن، حابب أتواصل معاك بخصوص تطوير موقع',
+              )}`}
+              target='_blank'
+              rel='noopener noreferrer'
+              aria-label='تواصل مع المطور عبر واتساب'
+              title='تواصل عبر واتساب'
+              className='inline-flex items-center justify-center w-5 h-5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-300 transition shrink-0'
+            >
+              <MessageCircle className='w-3 h-3' />
+            </a>
           </span>
+          {/* === */}
+          {/* === */}
+          {/* === */}
         </div>
       </div>
     </footer>

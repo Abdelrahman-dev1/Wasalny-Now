@@ -106,8 +106,8 @@ export default function UnifiedAdBanner({
           .eq('is_active', true)
           .eq('is_paused_manual', false)
           .eq('is_archived', false)
-          .order('priority_weight', { ascending: false })
-          .order('created_at', { ascending: false })
+          .order('display_order', { ascending: true })
+          .order('created_at', { ascending: true })
           .limit(40),
         supabase
           .from('ad_merchants_subs')
@@ -498,7 +498,7 @@ export default function UnifiedAdBanner({
 
   const isLongTitle = (campaign.title?.length ?? 0) > 38;
   const isLongBody = (campaign.hook_body?.length ?? 0) > 85;
-
+const previewSrc = images[previewIdx]?.url || activeImage?.url || '';
   // =================================
   return (
     <section
@@ -643,27 +643,43 @@ export default function UnifiedAdBanner({
                 </span>
               ) : null}
             </div>
-
+            {/* ============= */}
+            {/* ============= */}
+            {/* ============= */}
+            {/* ============= */}
             {/* مساحة الصورة بدون قص */}
             <div className='relative flex-1 w-full min-h-[98px] sm:min-h-[114px] my-1 overflow-hidden rounded-xl bg-slate-900/55 border border-white/[0.05]'>
               <Image
-                key={`${campaign.id}-${imgIdx}`}
+                key={campaign.id}
                 src={activeImage.url}
                 alt={campaign.title}
                 fill
-                loading={
-                  activeAdIdx === 0 && imgIdx === 0 ? 'eager' : undefined
-                }
-                sizes='(max-width: 640px) 55vw, 40vw'
+                loading={activeAdIdx === 0 && imgIdx === 0 ? 'eager' : 'lazy'}
+                sizes='(max-width: 640px) 55vw, (max-width: 1024px) 28vw, 320px'
                 draggable={false}
-                className='object-contain p-1 motion-reduce:transition-none'
+                className='object-contain p-1 motion-reduce:transition-none select-none'
+              />
+
+              {/* طبقة فتح الموديل تغطي المساحة بالكامل (بما فيها المنتصف) */}
+              <button
+                type='button'
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setPreviewIdx(imgIdx);
+                  setPreviewOpen(true);
+                }}
+                aria-label='تكبير الصورة'
+                className='absolute inset-0 z-10 w-full h-full cursor-zoom-in bg-transparent focus:outline-none'
               />
 
               {imagesCount > 1 ? (
                 <div className='pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 flex items-center justify-between z-20 px-1'>
                   <button
                     type='button'
-                    onClick={goPrevImg}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      goPrevImg();
+                    }}
                     aria-label='الصورة السابقة'
                     className='pointer-events-auto p-1 rounded-full bg-slate-950/75 hover:bg-slate-900 border border-cyan-300/20 text-cyan-200 active:scale-95 transition cursor-pointer'
                   >
@@ -672,7 +688,10 @@ export default function UnifiedAdBanner({
 
                   <button
                     type='button'
-                    onClick={goNextImg}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      goNextImg();
+                    }}
                     aria-label='الصورة التالية'
                     className='pointer-events-auto p-1 rounded-full bg-slate-950/75 hover:bg-slate-900 border border-cyan-300/20 text-cyan-200 active:scale-95 transition cursor-pointer'
                   >
@@ -681,7 +700,9 @@ export default function UnifiedAdBanner({
                 </div>
               ) : null}
             </div>
-
+            {/* ============= */}
+            {/* ============= */}
+            {/* ============= */}
             {/* مؤشر النقاط + شريط التقدم المتزامن (2 ثانية لكل صورة) */}
             {imagesCount > 1 || itemsCount > 1 ? (
               <div className='relative z-20 space-y-1 pt-0.5'>
@@ -1167,17 +1188,17 @@ export default function UnifiedAdBanner({
 
                 {/* مساحة الصورة بحجم ثابت مريح بدون قص */}
                 <div className='relative w-full h-[260px] sm:h-[300px] rounded-xl bg-slate-950 border border-white/10 overflow-hidden flex items-center justify-center'>
-                  <Image
-                    key={
-                      images[previewIdx]?.url || activeImage?.url || previewIdx
-                    }
-                    src={images[previewIdx]?.url || activeImage?.url || ''}
-                    alt={campaign.title || 'معاينة الصورة'}
-                    fill
-                    priority
-                    sizes='(max-width: 640px) 320px, 380px'
-                    className='object-contain p-1.5'
-                  />
+                  {previewSrc ? (
+                    <Image
+                      key={`${previewIdx}-${previewSrc}`}
+                      src={previewSrc}
+                      alt={campaign.title || 'معاينة الصورة'}
+                      fill
+                      sizes='(max-width: 640px) 340px, 400px'
+                      draggable={false}
+                      className='object-contain p-1.5 select-none'
+                    />
+                  ) : null}
 
                   {imagesCount > 1 ? (
                     <>

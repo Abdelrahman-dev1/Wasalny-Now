@@ -79,3 +79,71 @@
 ::-webkit-scrollbar-thumb:hover {
   background: linear-gradient(180deg, #3b82f6 0%, #34d399 55%, #f43f5e 100%);
 }
+/* ============ */
+/* ============ */
+/* ============ */
+.ad-mask {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 5%,
+    #000 95%,
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 5%,
+    #000 95%,
+    transparent
+  );
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.ad-marquee-track {
+  will-change: transform;
+}
+
+.ad-track-left {
+  animation: ad-go-left 50s linear infinite !important;
+}
+
+.ad-track-right {
+  animation: ad-go-right 50s linear infinite !important;
+}
+
+.ad-marquee-wrap.is-paused .ad-marquee-track {
+  animation-play-state: paused !important;
+}
+
+@keyframes ad-go-left {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes ad-go-right {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ad-track-left,
+  .ad-track-right {
+    animation: none !important;
+  }
+}

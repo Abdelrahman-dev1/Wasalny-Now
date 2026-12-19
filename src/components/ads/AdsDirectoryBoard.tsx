@@ -96,6 +96,7 @@ export interface DirectoryAdItem {
   likesCount: number;
   commentsCount: number;
   viewsCount: number;
+  displayOrder?: number;
   clicksCount: number;
 }
 
@@ -331,6 +332,7 @@ function normalizeCampaignRecord(
     commentsCount,
     viewsCount,
     clicksCount,
+    displayOrder: Number(raw.display_order ?? 100),
   };
 }
 
@@ -392,6 +394,11 @@ export default function AdsDirectoryBoard({
   // ==========
   // ==========
   // ==========
+
+const [peekOffer, setPeekOffer] = useState<
+  (typeof specialOffers)[number] | null
+>(null);
+
   // ==========
   // ==========
 const emptySubscribe = () => () => {};
@@ -625,8 +632,8 @@ const handleToggleVoiceSearch = () => {
           .eq('is_active', true)
           .eq('is_paused_manual', false)
           .eq('is_archived', false)
-          .order('priority_weight', { ascending: false })
-          .order('created_at', { ascending: false })
+          .order('display_order', { ascending: true })
+          .order('created_at', { ascending: true })
           .limit(200),
         supabase
           .from('ad_merchants_subs')
@@ -657,9 +664,16 @@ const handleToggleVoiceSearch = () => {
         return true;
       });
 
-      const normalized = deliverableRows.map((row, idx) =>
-        normalizeCampaignRecord(row, subMap, idx),
-      );
+    const detailRows = deliverableRows.filter((row) => {
+      const placements = toStringArray(
+        row.placements ?? row.placement ?? row.target_placements ?? [],
+      ).map((p) => p.trim().toLowerCase());
+      return placements.includes('ad_details');
+    });
+
+    const normalized = detailRows.map((row, idx) =>
+      normalizeCampaignRecord(row, subMap, idx),
+    );
       setAds(normalized);
     } catch (err) {
       const msg =
@@ -718,158 +732,179 @@ const handleToggleVoiceSearch = () => {
     },
     [],
   );
+// =========
+// =========
+// =========
+// =========
+const stats = useMemo(() => {
+  const totalCount = ads.length;
+  const adDetailsCount = ads.filter((item) =>
+    item.placements.includes('ad_details'),
+  ).length;
+  const activeCount = ads.filter((item) => item.isActive).length;
+  const sponsorsCount = ads.filter((item) => item.isSponsor).length;
+  const favoritesCount = favoriteIds.length;
+  const totalInteractions = ads.reduce(
+    (sum, item) => sum + item.likesCount + item.commentsCount,
+    0,
+  );
 
-  const stats = useMemo(() => {
-    const totalCount = ads.length;
-    const adDetailsCount = ads.filter((item) =>
-      item.placements.includes('ad_details'),
-    ).length;
-    const activeCount = ads.filter((item) => item.isActive).length;
-    const sponsorsCount = ads.filter((item) => item.isSponsor).length;
-    const favoritesCount = favoriteIds.length;
-    const totalInteractions = ads.reduce(
-      (sum, item) => sum + item.likesCount + item.commentsCount,
-      0,
+  return {
+    totalCount,
+    adDetailsCount,
+    activeCount,
+    sponsorsCount,
+    favoritesCount,
+    totalInteractions,
+  };
+}, [ads, favoriteIds.length]);
+
+const specialOffers = useMemo(() => {
+  const offers = ads.filter(
+    (item) => Boolean(item.promoBadge) || item.isSponsor || item.isActive,
+  );
+  return [...offers].sort((a, b) => {
+    const orderDiff = (a.displayOrder ?? 100) - (b.displayOrder ?? 100);
+    if (orderDiff !== 0) return orderDiff;
+    const timeA = a.createdAt ? Date.parse(a.createdAt) : 0;
+    const timeB = b.createdAt ? Date.parse(b.createdAt) : 0;
+    return (
+      (Number.isNaN(timeA) ? 0 : timeA) - (Number.isNaN(timeB) ? 0 : timeB)
     );
+  });
+}, [ads]);
 
-    return {
-      totalCount,
-      adDetailsCount,
-      activeCount,
-      sponsorsCount,
-      favoritesCount,
-      totalInteractions,
-    };
-  }, [ads, favoriteIds.length]);
+const filteredAds = useMemo(() => {
+  const normalizedQuery = normalizeArabicText(searchQuery);
 
-  const specialOffers = useMemo(
-    () =>
-      ads.filter(
-        (item) => Boolean(item.promoBadge) || item.isSponsor || item.isActive,
-      ),
-    [ads],
-  );
-
-  const filteredAds = useMemo(() => {
-    const normalizedQuery = normalizeArabicText(searchQuery);
-
-    const list = ads.filter((item) => {
-      if (
-        categoryFilter === 'ad_details' &&
-        !item.placements.includes('ad_details')
-      ) {
-        return false;
-      }
-      if (categoryFilter === 'active' && !item.isActive) {
-        return false;
-      }
-      if (categoryFilter === 'sponsors' && !item.isSponsor) {
-        return false;
-      }
-      if (categoryFilter === 'favorites' && !favoriteIds.includes(item.id)) {
-        return false;
-      }
-
-      if (moodFilter === 'deals' && !item.promoBadge && !item.isSponsor) {
-        return false;
-      }
-      if (moodFilter === 'nearby' && item.isOnline) {
-        return false;
-      }
-      if (
-        moodFilter === 'popular' &&
-        item.likesCount + item.commentsCount + item.viewsCount <= 0
-      ) {
-        return false;
-      }
-      if (moodFilter === 'fresh' && !passesTimeFilter(item.createdAt, 'week')) {
-        return false;
-      }
-
-      if (!passesTimeFilter(item.createdAt, timeFilter)) {
-        return false;
-      }
-
-      if (normalizedQuery) {
-        const hay = normalizeArabicText(
-          [
-            item.title,
-            item.description,
-            item.storeName,
-            item.locationText,
-            item.promoBadge,
-            item.placements.map(getFriendlyPlacementLabel).join(' '),
-            item.placements.join(' '),
-          ].join(' '),
-        );
-        if (!hay.includes(normalizedQuery)) return false;
-      }
-
-      return true;
-    });
-
-    return [...list].sort((a, b) => {
-      if (sortOrder === 'popular') {
-        const scoreA = a.likesCount * 2 + a.commentsCount * 3 + a.viewsCount;
-        const scoreB = b.likesCount * 2 + b.commentsCount * 3 + b.viewsCount;
-        return scoreB - scoreA;
-      }
-      const timeA = a.createdAt ? Date.parse(a.createdAt) : 0;
-      const timeB = b.createdAt ? Date.parse(b.createdAt) : 0;
-      const safeA = Number.isNaN(timeA) ? 0 : timeA;
-      const safeB = Number.isNaN(timeB) ? 0 : timeB;
-
-      return sortOrder === 'newest' ? safeB - safeA : safeA - safeB;
-    });
-  }, [
-    ads,
-    categoryFilter,
-    moodFilter,
-    timeFilter,
-    searchQuery,
-    sortOrder,
-    favoriteIds,
-  ]);
-
-  useEffect(() => {
-    setCurrentPage(1);
-    setHeroIndex(0);
-    setHeroProgress(0);
-    setHeroImgIndex(0);
-    setAutoTourActive(false);
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+  const list = ads.filter((item) => {
+    if (
+      categoryFilter === 'ad_details' &&
+      !item.placements.includes('ad_details')
+    ) {
+      return false;
     }
-  }, [
-    categoryFilter,
-    moodFilter,
-    timeFilter,
-    searchQuery,
-    sortOrder,
-    viewMode,
-  ]);
+    if (categoryFilter === 'active' && !item.isActive) {
+      return false;
+    }
+    if (categoryFilter === 'sponsors' && !item.isSponsor) {
+      return false;
+    }
+    if (categoryFilter === 'favorites' && !favoriteIds.includes(item.id)) {
+      return false;
+    }
 
-  const totalItems = filteredAds.length;
-  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-  const safePage = Math.min(currentPage, totalPages);
+    if (moodFilter === 'deals' && !item.promoBadge && !item.isSponsor) {
+      return false;
+    }
+    if (moodFilter === 'nearby' && item.isOnline) {
+      return false;
+    }
+    if (
+      moodFilter === 'popular' &&
+      item.likesCount + item.commentsCount + item.viewsCount <= 0
+    ) {
+      return false;
+    }
+    if (moodFilter === 'fresh' && !passesTimeFilter(item.createdAt, 'week')) {
+      return false;
+    }
 
-  const startIndex = (safePage - 1) * pageSize;
-  const endIndex = Math.min(startIndex + pageSize, totalItems);
-  const paginatedAds = useMemo(
-    () => filteredAds.slice(startIndex, endIndex),
-    [filteredAds, startIndex, endIndex],
-  );
+    if (!passesTimeFilter(item.createdAt, timeFilter)) {
+      return false;
+    }
 
-  // الهيرو السلايدر التلقائي مع شريط التقدم
-  const heroSlides = useMemo(() => {
-    const base = filteredAds.length > 0 ? filteredAds : ads;
-    return base.slice(0, 8);
-  }, [filteredAds, ads]);
+    if (normalizedQuery) {
+      const hay = normalizeArabicText(
+        [
+          item.title,
+          item.description,
+          item.storeName,
+          item.locationText,
+          item.promoBadge,
+          item.placements.map(getFriendlyPlacementLabel).join(' '),
+          item.placements.join(' '),
+        ].join(' '),
+      );
+      if (!hay.includes(normalizedQuery)) return false;
+    }
 
-  const safeHeroIndex =
-    heroSlides.length > 0 ? heroIndex % heroSlides.length : 0;
-  const activeHeroAd = heroSlides[safeHeroIndex] ?? null;
-  // =========
+    return true;
+  });
+
+  return [...list].sort((a, b) => {
+    if (sortOrder === 'popular') {
+      const scoreA = a.likesCount * 2 + a.commentsCount * 3 + a.viewsCount;
+      const scoreB = b.likesCount * 2 + b.commentsCount * 3 + b.viewsCount;
+      return scoreB - scoreA;
+    }
+
+    const orderA = a.displayOrder ?? 100;
+    const orderB = b.displayOrder ?? 100;
+    if (orderA !== orderB) {
+      return sortOrder === 'oldest' ? orderB - orderA : orderA - orderB;
+    }
+
+    const timeA = a.createdAt ? Date.parse(a.createdAt) : 0;
+    const timeB = b.createdAt ? Date.parse(b.createdAt) : 0;
+    const safeA = Number.isNaN(timeA) ? 0 : timeA;
+    const safeB = Number.isNaN(timeB) ? 0 : timeB;
+
+    return sortOrder === 'oldest' ? safeB - safeA : safeA - safeB;
+  });
+}, [
+  ads,
+  categoryFilter,
+  moodFilter,
+  timeFilter,
+  searchQuery,
+  sortOrder,
+  favoriteIds,
+]);
+
+useEffect(() => {
+  if (scrollContainerRef.current) {
+    scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+}, [categoryFilter, moodFilter, timeFilter, searchQuery, sortOrder, viewMode]);
+// ====
+// ====
+// ====
+// ====
+// ====
+// ====
+// ====
+// ====
+// ====
+const totalItems = filteredAds.length;
+const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+const safePage = Math.min(currentPage, totalPages);
+
+const startIndex = (safePage - 1) * pageSize;
+const endIndex = Math.min(startIndex + pageSize, totalItems);
+const paginatedAds = useMemo(
+  () => filteredAds.slice(startIndex, endIndex),
+  [filteredAds, startIndex, endIndex],
+);
+
+// الهيرو السلايدر التلقائي مع شريط التقدم (مرتب بـ displayOrder ثم createdAt)
+const heroSlides = useMemo(() => {
+  const source = filteredAds.length > 0 ? filteredAds : ads;
+  const sorted = [...source].sort((a, b) => {
+    const orderDiff = (a.displayOrder ?? 100) - (b.displayOrder ?? 100);
+    if (orderDiff !== 0) return orderDiff;
+    const timeA = a.createdAt ? Date.parse(a.createdAt) : 0;
+    const timeB = b.createdAt ? Date.parse(b.createdAt) : 0;
+    return (
+      (Number.isNaN(timeA) ? 0 : timeA) - (Number.isNaN(timeB) ? 0 : timeB)
+    );
+  });
+  // return sorted.slice(0, 8);
+  return sorted;
+}, [filteredAds, ads]);
+
+const safeHeroIndex = heroSlides.length > 0 ? heroIndex % heroSlides.length : 0;
+const activeHeroAd = heroSlides[safeHeroIndex] ?? null;
   // =========
   // // =========
   // useEffect(() => {
@@ -1269,6 +1304,7 @@ const handleToggleVoiceSearch = () => {
   }>({ adId: null, index: 0 });
   const [heroTouchPause, setHeroTouchPause] = useState<boolean>(false);
   const heroImgTouchStartXRef = useRef<number | null>(null);
+  const heroImgDidSwipeRef = useRef<boolean>(false);
   const heroTouchResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
@@ -1501,8 +1537,7 @@ const effectiveIntervalMs =
 
               {/* <Zap className='w-3.5 h-3.5 text-amber-300 fill-amber-300/30 animate-pulse transition-transform duration-200 group-hover:scale-115 group-hover:-rotate-12' /> */}
 
-              <Zap className='w-3.5 h-3.5 text-amber-300 fill-amber-300/30 animate-bounce [animation-duration:2s] transition-transform duration-200 group-hover:scale-115 group-hover:-rotate-12' />
-
+              <Zap className='w-3.5 h-3.5 text-amber-300 fill-amber-300/30 animate-bounce [animation-duration:1.15s] [animation-timing-function:cubic-bezier(0.4,0,0.2,1)] motion-reduce:animate-none transition-transform duration-200 group-hover:scale-115 group-hover:-rotate-12' />
               <span className='relative z-10'>مفاجأة ليك</span>
             </button>
             {/* =========== */}
@@ -1558,70 +1593,278 @@ const effectiveIntervalMs =
         {/* .================== */}
         {/* .================== */}
         {/* .================== */}
-        {/* شريطا نبض العروض المتحرك */}
-        {specialOffers.length > 0 ? (
-          <div className='rounded-2xl bg-slate-900/90 border border-white/10 py-2 space-y-1.5 overflow-hidden'>
-            <div className='ad-marquee-wrap relative w-full overflow-hidden select-none'>
-              <div
-                dir='ltr'
-                className='ad-marquee-track ad-marquee-row-a flex w-max items-center gap-2'
-              >
-                {[...marqueeRowA, ...marqueeRowA, ...marqueeRowA].map(
-                  (offer, idx) => (
+        {/* .================== */}
+        {/* .================== */}
+        {/* .================== */}
+        {/* .================== */}
+        {/* .================== */}
+        {/* .================== */}
+        {/* .================== */}
+        {/* شريطا نبض العروض المتحرك (اتجاهين عكسيين + أسهم + قراءة سريعة) */}
+        {specialOffers.length > 0
+          ? (() => {
+              const rowA = specialOffers.filter((_, i) => i % 2 === 0);
+              const rowB = specialOffers.filter((_, i) => i % 2 === 1);
+              const safeRowA = rowA.length > 0 ? rowA : specialOffers;
+              const safeRowB = rowB.length > 0 ? rowB : safeRowA;
+
+              const fillRow = (items: typeof specialOffers) =>
+                items.length >= 4
+                  ? items
+                  : [...items, ...items, ...items, ...items].slice(0, 6);
+
+              const itemsA = fillRow(safeRowA);
+              const itemsB = fillRow(safeRowB);
+
+              const splitWords = (text?: string) =>
+                (text || '').trim().split(/\s+/).filter(Boolean);
+
+              const pauseTimers = new WeakMap<HTMLElement, number>();
+
+              const pauseEl = (el: HTMLElement | null, ms?: number) => {
+                if (!el || !el.isConnected) return;
+                const prevTimer = pauseTimers.get(el);
+                if (prevTimer) window.clearTimeout(prevTimer);
+                el.classList.add('is-paused');
+                if (typeof ms === 'number') {
+                  const id = window.setTimeout(() => {
+                    if (el.isConnected) el.classList.remove('is-paused');
+                    pauseTimers.delete(el);
+                  }, ms);
+                  pauseTimers.set(el, id);
+                }
+              };
+
+              const resumeEl = (el: HTMLElement | null) => {
+                if (!el || !el.isConnected) return;
+                const prevTimer = pauseTimers.get(el);
+                if (prevTimer) {
+                  window.clearTimeout(prevTimer);
+                  pauseTimers.delete(el);
+                }
+                el.classList.remove('is-paused');
+              };
+
+              const nudgeRow = (rowKey: 'a' | 'b', delta: number) => {
+                const wrap = document.querySelector<HTMLDivElement>(
+                  `[data-row="${rowKey}"]`,
+                );
+                if (!wrap || !wrap.isConnected) return;
+                pauseEl(wrap, 3500);
+                wrap.scrollBy({ left: delta, behavior: 'smooth' });
+              };
+
+              const handleFocusOffer = (offerId: string | number) => {
+                focusAdById(offerId);
+              };
+
+              const renderChip = (
+                offer: (typeof specialOffers)[number],
+                prefix: string,
+                accent: 'emerald' | 'cyan',
+              ) => {
+                const rawStore = (offer.storeName || '').trim();
+                const rawTitle = (offer.title || '').trim();
+                const storeWords = splitWords(rawStore);
+                const titleWords = splitWords(rawTitle);
+                const hasMore = storeWords.length > 2 || titleWords.length > 2;
+
+                const shortStore = storeWords.slice(0, 2).join(' ');
+                const shortTitle = titleWords.slice(0, 2).join(' ');
+
+                const accentClasses =
+                  accent === 'emerald'
+                    ? 'hover:bg-emerald-500/20 hover:border-emerald-400/40 text-emerald-300'
+                    : 'hover:bg-cyan-500/20 hover:border-cyan-400/40 text-cyan-300';
+
+                return (
+                  <div
+                    key={prefix}
+                    dir='rtl'
+                    className={`shrink-0 inline-flex items-center gap-0.5 rounded-full bg-white/[0.04] border border-white/10 px-1.5 py-[1px] text-[8.5px] sm:text-[9.5px] leading-tight text-slate-200 transition-colors duration-150 whitespace-nowrap ${accentClasses}`}
+                  >
                     <button
-                      key={`${offer.id}-rowA-${idx}`}
                       type='button'
-                      onClick={() => focusAdById(offer.id)}
-                      title={`${offer.storeName}: ${offer.title}`}
-                      dir='rtl'
-                      className='shrink-0 px-2.5 py-0.5 rounded-full bg-white/[0.04] hover:bg-emerald-500/20 border border-white/10 hover:border-emerald-400/40 text-[11px] text-slate-200 transition-colors duration-150 cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap'
+                      onClick={() => handleFocusOffer(offer.id)}
+                      title={`${rawStore}: ${rawTitle}`}
+                      className='inline-flex items-center gap-0.5 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-emerald-400 rounded-full'
                     >
-                      <Zap className='w-3 h-3 text-amber-400 shrink-0' />
-                      <span className='font-extrabold text-emerald-300 text-[10px] sm:text-[11px]'>
-                        {offer.storeName}:
+                      <Zap className='w-2 h-2 text-amber-400 shrink-0' />
+                      <span className='font-extrabold max-w-[54px] sm:max-w-[78px] truncate'>
+                        {shortStore}
                       </span>
-                      <span className='font-semibold text-[10px] sm:text-[11px]'>
-                        {offer.title}
+                      <span className='text-slate-500'>:</span>
+                      <span className='font-medium text-slate-200 max-w-[62px] sm:max-w-[92px] truncate'>
+                        {shortTitle}
                       </span>
                     </button>
-                  ),
-                )}
-              </div>
-            </div>
 
-            {marqueePool.length > 1 ? (
-              <div className='ad-marquee-wrap relative w-full overflow-hidden select-none'>
-                <div
-                  dir='ltr'
-                  className='ad-marquee-track ad-marquee-row-b flex w-max items-center gap-2'
-                >
-                  {[...marqueeRowB, ...marqueeRowB, ...marqueeRowB].map(
-                    (offer, idx) => (
+                    {hasMore ? (
                       <button
-                        key={`${offer.id}-rowB-${idx}`}
                         type='button'
-                        onClick={() => focusAdById(offer.id)}
-                        title={`${offer.storeName}: ${offer.title}`}
-                        dir='rtl'
-                        className='shrink-0 px-2.5 py-0.5 rounded-full bg-white/[0.04] hover:bg-emerald-500/20 border border-white/10 hover:border-emerald-400/40 text-[11px] text-slate-200 transition-colors duration-150 cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap'
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPeekOffer(offer);
+                        }}
+                        aria-label='قراءة الاسم والوصف الكامل'
+                        title='قراءة الاسم والوصف الكامل'
+                        className='p-[1px] rounded-full hover:bg-white/15 text-slate-300 hover:text-white cursor-pointer shrink-0'
                       >
-                        <Zap className='w-3 h-3 text-amber-400 shrink-0' />
-                        <span className='font-extrabold text-emerald-300 text-[10px] sm:text-[11px]'>
-                          {offer.storeName}:
-                        </span>
-                        <span className='font-semibold text-[10px] sm:text-[11px]'>
-                          {offer.title}
-                        </span>
+                        <Eye className='w-2 h-2' />
                       </button>
-                    ),
-                  )}
-                </div>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-        {/* .================== */}
+                    ) : null}
+                  </div>
+                );
+              };
 
+              return (
+                <div className='rounded-2xl bg-slate-900/90 border border-white/10 py-1 px-1 space-y-1 overflow-hidden'>
+                  {/* الصف الأول: شمال */}
+                  <div className='relative flex items-center gap-0.5'>
+                    <button
+                      type='button'
+                      onClick={() => nudgeRow('a', 160)}
+                      aria-label='إزاحة الشريط الأول يمين'
+                      className='z-10 shrink-0 p-0.5 rounded-full bg-slate-950/85 border border-white/10 text-slate-300 hover:text-emerald-300 cursor-pointer'
+                    >
+                      <ChevronRight className='w-2.5 h-2.5' />
+                    </button>
+
+                    <div
+                      data-row='a'
+                      dir='ltr'
+                      className='ad-marquee-wrap ad-mask flex-1 overflow-x-auto no-scrollbar select-none'
+                      onMouseEnter={(e) => pauseEl(e.currentTarget)}
+                      onMouseLeave={(e) => resumeEl(e.currentTarget)}
+                      onTouchStart={(e) => pauseEl(e.currentTarget)}
+                      onTouchEnd={(e) => pauseEl(e.currentTarget, 2500)}
+                    >
+                      <div className='ad-marquee-track ad-track-left flex w-max items-center'>
+                        <div className='flex items-center gap-1 pr-1 shrink-0'>
+                          {itemsA.map((offer, i) =>
+                            renderChip(offer, `a1-${offer.id}-${i}`, 'emerald'),
+                          )}
+                        </div>
+                        <div
+                          className='flex items-center gap-1 pr-1 shrink-0'
+                          aria-hidden='true'
+                        >
+                          {itemsA.map((offer, i) =>
+                            renderChip(offer, `a2-${offer.id}-${i}`, 'emerald'),
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type='button'
+                      onClick={() => nudgeRow('a', -160)}
+                      aria-label='إزاحة الشريط الأول يسار'
+                      className='z-10 shrink-0 p-0.5 rounded-full bg-slate-950/85 border border-white/10 text-slate-300 hover:text-emerald-300 cursor-pointer'
+                    >
+                      <ChevronLeft className='w-2.5 h-2.5' />
+                    </button>
+                  </div>
+
+                  {/* الصف الثاني: عكسه (يمين) */}
+                  {specialOffers.length > 1 ? (
+                    <div className='relative flex items-center gap-0.5'>
+                      <button
+                        type='button'
+                        onClick={() => nudgeRow('b', 160)}
+                        aria-label='إزاحة الشريط الثاني يمين'
+                        className='z-10 shrink-0 p-0.5 rounded-full bg-slate-950/85 border border-white/10 text-slate-300 hover:text-cyan-300 cursor-pointer'
+                      >
+                        <ChevronRight className='w-2.5 h-2.5' />
+                      </button>
+
+                      <div
+                        data-row='b'
+                        dir='ltr'
+                        className='ad-marquee-wrap ad-mask flex-1 overflow-x-auto no-scrollbar select-none'
+                        onMouseEnter={(e) => pauseEl(e.currentTarget)}
+                        onMouseLeave={(e) => resumeEl(e.currentTarget)}
+                        onTouchStart={(e) => pauseEl(e.currentTarget)}
+                        onTouchEnd={(e) => pauseEl(e.currentTarget, 2500)}
+                      >
+                        <div className='ad-marquee-track ad-track-right flex w-max items-center'>
+                          <div className='flex items-center gap-1 pr-1 shrink-0'>
+                            {itemsB.map((offer, i) =>
+                              renderChip(offer, `b1-${offer.id}-${i}`, 'cyan'),
+                            )}
+                          </div>
+                          <div
+                            className='flex items-center gap-1 pr-1 shrink-0'
+                            aria-hidden='true'
+                          >
+                            {itemsB.map((offer, i) =>
+                              renderChip(offer, `b2-${offer.id}-${i}`, 'cyan'),
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        type='button'
+                        onClick={() => nudgeRow('b', -160)}
+                        aria-label='إزاحة الشريط الثاني يسار'
+                        className='z-10 shrink-0 p-0.5 rounded-full bg-slate-950/85 border border-white/10 text-slate-300 hover:text-cyan-300 cursor-pointer'
+                      >
+                        <ChevronLeft className='w-2.5 h-2.5' />
+                      </button>
+                    </div>
+                  ) : null}
+
+                  {/* نافذة قراءة سريعة للنص الطويل */}
+                  {peekOffer ? (
+                    <div
+                      dir='rtl'
+                      onClick={() => setPeekOffer(null)}
+                      className='fixed inset-0 z-[9999] bg-black/70 flex items-center justify-center p-4'
+                    >
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className='w-full max-w-sm rounded-2xl bg-slate-900 border border-white/15 p-3.5 space-y-2.5 shadow-2xl'
+                      >
+                        <div className='flex items-center justify-between gap-2 border-b border-white/10 pb-2'>
+                          <span className='text-xs font-extrabold text-emerald-300'>
+                            {peekOffer.storeName}
+                          </span>
+                          <button
+                            type='button'
+                            onClick={() => setPeekOffer(null)}
+                            aria-label='إغلاق'
+                            className='p-1 rounded-lg bg-rose-600/90 text-white cursor-pointer'
+                          >
+                            <X className='w-3.5 h-3.5' />
+                          </button>
+                        </div>
+                        <p className='text-xs text-slate-200 leading-relaxed'>
+                          {peekOffer.title}
+                        </p>
+                        <button
+                          type='button'
+                          onClick={() => {
+                            handleFocusOffer(peekOffer.id);
+                            setPeekOffer(null);
+                          }}
+                          className='w-full py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-xs font-bold cursor-pointer'
+                        >
+                          الذهاب للإعلان
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })()
+          : null}
+        {/* .================== */}
+        {/* .================== */}
+        {/* .================== */}
+        {/* .================== */}
+        {/* .================== */}
+        {/* .================== */}
         {/* .================== */}
         {/* .================== */}
         {/* .================== */}
@@ -1668,6 +1911,10 @@ const effectiveIntervalMs =
           }}
           className='relative rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900/95 to-emerald-950/35 border border-emerald-400/25 overflow-hidden shadow-2xl select-none'
         >
+          {/* ================== */}
+          {/* ================== */}
+          {/* ================== */}
+          {/* ================== */}
           {/* شريط تقدم الحركة التلقائية */}
           <div className='h-1 w-full bg-slate-800/90'>
             <div
@@ -1675,17 +1922,40 @@ const effectiveIntervalMs =
               style={{ width: `${heroPaused ? 100 : heroProgress}%` }}
             />
           </div>
+          {/* ================== */}
+          {/* ================== */}
+          {/* ================== */}
+          {/* ================== */}
+          {/* ================== */}
+          {/* ================== */}
+          {/* ================== */}
+          {/* ================== */}
+          {/* ================== */}
+          {/* ================== */}
+          {/* ================== */}
+          {/* ================== */}
+          {/* ================== */}
 
           <div className='p-3.5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 items-center'>
+            {/* ===== */}
+            {/* ===== */}
+            {/* ===== */}
             {/* صورة الهيرو كاملة بدون قص + تبديل داخلي للصور + لمس الموبايل */}
             <div
               onTouchStart={(e) => {
                 e.stopPropagation();
                 triggerTouchCalmPause();
+                heroImgDidSwipeRef.current = false;
                 heroImgTouchStartXRef.current = e.touches[0]?.clientX ?? null;
               }}
-              onTouchMove={() => {
+              onTouchMove={(e) => {
                 triggerTouchCalmPause();
+                if (heroImgTouchStartXRef.current === null) return;
+                const currentX =
+                  e.touches[0]?.clientX ?? heroImgTouchStartXRef.current;
+                if (Math.abs(currentX - heroImgTouchStartXRef.current) > 12) {
+                  heroImgDidSwipeRef.current = true;
+                }
               }}
               onTouchEnd={(e) => {
                 e.stopPropagation();
@@ -1695,6 +1965,7 @@ const effectiveIntervalMs =
                   e.changedTouches[0]?.clientX ?? heroImgTouchStartXRef.current;
                 const diff = endX - heroImgTouchStartXRef.current;
                 if (Math.abs(diff) > 30) {
+                  heroImgDidSwipeRef.current = true;
                   if (diff > 0) goPrevHeroImg();
                   else goNextHeroImg();
                 }
@@ -1702,6 +1973,14 @@ const effectiveIntervalMs =
               }}
               className='lg:col-span-5 relative h-48 sm:h-60 rounded-2xl bg-slate-950/90 border border-white/10 flex items-center justify-center p-2.5 sm:p-3 overflow-hidden'
             >
+              {/* =========== */}
+              {/* =========== */}
+              {/* =========== */}
+              {/* =========== */}
+              {/* =========== */}
+              {/* =========== */}
+              {/* =========== */}
+              {/* =========== */}
               {currentHeroImage ? (
                 <Image
                   src={currentHeroImage}
@@ -1721,55 +2000,92 @@ const effectiveIntervalMs =
                 </div>
               )}
 
-              {/* بادج أعلى يمين: نوع العرض + شارة ترويجية */}
-              <div className='absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10'>
-                <span className='px-2 py-0.5 rounded-full bg-emerald-600/90 text-white text-[10px] sm:text-[11px] font-extrabold shadow'>
-                  {activeHeroAd.isSponsor ? 'راعي مميز' : 'عرض مختار'}
-                </span>
-                {activeHeroAd.promoBadge ? (
-                  <span className='px-2 py-0.5 rounded-full bg-amber-500/90 text-slate-950 text-[10px] sm:text-[11px] font-extrabold shadow'>
-                    {activeHeroAd.promoBadge}
-                  </span>
-                ) : null}
-              </div>
+              {/* طبقة نقر شاملة لفتح موديل المعاينة */}
+              <button
+                type='button'
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (heroImgDidSwipeRef.current) {
+                    heroImgDidSwipeRef.current = false;
+                    return;
+                  }
+                  setQuickPeekAdId(activeHeroAd.id);
+                }}
+                aria-label={`معاينة سريعة لعرض ${activeHeroAd.title}`}
+                title='معاينة سريعة للعرض'
+                className='group/peek absolute inset-0 z-10 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70'
+              >
+                <span className='sr-only'>معاينة سريعة للعرض</span>
+              </button>
 
-              {/* بادج رقم الإعلان ورقم الصورة الداخلية في كورنر مميز */}
-              <div className='absolute top-2.5 left-2.5 z-10 flex items-center gap-1'>
-                <span className='px-2 py-0.5 rounded-lg bg-indigo-600/90 border border-indigo-300/30 text-white text-[10px] font-extrabold shadow'>
-                  إعلان #{safeHeroIndex + 1}
-                </span>
-                {heroImages.length > 0 ? (
-                  <span className='px-2 py-0.5 rounded-lg bg-amber-400/95 text-slate-950 text-[10px] font-black shadow'>
-                    صورة {safeHeroImgIndex + 1}/{heroImages.length}
-                  </span>
-                ) : null}
-              </div>
+              {/* 1. أعلى يمين: نوع العرض */}
+              <span className='absolute top-3.5 right-3.5 sm:top-4 sm:right-4 z-20 px-2 py-0.5 rounded-full bg-emerald-600/85 backdrop-blur-sm border border-emerald-200/25 text-white text-[10px] sm:text-[11px] font-extrabold shadow pointer-events-none'>
+                {activeHeroAd.isSponsor ? 'راعي مميز' : 'عرض مختار'}
+              </span>
 
+              {/* 2. أعلى يسار: شارة ترويجية */}
+              {activeHeroAd.promoBadge ? (
+                <span
+                  title={activeHeroAd.promoBadge}
+                  className='absolute top-3.5 left-3.5 sm:top-4 sm:left-4 z-20 max-w-[105px] sm:max-w-[145px] truncate px-1.5 py-[1px] rounded-full bg-amber-500/85 backdrop-blur-sm border border-amber-200/40 text-slate-950 text-[8.5px] sm:text-[9.5px] leading-tight font-bold shadow pointer-events-none'
+                >
+                  {activeHeroAd.promoBadge}
+                </span>
+              ) : null}
+
+              {/* 3. أسفل يمين: رقم الإعلان */}
+              <span className='absolute bottom-3.5 right-3.5 sm:bottom-4 sm:right-4 z-20 px-2 py-0.5 rounded-lg bg-indigo-600/85 backdrop-blur-sm border border-indigo-300/30 text-white text-[10px] font-extrabold shadow pointer-events-none'>
+                إعلان #{safeHeroIndex + 1}
+              </span>
+
+              {/* 4. أسفل يسار: رقم الصورة الداخلية */}
+              {heroImages.length > 0 ? (
+                <span className='absolute bottom-3.5 left-3.5 sm:bottom-4 sm:left-4 z-20 px-2 py-0.5 rounded-lg bg-amber-400/90 backdrop-blur-sm border border-amber-100/40 text-slate-950 text-[10px] font-black shadow pointer-events-none'>
+                  صورة {safeHeroImgIndex + 1}/{heroImages.length}
+                </span>
+              ) : null}
+{/* =========== */}
+{/* =========== */}
+{/* =========== */}
+{/* =========== */}
+{/* =========== */}
+{/* =========== */}
+{/* =========== */}
+{/* =========== */}
+{/* =========== */}
+{/* =========== */}
+{/* =========== */}
               {/* أسهم تبديل الصور الداخلية للإعلان الحالي */}
               {heroImages.length > 1 ? (
                 <>
                   <button
                     type='button'
-                    onClick={goPrevHeroImg}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      goPrevHeroImg(e);
+                    }}
                     aria-label='الصورة السابقة داخل الإعلان'
                     title='الصورة السابقة'
-                    className='absolute right-2 top-1/2 -translate-y-1/2 z-10 p-1.5 rounded-full bg-slate-950/75 hover:bg-slate-900 border border-white/15 text-sky-200 transition cursor-pointer'
+                    className='absolute right-2 top-1/2 -translate-y-1/2 z-20 p-1.5 rounded-full bg-slate-950/75 hover:bg-slate-900 border border-white/15 text-sky-200 transition cursor-pointer'
                   >
                     <ChevronRight className='w-3.5 h-3.5' />
                   </button>
 
                   <button
                     type='button'
-                    onClick={goNextHeroImg}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      goNextHeroImg(e);
+                    }}
                     aria-label='الصورة التالية داخل الإعلان'
                     title='الصورة التالية'
-                    className='absolute left-2 top-1/2 -translate-y-1/2 z-10 p-1.5 rounded-full bg-slate-950/75 hover:bg-slate-900 border border-white/15 text-sky-200 transition cursor-pointer'
+                    className='absolute left-2 top-1/2 -translate-y-1/2 z-20 p-1.5 rounded-full bg-slate-950/75 hover:bg-slate-900 border border-white/15 text-sky-200 transition cursor-pointer'
                   >
                     <ChevronLeft className='w-3.5 h-3.5' />
                   </button>
 
                   {/* مؤشرات نقاط للصور الداخلية */}
-                  <div className='absolute bottom-2 inset-x-0 z-10 flex items-center justify-center gap-1'>
+                  <div className='absolute bottom-2 inset-x-0 z-20 flex items-center justify-center gap-1 pointer-events-none'>
                     {heroImages.map((_, i) => (
                       <button
                         key={i}
@@ -1779,7 +2095,7 @@ const effectiveIntervalMs =
                           setHeroImgIndex(i);
                         }}
                         aria-label={`صورة ${i + 1}`}
-                        className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                        className={`pointer-events-auto h-1.5 rounded-full transition-all cursor-pointer ${
                           i === safeHeroImgIndex
                             ? 'w-4 bg-amber-300'
                             : 'w-1.5 bg-white/35 hover:bg-white/60'
@@ -1790,7 +2106,24 @@ const effectiveIntervalMs =
                 </>
               ) : null}
             </div>
-
+            {/* ================ */}
+            {/* ================ */}
+            {/* ================ */}
+            {/* ================ */}
+            {/* ================ */}
+            {/* ================ */}
+            {/* ================ */}
+            {/* ================ */}
+            {/* ================ */}
+            {/* ================ */}
+            {/* ================ */}
+            {/* ================ */}
+            {/* ================ */}
+            {/* ================ */}
+            {/* ================ */}
+            {/* ================ */}
+            {/* ================ */}
+            {/* ================ */}
             {/* تفاصيل العرض في الهيرو — مضغوطة ومتوازنة على الموبايل */}
             <div className='lg:col-span-7 space-y-2 sm:space-y-3'>
               <div className='flex flex-wrap items-center justify-between gap-2'>
@@ -2209,6 +2542,13 @@ const effectiveIntervalMs =
                 {tf.label}
               </button>
             ))}
+            {/* =============== */}
+            {/* =============== */}
+            {/* =============== */}
+            {/* =============== */}
+            {/* =============== */}
+            {/* =============== */}
+            {/* =============== */}
 
             {/* تبديل نمط العرض */}
             <div className='flex items-center gap-1 bg-slate-950/80 border border-white/10 rounded-xl p-0.5'>
@@ -2250,6 +2590,15 @@ const effectiveIntervalMs =
               </button>
             </div>
           </div>
+          {/* =============== */}
+          {/* =============== */}
+          {/* =============== */}
+          {/* =============== */}
+          {/* =============== */}
+          {/* =============== */}
+          {/* =============== */}
+          {/* =============== */}
+          {/* =============== */}
         </div>
       </div>
 
