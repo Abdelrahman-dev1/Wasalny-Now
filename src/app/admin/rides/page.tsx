@@ -1,4 +1,5 @@
 'use client';
+import { NiceSelect, type NiceSelectOption } from '@/components/NiceSelect';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -74,8 +75,60 @@ interface RideLogRow {
   customer: ProfileMini | ProfileMini[] | null;
   driver: DriverMini | DriverMini[] | null;
 }
+// =============
+// =============
+// =============
+type AddressSide = 'both' | 'pickup' | 'dropoff';
 
-const ITEMS_PER_PAGE = 5;
+const addressSideOptions: NiceSelectOption<AddressSide>[] = [
+  { value: 'both', label: 'بداية أو نهاية' },
+  { value: 'pickup', label: 'نقطة البداية' },
+  { value: 'dropoff', label: 'نقطة النهاية' },
+];
+// =============
+// =============
+// =============
+type RideTypeFilter = 'all' | 'passenger' | 'parcel' | 'home_orders';
+
+const rideTypeOptions: NiceSelectOption<RideTypeFilter>[] = [
+  { value: 'all', label: 'كل الأنواع' },
+  { value: 'passenger', label: 'ركاب' },
+  { value: 'parcel', label: 'أمانة' },
+  { value: 'home_orders', label: 'طلبات البيت' },
+];
+// =============
+// =============
+// =============
+// =============
+// =============
+// =============
+const rideStatusOptions: NiceSelectOption<string>[] = [
+  { value: 'all', label: 'كل الحالات' },
+  { value: 'open', label: 'مفتوحة' },
+  { value: 'accepted', label: 'تم القبول' },
+  { value: 'arrived', label: 'السائق وصل' },
+  { value: 'in_progress', label: 'جارية الآن' },
+  { value: 'completed', label: 'مكتملة' },
+  { value: 'cancelled', label: 'ملغاة' },
+  { value: 'expired', label: 'منتهية' },
+];
+// =============
+// =============
+// =============
+// =============
+// =============
+// =============
+// =============
+// =============
+// =============
+// =============
+// =============
+// =============
+// =============
+// =============
+// =============
+// =============
+// const ITEMS_PER_PAGE = 5;
 
 function parseAddressWithMap(raw: string): {
   cleanText: string;
@@ -283,6 +336,22 @@ export default function AdminRidesLogPage() {
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [exactPrice, setExactPrice] = useState('');
+  // ==============
+  // ==============
+  // ==============
+  const [pageSize, setPageSize] = useState<number>(5);
+
+  const pageSizeOptions: NiceSelectOption<string>[] = [
+    { value: '5', label: '5 / صفحة' },
+    { value: '10', label: '10 / صفحة' },
+    { value: '20', label: '20 / صفحة' },
+    { value: '50', label: '50 / صفحة' },
+  ];
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  // ==============
 
   const [addressSide, setAddressSide] = useState<'both' | 'pickup' | 'dropoff'>(
     'both',
@@ -399,7 +468,6 @@ export default function AdminRidesLogPage() {
 
     return Array.from(map.values()).sort((a, b) => b.count - a.count);
   }, [rides, timeRange]);
-
 
   const filteredRides = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -532,14 +600,14 @@ export default function AdminRidesLogPage() {
   // =============
   // =============
   // =============
-useEffect(() => {
-  if (
-    selectedBeneficiaryKey !== 'all' &&
-    !beneficiaryStats.some((b) => b.key === selectedBeneficiaryKey)
-  ) {
-    setSelectedBeneficiaryKey('all');
-  }
-}, [beneficiaryStats, selectedBeneficiaryKey]);
+  useEffect(() => {
+    if (
+      selectedBeneficiaryKey !== 'all' &&
+      !beneficiaryStats.some((b) => b.key === selectedBeneficiaryKey)
+    ) {
+      setSelectedBeneficiaryKey('all');
+    }
+  }, [beneficiaryStats, selectedBeneficiaryKey]);
   useEffect(() => {
     setCurrentPage(1);
   }, [
@@ -556,18 +624,23 @@ useEffect(() => {
     addressSide,
     addressFilterText,
   ]);
-
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredRides.length / ITEMS_PER_PAGE),
-  );
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
+  const totalPages = Math.max(1, Math.ceil(filteredRides.length / pageSize));
   const safePage = Math.min(currentPage, totalPages);
 
   const paginatedRides = useMemo(() => {
-    const start = (safePage - 1) * ITEMS_PER_PAGE;
-    return filteredRides.slice(start, start + ITEMS_PER_PAGE);
-  }, [filteredRides, safePage]);
-
+    const start = (safePage - 1) * pageSize;
+    return filteredRides.slice(start, start + pageSize);
+  }, [filteredRides, safePage, pageSize]);
+  // ====
+  // ====
+  // ====
+  // ====
+  // ====
   const activeFiltersCount = useMemo(() => {
     let count = 0;
     if (timeRange !== 'all') count++;
@@ -581,7 +654,7 @@ useEffect(() => {
     if (addressFilterText.trim() !== '') count++;
     return count;
   }, [
-    timeRange ,
+    timeRange,
     onlyScheduled,
     onlyBeneficiary,
     selectedBeneficiaryKey,
@@ -613,7 +686,20 @@ useEffect(() => {
 
   return (
     <div className='rounded-2xl glass-panel border border-blue-500/20 p-3.5 sm:p-5 space-y-4 text-slate-100'>
-      {/* الهيدر + الباجينيشن العلوي (5 عناصر/صفحة + سكرول أفقي للأرقام) */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* ============== */}
+      {/* الهيدر + الباجينيشن العلوي (عدد عناصر متغير/صفحة + سكرول أفقي للأرقام) */}
       <div className='flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3 border-b border-slate-800'>
         <div className='flex items-center justify-between gap-2.5'>
           <div className='flex items-center gap-2.5'>
@@ -633,7 +719,7 @@ useEffect(() => {
                 <span className='text-blue-300 font-bold'>
                   {filteredRides.length}
                 </span>{' '}
-                (صفحة {safePage} من {totalPages} • 5/صفحة)
+                (صفحة {safePage} من {totalPages} • {pageSize}/صفحة)
               </p>
             </div>
           </div>
@@ -652,51 +738,79 @@ useEffect(() => {
         </div>
 
         {filteredRides.length > 0 && (
-          <div className='flex items-center gap-1.5 bg-slate-900 border border-slate-800 rounded-xl p-1 max-w-full'>
-            <button
-              type='button'
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              disabled={safePage <= 1}
-              className='px-2.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-blue-600/30 disabled:opacity-40 disabled:pointer-events-none text-slate-200 text-xs font-bold flex items-center gap-1 transition cursor-pointer shrink-0'
-            >
-              <ChevronRight className='w-3.5 h-3.5' />
-              <span className='hidden sm:inline'>السابق</span>
-            </button>
-
-            <div className='flex items-center gap-1 overflow-x-auto max-w-[190px] sm:max-w-[290px] px-1 py-0.5'>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map(
-                (pageNum) => {
-                  const active = pageNum === safePage;
-                  return (
-                    <button
-                      key={pageNum}
-                      type='button'
-                      onClick={() => setCurrentPage(pageNum)}
-                      className={`min-w-[28px] h-7 px-2 rounded-lg text-xs font-extrabold transition shrink-0 cursor-pointer ${
-                        active
-                          ? 'bg-gradient-to-r from-blue-600 to-emerald-600 text-white'
-                          : 'bg-slate-800/60 hover:bg-slate-800 text-slate-300'
-                      }`}
-                    >
-                      {pageNum}
-                    </button>
-                  );
-                },
-              )}
+          <div className='flex flex-wrap items-center gap-2'>
+            <div className='w-28 shrink-0'>
+              <NiceSelect<string>
+                value={String(pageSize)}
+                onChange={(val) => {
+                  setPageSize(Number(val));
+                  setCurrentPage(1);
+                }}
+                options={pageSizeOptions}
+                title='عدد العناصر في الصفحة'
+                placeholder='العدد...'
+                searchable={false}
+                className='block w-full'
+                buttonClassName='w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-bold text-slate-200 outline-none'
+                align='right'
+              />
             </div>
 
-            <button
-              type='button'
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              disabled={safePage >= totalPages}
-              className='px-2.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-emerald-600/30 disabled:opacity-40 disabled:pointer-events-none text-slate-200 text-xs font-bold flex items-center gap-1 transition cursor-pointer shrink-0'
-            >
-              <span className='hidden sm:inline'>التالي</span>
-              <ChevronLeft className='w-3.5 h-3.5' />
-            </button>
+            <div className='flex items-center gap-1.5 bg-slate-900 border border-slate-800 rounded-xl p-1 max-w-full'>
+              <button
+                type='button'
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={safePage <= 1}
+                className='px-2.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-blue-600/30 disabled:opacity-40 disabled:pointer-events-none text-slate-200 text-xs font-bold flex items-center gap-1 transition cursor-pointer shrink-0'
+              >
+                <ChevronRight className='w-3.5 h-3.5' />
+                <span className='hidden sm:inline'>السابق</span>
+              </button>
+
+              <div className='flex items-center gap-1 overflow-x-auto max-w-[190px] sm:max-w-[290px] px-1 py-0.5'>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                  (pageNum) => {
+                    const active = pageNum === safePage;
+                    return (
+                      <button
+                        key={pageNum}
+                        type='button'
+                        onClick={() => setCurrentPage(pageNum)}
+                        className={`min-w-[28px] h-7 px-2 rounded-lg text-xs font-extrabold transition shrink-0 cursor-pointer ${
+                          active
+                            ? 'bg-gradient-to-r from-blue-600 to-emerald-600 text-white'
+                            : 'bg-slate-800/60 hover:bg-slate-800 text-slate-300'
+                        }`}
+                      >
+                        {pageNum}
+                      </button>
+                    );
+                  },
+                )}
+              </div>
+
+              <button
+                type='button'
+                onClick={() =>
+                  setCurrentPage((p) => Math.min(totalPages, p + 1))
+                }
+                disabled={safePage >= totalPages}
+                className='px-2.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-emerald-600/30 disabled:opacity-40 disabled:pointer-events-none text-slate-200 text-xs font-bold flex items-center gap-1 transition cursor-pointer shrink-0'
+              >
+                <span className='hidden sm:inline'>التالي</span>
+                <ChevronLeft className='w-3.5 h-3.5' />
+              </button>
+            </div>
           </div>
         )}
       </div>
+      {/* ========== */}
+      {/* ========== */}
+      {/* ========== */}
+      {/* ========== */}
+      {/* ========== */}
+      {/* ========== */}
+      {/* ========== */}
       {/* ========== */}
       {/* ========== */}
       {/* ========== */}
@@ -738,27 +852,37 @@ useEffect(() => {
       {/* السيرش بار + أيقونات الفلترة السريعة */}
       <div className='space-y-3'>
         <div className='flex flex-wrap items-center gap-2'>
-          <div className='relative flex-1 min-w-[210px]'>
-            <Search className='w-4 h-4 text-blue-400 absolute right-3 top-2.5' />
+          {/* ============= */}
+          {/* ============= */}
+          {/* ============= */}
+          {/* ============= */}
+          <div className='relative flex-1 min-w-0 sm:min-w-[210px]'>
+            <Search className='w-4 h-4 text-blue-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none' />
             <input
               type='text'
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder='بحث بالكود، العنوان، القرية، العميل، السائق، المستفيد، التفاصيل...'
-              className='w-full pr-9 pl-8 py-2 rounded-xl bg-slate-900 border border-slate-700/80 focus:border-blue-500 text-white text-xs sm:text-sm outline-none transition'
+              title='بحث بالكود، العنوان، القرية، العميل، السائق، المستفيد، التفاصيل ...'
+              placeholder='بحث بالكود، العنوان، القرية، العميل، السائق، المستفيد، التفاصيل ...'
+              className='w-full pr-9 pl-8 py-2 rounded-xl bg-slate-900 border border-slate-700/80 focus:border-blue-500 text-white text-xs sm:text-sm placeholder:text-[8px] sm:placeholder:text-xs placeholder:tracking-tight outline-none transition'
             />
             {searchQuery ? (
               <button
                 type='button'
                 onClick={() => setSearchQuery('')}
-                className='absolute left-2.5 top-2.5 text-slate-400 hover:text-rose-400 cursor-pointer'
+                className='absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-400 cursor-pointer'
                 title='مسح البحث'
               >
                 <X className='w-4 h-4' />
               </button>
             ) : null}
           </div>
-
+          {/* ==== */}
+          {/* ==== */}
+          {/* ==== */}
+          {/* ==== */}
+          {/* ==== */}
+          {/* ==== */}
           <button
             type='button'
             onClick={() => setOnlyScheduled((prev) => !prev)}
@@ -929,26 +1053,34 @@ useEffect(() => {
                 />
               )}
             </div>
-
+            {/* =================== */}
+            {/* =================== */}
+            {/* =================== */}
+            {/* =================== */}
+            {/* =================== */}
+            {/* =================== */}
+            {/* =================== */}
             <div className='space-y-2 p-2.5 rounded-xl bg-slate-950/80 border border-slate-800'>
-              <div className='flex items-center justify-between'>
-                <span className='font-bold text-blue-300 flex items-center gap-1'>
+              <div className='flex items-center justify-between gap-2'>
+                <span className='font-bold text-blue-300 flex items-center gap-1 shrink-0'>
                   <MapPin className='w-3.5 h-3.5' /> فلتر العنوان
                 </span>
-                <select
-                  value={addressSide}
-                  onChange={(e) =>
-                    setAddressSide(
-                      e.target.value as 'both' | 'pickup' | 'dropoff',
-                    )
-                  }
-                  className='px-2 py-0.5 rounded-lg bg-slate-900 border border-slate-700 text-[10px] text-slate-200 outline-none'
-                >
-                  <option value='both'>بداية أو نهاية</option>
-                  <option value='pickup'>نقطة البداية</option>
-                  <option value='dropoff'>نقطة النهاية</option>
-                </select>
+
+                <div className='w-36 shrink-0'>
+                  <NiceSelect<AddressSide>
+                    value={addressSide}
+                    onChange={(val) => setAddressSide(val)}
+                    options={addressSideOptions}
+                    title='نطاق فلتر العنوان'
+                    placeholder='اختر النطاق...'
+                    searchable={false}
+                    className='block w-full'
+                    buttonClassName='w-full px-2 py-0.5 rounded-lg bg-slate-900 border border-slate-700 text-[10px] text-slate-200 outline-none'
+                    align='right'
+                  />
+                </div>
               </div>
+
               <input
                 type='text'
                 value={addressFilterText}
@@ -957,48 +1089,56 @@ useEffect(() => {
                 className='w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white outline-none'
               />
             </div>
-
+            {/* ======================== */}
+            {/* ======================== */}
+            {/* ======================== */}
+            {/* ======================== */}
+            {/* ======================== */}
+            {/* ======================== */}
             <div className='space-y-2 p-2.5 rounded-xl bg-slate-950/80 border border-slate-800'>
               <span className='font-bold text-slate-200 block'>نوع الطلب</span>
-              <select
+              <NiceSelect<RideTypeFilter>
                 value={typeFilter}
-                onChange={(e) =>
-                  setTypeFilter(
-                    e.target.value as
-                      | 'all'
-                      | 'passenger'
-                      | 'parcel'
-                      | 'home_orders',
-                  )
-                }
-                className='w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white outline-none'
-              >
-                <option value='all'>كل الأنواع</option>
-                <option value='passenger'>ركاب</option>
-                <option value='parcel'>أمانة</option>
-                <option value='home_orders'>طلبات البيت</option>
-              </select>
+                onChange={(val) => setTypeFilter(val)}
+                options={rideTypeOptions}
+                title='فلتر نوع الطلب'
+                placeholder='اختر نوع الطلب...'
+                searchable={false}
+                className='block w-full'
+                buttonClassName='w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white outline-none'
+                align='right'
+              />
             </div>
-
+            {/* =============== */}
+            {/* =============== */}
+            {/* =============== */}
+            {/* =============== */}
+            {/* =============== */}
+            {/* =============== */}
+            {/* =============== */}
             <div className='space-y-2 p-2.5 rounded-xl bg-slate-950/80 border border-slate-800'>
               <span className='font-bold text-slate-200 block'>
                 حالة الرحلة
               </span>
-              <select
+              <NiceSelect<string>
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className='w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white outline-none'
-              >
-                <option value='all'>كل الحالات</option>
-                <option value='open'>مفتوحة</option>
-                <option value='accepted'>تم القبول</option>
-                <option value='arrived'>السائق وصل</option>
-                <option value='in_progress'>جارية الآن</option>
-                <option value='completed'>مكتملة</option>
-                <option value='cancelled'>ملغاة</option>
-                <option value='expired'>منتهية</option>
-              </select>
+                onChange={(val) => setStatusFilter(val)}
+                options={rideStatusOptions}
+                title='فلتر حالة الرحلة'
+                placeholder='اختر حالة الرحلة...'
+                searchable={false}
+                className='block w-full'
+                buttonClassName='w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white outline-none'
+                align='right'
+              />
             </div>
+            {/* ======================= */}
+            {/* ======================= */}
+            {/* ======================= */}
+            {/* ======================= */}
+            {/* ======================= */}
+            {/* ======================= */}
+            {/* ======================= */}
           </div>
         ) : null}
       </div>

@@ -1,7 +1,7 @@
 'use client';
 import Image from 'next/image';
 
-import React, { useEffect, useState, type FormEvent } from 'react';
+import React, { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   X,
   UploadCloud,
@@ -136,6 +136,7 @@ export default function AdEditorModal({
   // ========
   // ========
   // ========
+  const touchStartXRef = useRef<number | null>(null); // ✅ في القمة دايمًا
   const [planTier, setPlanTier] = useState<AdPlanTier>('vip');
   const [durationType, setDurationType] = useState<AdDurationType>('monthly');
   const [durationDays, setDurationDays] = useState<number>(30);
@@ -194,6 +195,7 @@ export default function AdEditorModal({
   // =========
   // =========
   // =========
+
   // =========
   // =========
   // =========
@@ -265,7 +267,7 @@ export default function AdEditorModal({
       const days = 30;
       const end = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
       const reminder = new Date(end.getTime() - 24 * 60 * 60 * 1000);
-setDisplayOrder(100);
+      setDisplayOrder(100);
       setMerchantName('');
       setStoreName('');
       setPhone('');
@@ -471,6 +473,7 @@ setDisplayOrder(100);
   // =================
   // =================
   // =================
+
   // =================
   // =================
   // =================
@@ -555,6 +558,22 @@ setDisplayOrder(100);
   // =======================================
   // =======================================
   // =======================================
+  // const touchStartXRef = useRef<number | null>(null);
+  const SWIPE_THRESHOLD = 40;
+
+  const previewImagesCount = previewCampaignObj?.images?.length ?? 0; // عدّل الاسم لو مصفوفة الصور اسمها مختلف
+
+  const handleNextPreviewImg = () => {
+    if (previewImagesCount <= 1) return;
+    setPreviewImgIdx((prev) => (prev + 1) % previewImagesCount);
+  };
+
+  const handlePrevPreviewImg = () => {
+    if (previewImagesCount <= 1) return;
+    setPreviewImgIdx(
+      (prev) => (prev - 1 + previewImagesCount) % previewImagesCount,
+    );
+  };
   // =======================================
   // =======================================
   // =======================================
@@ -628,6 +647,7 @@ setDisplayOrder(100);
   // =======================================
   // =======================================
   // =======================================
+
   // =======================================
   // =======================================
   // =======================================
@@ -1391,8 +1411,30 @@ setDisplayOrder(100);
                 </div>
 
                 {/* بطاقة المعاينة */}
+
                 <div className='rounded-xl bg-slate-900/90 border border-white/10 overflow-hidden shadow-md min-w-0'>
-                  <div className='relative h-36 sm:h-44 bg-slate-950/90 flex items-center justify-center overflow-hidden p-2'>
+                  <div
+                    onTouchStart={(e) => {
+                      touchStartXRef.current = e.touches[0]?.clientX ?? null;
+                    }}
+                    onTouchEnd={(e) => {
+                      const startX = touchStartXRef.current;
+                      touchStartXRef.current = null;
+                      if (startX === null) return;
+
+                      const endX = e.changedTouches[0]?.clientX ?? startX;
+                      const deltaX = endX - startX;
+
+                      if (Math.abs(deltaX) < SWIPE_THRESHOLD) return;
+
+                      if (deltaX < 0) {
+                        handleNextPreviewImg();
+                      } else {
+                        handlePrevPreviewImg();
+                      }
+                    }}
+                    className='relative h-36 sm:h-44 bg-slate-950/90 flex items-center justify-center overflow-hidden p-2 touch-pan-y select-none'
+                  >
                     {currentPreviewImg ? (
                       <Image
                         key={`${currentPreviewImg.url}-${previewImgIdx}`}

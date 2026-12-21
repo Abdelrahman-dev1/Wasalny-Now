@@ -108,7 +108,7 @@ interface AdsDirectoryBoardProps {
 
 const FAVORITES_STORAGE_KEY = 'wasalny_now_ads_favorites_v1';
 const HERO_INTERVAL_MS = 4500;
-const AUTO_TOUR_INTERVAL_MS = 3800;
+const AUTO_TOUR_INTERVAL_MS = 3500;
 
 const HOOK_LINES = [
   'مين قال إن العروض الحلوة محتاجة مشوار؟ كل جديد في مكان واحد',
@@ -395,115 +395,115 @@ export default function AdsDirectoryBoard({
   // ==========
   // ==========
 
-const [peekOffer, setPeekOffer] = useState<
-  (typeof specialOffers)[number] | null
->(null);
+  const [peekOffer, setPeekOffer] = useState<
+    (typeof specialOffers)[number] | null
+  >(null);
 
   // ==========
   // ==========
-const emptySubscribe = () => () => {};
+  const emptySubscribe = () => () => {};
 
-const isSpeechRecognitionSupported = useSyncExternalStore(
-  emptySubscribe,
-  () =>
-    typeof window !== 'undefined' &&
-    Boolean(
-      (
-        window as unknown as {
-          SpeechRecognition?: unknown;
-          webkitSpeechRecognition?: unknown;
-        }
-      ).SpeechRecognition ||
-      (
-        window as unknown as {
-          SpeechRecognition?: unknown;
-          webkitSpeechRecognition?: unknown;
-        }
-      ).webkitSpeechRecognition,
-    ),
-  () => false,
-);
+  const isSpeechRecognitionSupported = useSyncExternalStore(
+    emptySubscribe,
+    () =>
+      typeof window !== 'undefined' &&
+      Boolean(
+        (
+          window as unknown as {
+            SpeechRecognition?: unknown;
+            webkitSpeechRecognition?: unknown;
+          }
+        ).SpeechRecognition ||
+        (
+          window as unknown as {
+            SpeechRecognition?: unknown;
+            webkitSpeechRecognition?: unknown;
+          }
+        ).webkitSpeechRecognition,
+      ),
+    () => false,
+  );
 
-const [isListening, setIsListening] = useState(false);
-const recognitionRef = useRef<{
-  stop: () => void;
-  start: () => void;
-} | null>(null);
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef<{
+    stop: () => void;
+    start: () => void;
+  } | null>(null);
 
-const handleToggleVoiceSearch = () => {
-  if (!isSpeechRecognitionSupported) return;
+  const handleToggleVoiceSearch = () => {
+    if (!isSpeechRecognitionSupported) return;
 
-  if (isListening) {
-    recognitionRef.current?.stop();
-    setIsListening(false);
-    return;
-  }
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
 
-  const win = window as unknown as {
-    SpeechRecognition?: new () => {
-      lang: string;
-      interimResults: boolean;
-      maxAlternatives: number;
-      onresult:
-        | ((event: {
-            results: ArrayLike<ArrayLike<{ transcript: string }>>;
-          }) => void)
-        | null;
-      onerror: (() => void) | null;
-      onend: (() => void) | null;
-      start: () => void;
-      stop: () => void;
+    const win = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        maxAlternatives: number;
+        onresult:
+          | ((event: {
+              results: ArrayLike<ArrayLike<{ transcript: string }>>;
+            }) => void)
+          | null;
+        onerror: (() => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+        stop: () => void;
+      };
+      webkitSpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        maxAlternatives: number;
+        onresult:
+          | ((event: {
+              results: ArrayLike<ArrayLike<{ transcript: string }>>;
+            }) => void)
+          | null;
+        onerror: (() => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+        stop: () => void;
+      };
     };
-    webkitSpeechRecognition?: new () => {
-      lang: string;
-      interimResults: boolean;
-      maxAlternatives: number;
-      onresult:
-        | ((event: {
-            results: ArrayLike<ArrayLike<{ transcript: string }>>;
-          }) => void)
-        | null;
-      onerror: (() => void) | null;
-      onend: (() => void) | null;
-      start: () => void;
-      stop: () => void;
+
+    const SpeechRecognitionCtor =
+      win.SpeechRecognition || win.webkitSpeechRecognition;
+
+    if (!SpeechRecognitionCtor) return;
+
+    const recognition = new SpeechRecognitionCtor();
+    recognition.lang = 'ar-EG';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+      if (transcript) {
+        setSearchQuery(transcript);
+      }
     };
-  };
 
-  const SpeechRecognitionCtor =
-    win.SpeechRecognition || win.webkitSpeechRecognition;
+    recognition.onerror = () => {
+      setIsListening(false);
+    };
 
-  if (!SpeechRecognitionCtor) return;
+    recognition.onend = () => {
+      setIsListening(false);
+    };
 
-  const recognition = new SpeechRecognitionCtor();
-  recognition.lang = 'ar-EG';
-  recognition.interimResults = false;
-  recognition.maxAlternatives = 1;
+    recognitionRef.current = recognition;
+    setIsListening(true);
 
-  recognition.onresult = (event) => {
-    const transcript = event.results?.[0]?.[0]?.transcript?.trim();
-    if (transcript) {
-      setSearchQuery(transcript);
+    try {
+      recognition.start();
+    } catch {
+      setIsListening(false);
     }
   };
-
-  recognition.onerror = () => {
-    setIsListening(false);
-  };
-
-  recognition.onend = () => {
-    setIsListening(false);
-  };
-
-  recognitionRef.current = recognition;
-  setIsListening(true);
-
-  try {
-    recognition.start();
-  } catch {
-    setIsListening(false);
-  }
-};
 
   // ==========
   // ==========
@@ -664,16 +664,16 @@ const handleToggleVoiceSearch = () => {
         return true;
       });
 
-    const detailRows = deliverableRows.filter((row) => {
-      const placements = toStringArray(
-        row.placements ?? row.placement ?? row.target_placements ?? [],
-      ).map((p) => p.trim().toLowerCase());
-      return placements.includes('ad_details');
-    });
+      const detailRows = deliverableRows.filter((row) => {
+        const placements = toStringArray(
+          row.placements ?? row.placement ?? row.target_placements ?? [],
+        ).map((p) => p.trim().toLowerCase());
+        return placements.includes('ad_details');
+      });
 
-    const normalized = detailRows.map((row, idx) =>
-      normalizeCampaignRecord(row, subMap, idx),
-    );
+      const normalized = detailRows.map((row, idx) =>
+        normalizeCampaignRecord(row, subMap, idx),
+      );
       setAds(normalized);
     } catch (err) {
       const msg =
@@ -732,179 +732,187 @@ const handleToggleVoiceSearch = () => {
     },
     [],
   );
-// =========
-// =========
-// =========
-// =========
-const stats = useMemo(() => {
-  const totalCount = ads.length;
-  const adDetailsCount = ads.filter((item) =>
-    item.placements.includes('ad_details'),
-  ).length;
-  const activeCount = ads.filter((item) => item.isActive).length;
-  const sponsorsCount = ads.filter((item) => item.isSponsor).length;
-  const favoritesCount = favoriteIds.length;
-  const totalInteractions = ads.reduce(
-    (sum, item) => sum + item.likesCount + item.commentsCount,
-    0,
-  );
-
-  return {
-    totalCount,
-    adDetailsCount,
-    activeCount,
-    sponsorsCount,
-    favoritesCount,
-    totalInteractions,
-  };
-}, [ads, favoriteIds.length]);
-
-const specialOffers = useMemo(() => {
-  const offers = ads.filter(
-    (item) => Boolean(item.promoBadge) || item.isSponsor || item.isActive,
-  );
-  return [...offers].sort((a, b) => {
-    const orderDiff = (a.displayOrder ?? 100) - (b.displayOrder ?? 100);
-    if (orderDiff !== 0) return orderDiff;
-    const timeA = a.createdAt ? Date.parse(a.createdAt) : 0;
-    const timeB = b.createdAt ? Date.parse(b.createdAt) : 0;
-    return (
-      (Number.isNaN(timeA) ? 0 : timeA) - (Number.isNaN(timeB) ? 0 : timeB)
+  // =========
+  // =========
+  // =========
+  // =========
+  const stats = useMemo(() => {
+    const totalCount = ads.length;
+    const adDetailsCount = ads.filter((item) =>
+      item.placements.includes('ad_details'),
+    ).length;
+    const activeCount = ads.filter((item) => item.isActive).length;
+    const sponsorsCount = ads.filter((item) => item.isSponsor).length;
+    const favoritesCount = favoriteIds.length;
+    const totalInteractions = ads.reduce(
+      (sum, item) => sum + item.likesCount + item.commentsCount,
+      0,
     );
-  });
-}, [ads]);
 
-const filteredAds = useMemo(() => {
-  const normalizedQuery = normalizeArabicText(searchQuery);
+    return {
+      totalCount,
+      adDetailsCount,
+      activeCount,
+      sponsorsCount,
+      favoritesCount,
+      totalInteractions,
+    };
+  }, [ads, favoriteIds.length]);
 
-  const list = ads.filter((item) => {
-    if (
-      categoryFilter === 'ad_details' &&
-      !item.placements.includes('ad_details')
-    ) {
-      return false;
-    }
-    if (categoryFilter === 'active' && !item.isActive) {
-      return false;
-    }
-    if (categoryFilter === 'sponsors' && !item.isSponsor) {
-      return false;
-    }
-    if (categoryFilter === 'favorites' && !favoriteIds.includes(item.id)) {
-      return false;
-    }
-
-    if (moodFilter === 'deals' && !item.promoBadge && !item.isSponsor) {
-      return false;
-    }
-    if (moodFilter === 'nearby' && item.isOnline) {
-      return false;
-    }
-    if (
-      moodFilter === 'popular' &&
-      item.likesCount + item.commentsCount + item.viewsCount <= 0
-    ) {
-      return false;
-    }
-    if (moodFilter === 'fresh' && !passesTimeFilter(item.createdAt, 'week')) {
-      return false;
-    }
-
-    if (!passesTimeFilter(item.createdAt, timeFilter)) {
-      return false;
-    }
-
-    if (normalizedQuery) {
-      const hay = normalizeArabicText(
-        [
-          item.title,
-          item.description,
-          item.storeName,
-          item.locationText,
-          item.promoBadge,
-          item.placements.map(getFriendlyPlacementLabel).join(' '),
-          item.placements.join(' '),
-        ].join(' '),
+  const specialOffers = useMemo(() => {
+    const offers = ads.filter(
+      (item) => Boolean(item.promoBadge) || item.isSponsor || item.isActive,
+    );
+    return [...offers].sort((a, b) => {
+      const orderDiff = (a.displayOrder ?? 100) - (b.displayOrder ?? 100);
+      if (orderDiff !== 0) return orderDiff;
+      const timeA = a.createdAt ? Date.parse(a.createdAt) : 0;
+      const timeB = b.createdAt ? Date.parse(b.createdAt) : 0;
+      return (
+        (Number.isNaN(timeA) ? 0 : timeA) - (Number.isNaN(timeB) ? 0 : timeB)
       );
-      if (!hay.includes(normalizedQuery)) return false;
+    });
+  }, [ads]);
+
+  const filteredAds = useMemo(() => {
+    const normalizedQuery = normalizeArabicText(searchQuery);
+
+    const list = ads.filter((item) => {
+      if (
+        categoryFilter === 'ad_details' &&
+        !item.placements.includes('ad_details')
+      ) {
+        return false;
+      }
+      if (categoryFilter === 'active' && !item.isActive) {
+        return false;
+      }
+      if (categoryFilter === 'sponsors' && !item.isSponsor) {
+        return false;
+      }
+      if (categoryFilter === 'favorites' && !favoriteIds.includes(item.id)) {
+        return false;
+      }
+
+      if (moodFilter === 'deals' && !item.promoBadge && !item.isSponsor) {
+        return false;
+      }
+      if (moodFilter === 'nearby' && item.isOnline) {
+        return false;
+      }
+      if (
+        moodFilter === 'popular' &&
+        item.likesCount + item.commentsCount + item.viewsCount <= 0
+      ) {
+        return false;
+      }
+      if (moodFilter === 'fresh' && !passesTimeFilter(item.createdAt, 'week')) {
+        return false;
+      }
+
+      if (!passesTimeFilter(item.createdAt, timeFilter)) {
+        return false;
+      }
+
+      if (normalizedQuery) {
+        const hay = normalizeArabicText(
+          [
+            item.title,
+            item.description,
+            item.storeName,
+            item.locationText,
+            item.promoBadge,
+            item.placements.map(getFriendlyPlacementLabel).join(' '),
+            item.placements.join(' '),
+          ].join(' '),
+        );
+        if (!hay.includes(normalizedQuery)) return false;
+      }
+
+      return true;
+    });
+
+    return [...list].sort((a, b) => {
+      if (sortOrder === 'popular') {
+        const scoreA = a.likesCount * 2 + a.commentsCount * 3 + a.viewsCount;
+        const scoreB = b.likesCount * 2 + b.commentsCount * 3 + b.viewsCount;
+        return scoreB - scoreA;
+      }
+
+      const orderA = a.displayOrder ?? 100;
+      const orderB = b.displayOrder ?? 100;
+      if (orderA !== orderB) {
+        return sortOrder === 'oldest' ? orderB - orderA : orderA - orderB;
+      }
+
+      const timeA = a.createdAt ? Date.parse(a.createdAt) : 0;
+      const timeB = b.createdAt ? Date.parse(b.createdAt) : 0;
+      const safeA = Number.isNaN(timeA) ? 0 : timeA;
+      const safeB = Number.isNaN(timeB) ? 0 : timeB;
+
+      return sortOrder === 'oldest' ? safeB - safeA : safeA - safeB;
+    });
+  }, [
+    ads,
+    categoryFilter,
+    moodFilter,
+    timeFilter,
+    searchQuery,
+    sortOrder,
+    favoriteIds,
+  ]);
+
+  useEffect(() => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
     }
+  }, [
+    categoryFilter,
+    moodFilter,
+    timeFilter,
+    searchQuery,
+    sortOrder,
+    viewMode,
+  ]);
+  // ====
+  // ====
+  // ====
+  // ====
+  // ====
+  // ====
+  // ====
+  // ====
+  // ====
+  const totalItems = filteredAds.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
 
-    return true;
-  });
+  const startIndex = (safePage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, totalItems);
+  const paginatedAds = useMemo(
+    () => filteredAds.slice(startIndex, endIndex),
+    [filteredAds, startIndex, endIndex],
+  );
 
-  return [...list].sort((a, b) => {
-    if (sortOrder === 'popular') {
-      const scoreA = a.likesCount * 2 + a.commentsCount * 3 + a.viewsCount;
-      const scoreB = b.likesCount * 2 + b.commentsCount * 3 + b.viewsCount;
-      return scoreB - scoreA;
-    }
+  // الهيرو السلايدر التلقائي مع شريط التقدم (مرتب بـ displayOrder ثم createdAt)
+  const heroSlides = useMemo(() => {
+    const source = filteredAds.length > 0 ? filteredAds : ads;
+    const sorted = [...source].sort((a, b) => {
+      const orderDiff = (a.displayOrder ?? 100) - (b.displayOrder ?? 100);
+      if (orderDiff !== 0) return orderDiff;
+      const timeA = a.createdAt ? Date.parse(a.createdAt) : 0;
+      const timeB = b.createdAt ? Date.parse(b.createdAt) : 0;
+      return (
+        (Number.isNaN(timeA) ? 0 : timeA) - (Number.isNaN(timeB) ? 0 : timeB)
+      );
+    });
+    // return sorted.slice(0, 8);
+    return sorted;
+  }, [filteredAds, ads]);
 
-    const orderA = a.displayOrder ?? 100;
-    const orderB = b.displayOrder ?? 100;
-    if (orderA !== orderB) {
-      return sortOrder === 'oldest' ? orderB - orderA : orderA - orderB;
-    }
-
-    const timeA = a.createdAt ? Date.parse(a.createdAt) : 0;
-    const timeB = b.createdAt ? Date.parse(b.createdAt) : 0;
-    const safeA = Number.isNaN(timeA) ? 0 : timeA;
-    const safeB = Number.isNaN(timeB) ? 0 : timeB;
-
-    return sortOrder === 'oldest' ? safeB - safeA : safeA - safeB;
-  });
-}, [
-  ads,
-  categoryFilter,
-  moodFilter,
-  timeFilter,
-  searchQuery,
-  sortOrder,
-  favoriteIds,
-]);
-
-useEffect(() => {
-  if (scrollContainerRef.current) {
-    scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-}, [categoryFilter, moodFilter, timeFilter, searchQuery, sortOrder, viewMode]);
-// ====
-// ====
-// ====
-// ====
-// ====
-// ====
-// ====
-// ====
-// ====
-const totalItems = filteredAds.length;
-const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-const safePage = Math.min(currentPage, totalPages);
-
-const startIndex = (safePage - 1) * pageSize;
-const endIndex = Math.min(startIndex + pageSize, totalItems);
-const paginatedAds = useMemo(
-  () => filteredAds.slice(startIndex, endIndex),
-  [filteredAds, startIndex, endIndex],
-);
-
-// الهيرو السلايدر التلقائي مع شريط التقدم (مرتب بـ displayOrder ثم createdAt)
-const heroSlides = useMemo(() => {
-  const source = filteredAds.length > 0 ? filteredAds : ads;
-  const sorted = [...source].sort((a, b) => {
-    const orderDiff = (a.displayOrder ?? 100) - (b.displayOrder ?? 100);
-    if (orderDiff !== 0) return orderDiff;
-    const timeA = a.createdAt ? Date.parse(a.createdAt) : 0;
-    const timeB = b.createdAt ? Date.parse(b.createdAt) : 0;
-    return (
-      (Number.isNaN(timeA) ? 0 : timeA) - (Number.isNaN(timeB) ? 0 : timeB)
-    );
-  });
-  // return sorted.slice(0, 8);
-  return sorted;
-}, [filteredAds, ads]);
-
-const safeHeroIndex = heroSlides.length > 0 ? heroIndex % heroSlides.length : 0;
-const activeHeroAd = heroSlides[safeHeroIndex] ?? null;
+  const safeHeroIndex =
+    heroSlides.length > 0 ? heroIndex % heroSlides.length : 0;
+  const activeHeroAd = heroSlides[safeHeroIndex] ?? null;
   // =========
   // // =========
   // useEffect(() => {
@@ -955,8 +963,10 @@ const activeHeroAd = heroSlides[safeHeroIndex] ?? null;
   // // =========
   // =========
   // =========
-
-  // الجولات التلقائية داخل صندوق الإعلانات
+  // =========
+  // =========
+  // =========
+  // الجولات التلقائية داخل صندوق الإعلانات (متزامنة مع نهاية السكرول والشريط)
   useEffect(() => {
     if (
       !autoTourActive ||
@@ -970,14 +980,29 @@ const activeHeroAd = heroSlides[safeHeroIndex] ?? null;
     const timer = window.setInterval(() => {
       const container = scrollContainerRef.current;
       if (!container) return;
-      const nextTop = container.scrollTop + 260;
-      if (nextTop + container.clientHeight >= container.scrollHeight - 16) {
+
+      const maxScroll = Math.max(
+        0,
+        container.scrollHeight - container.clientHeight,
+      );
+      if (maxScroll <= 2) {
+        setScrollProgress(100);
+        setAutoTourActive(false);
+        showToast('أنهيت الجولة التلقائية بنجاح!');
+        return;
+      }
+
+      // لو وصلنا للنهاية الفعلية للصندوق، نكمل 100% ثم نرجع للبداية ونوقف الجولة
+      if (container.scrollTop >= maxScroll - 4) {
+        setScrollProgress(100);
         container.scrollTo({ top: 0, behavior: 'smooth' });
         setAutoTourActive(false);
         showToast('أنهيت الجولة التلقائية بنجاح!');
-      } else {
-        container.scrollTo({ top: nextTop, behavior: 'smooth' });
+        return;
       }
+
+      const nextTop = Math.min(maxScroll, container.scrollTop + 260);
+      container.scrollTo({ top: nextTop, behavior: 'smooth' });
     }, AUTO_TOUR_INTERVAL_MS);
 
     return () => window.clearInterval(timer);
@@ -988,6 +1013,27 @@ const activeHeroAd = heroSlides[safeHeroIndex] ?? null;
     quickPeekAdId,
     showToast,
   ]);
+  // =========
+  // =========
+  // =========
+  // =========
+  // =========
+  // =========
+  // =========
+  // =========
+
+
+
+  // =========
+  // =========
+  // =========
+  // =========
+  // =========
+  // =========
+  // =========
+  // =========
+  // =========
+  // =========
 
   // تسجيل مشاهدة الكروت الظاهرة داخل صندوق السكرول تلقائياً
   useEffect(() => {
@@ -1018,22 +1064,83 @@ const activeHeroAd = heroSlides[safeHeroIndex] ?? null;
 
     return () => observer.disconnect();
   }, [paginatedAds, recordMetric]);
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+const handleContainerScroll = useCallback(() => {
+  const el = scrollContainerRef.current;
+  if (!el) return;
 
-  const handleContainerScroll = () => {
+  const maxScroll = el.scrollHeight - el.clientHeight;
+  if (maxScroll <= 1) {
+    setScrollProgress(100);
+    setShowScrollTopBtn(false);
+    setReachedScrollEnd(true);
+    return;
+  }
+
+  const currentTop = el.scrollTop;
+  const isAtBottom = currentTop + el.clientHeight >= el.scrollHeight - 4;
+  const pct = isAtBottom
+    ? 100
+    : Math.min(100, Math.max(0, (currentTop / maxScroll) * 100));
+
+  setScrollProgress(pct);
+  setShowScrollTopBtn(currentTop > 120);
+  setReachedScrollEnd(isAtBottom);
+}, []);
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  useEffect(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
-    const maxScroll = el.scrollHeight - el.clientHeight;
-    if (maxScroll <= 0) {
-      setScrollProgress(100);
-      setShowScrollTopBtn(false);
-      setReachedScrollEnd(true);
-      return;
+
+    handleContainerScroll();
+
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      handleContainerScroll();
+    });
+    observer.observe(el);
+    if (el.firstElementChild) {
+      observer.observe(el.firstElementChild);
     }
-    const pct = Math.min(100, Math.max(0, (el.scrollTop / maxScroll) * 100));
-    setScrollProgress(pct);
-    setShowScrollTopBtn(el.scrollTop > 120);
-    setReachedScrollEnd(pct >= 94);
-  };
+
+    return () => observer.disconnect();
+  }, [handleContainerScroll, paginatedAds, viewMode, loading]);
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
 
   const scrollBoxToTop = () => {
     scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1082,12 +1189,11 @@ const activeHeroAd = heroSlides[safeHeroIndex] ?? null;
       : [...favoriteIds, ad.id];
     persistFavorites(next);
     triggerPulse(ad.id);
-  showToast(
-    exists
-      ? `تمت إزالة "${ad.title}" من المفضلة`
-      : `تم حفظ "${ad.title}" في المفضلة — اطلع لبوكسات الفلاتر للمعاينة`,
-  );
-
+    showToast(
+      exists
+        ? `تمت إزالة "${ad.title}" من المفضلة`
+        : `تم حفظ "${ad.title}" في المفضلة — اطلع لبوكسات الفلاتر للمعاينة`,
+    );
   };
 
   const handleLikeAd = async (ad: DirectoryAdItem) => {
@@ -1328,17 +1434,17 @@ const activeHeroAd = heroSlides[safeHeroIndex] ?? null;
   const currentHeroImage = heroImages[safeHeroImgIndex] ?? null;
 
   // تبديل تلقائي للصور الداخلية للإعلان الحالي فقط
-const HERO_INNER_IMG_MS = 2000;
+  const HERO_INNER_IMG_MS = 2000;
 
-useEffect(() => {
-  if (heroImages.length <= 1 || heroPaused || heroTouchPause) return;
+  useEffect(() => {
+    if (heroImages.length <= 1 || heroPaused || heroTouchPause) return;
 
-  const timer = setInterval(() => {
-    setHeroImgIndex((prev) => (prev + 1) % heroImages.length);
-  }, HERO_INNER_IMG_MS);
+    const timer = setInterval(() => {
+      setHeroImgIndex((prev) => (prev + 1) % heroImages.length);
+    }, HERO_INNER_IMG_MS);
 
-  return () => clearInterval(timer);
-}, [heroImages.length, heroPaused, heroTouchPause, activeHeroId]);
+    return () => clearInterval(timer);
+  }, [heroImages.length, heroPaused, heroTouchPause, activeHeroId]);
 
   // تنظيف مؤقت استئناف اللمس عند إلغاء التحميل
   useEffect(() => {
@@ -1378,11 +1484,11 @@ useEffect(() => {
   // =============
   // =============
 
-    const [peekImgIdx, setPeekImgIdx] = useState<number>(0);
+  const [peekImgIdx, setPeekImgIdx] = useState<number>(0);
 
-    useEffect(() => {
-      setPeekImgIdx(0);
-    }, [quickPeekAdId]);
+  useEffect(() => {
+    setPeekImgIdx(0);
+  }, [quickPeekAdId]);
 
   // =============
   // =============
@@ -1410,10 +1516,10 @@ useEffect(() => {
     }
 
     const extraImages = Math.max(0, heroImages.length - 1);
-const effectiveIntervalMs =
-  heroImages.length > 1
-    ? heroImages.length * HERO_INNER_IMG_MS
-    : HERO_INTERVAL_MS;
+    const effectiveIntervalMs =
+      heroImages.length > 1
+        ? heroImages.length * HERO_INNER_IMG_MS
+        : HERO_INTERVAL_MS;
 
     const startTime = Date.now();
     const tick = window.setInterval(() => {
@@ -2044,17 +2150,17 @@ const effectiveIntervalMs =
                   صورة {safeHeroImgIndex + 1}/{heroImages.length}
                 </span>
               ) : null}
-{/* =========== */}
-{/* =========== */}
-{/* =========== */}
-{/* =========== */}
-{/* =========== */}
-{/* =========== */}
-{/* =========== */}
-{/* =========== */}
-{/* =========== */}
-{/* =========== */}
-{/* =========== */}
+              {/* =========== */}
+              {/* =========== */}
+              {/* =========== */}
+              {/* =========== */}
+              {/* =========== */}
+              {/* =========== */}
+              {/* =========== */}
+              {/* =========== */}
+              {/* =========== */}
+              {/* =========== */}
+              {/* =========== */}
               {/* أسهم تبديل الصور الداخلية للإعلان الحالي */}
               {heroImages.length > 1 ? (
                 <>
@@ -2197,13 +2303,17 @@ const effectiveIntervalMs =
               ) : null}
 
               <div className='flex flex-wrap items-center justify-between gap-2 pt-1.5 sm:pt-2'>
-                <div className='flex flex-wrap items-center gap-1.5 sm:gap-2'>
+                {/* ========== */}
+                {/* ========== */}
+                {/* ========== */}
+                {/* ========== */}
+                <div className='flex items-center gap-1.5 sm:gap-2 w-full'>
                   <button
                     type='button'
                     onClick={() => setQuickPeekAdId(activeHeroAd.id)}
-                    className='px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[11px] sm:text-xs font-extrabold bg-sky-600 hover:bg-sky-500 text-white transition cursor-pointer'
+                    className='flex-1 sm:flex-initial px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-[10.5px] sm:text-xs font-extrabold bg-sky-600 hover:bg-sky-500 text-white transition cursor-pointer whitespace-nowrap'
                   >
-                    معاينة سريعة للعرض
+                    معاينة
                   </button>
 
                   {buildWhatsappHref(activeHeroAd) ? (
@@ -2214,30 +2324,37 @@ const effectiveIntervalMs =
                       onClick={() =>
                         void recordMetric(activeHeroAd.id, 'click')
                       }
-                      className='px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[11px] sm:text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white transition inline-flex items-center gap-1.5'
+                      className='flex-1 sm:flex-initial px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-[10.5px] sm:text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white transition inline-flex items-center justify-center gap-1 whitespace-nowrap'
                     >
-                      <MessageCircle className='w-3.5 h-3.5' />
-                      <span>اطلب / تواصل واتساب</span>
+                      <MessageCircle className='w-3.5 h-3.5 shrink-0' />
+                      <span>واتساب</span>
                     </a>
                   ) : null}
 
                   <button
                     type='button'
                     onClick={() => toggleFavorite(activeHeroAd)}
-                    className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold border transition cursor-pointer inline-flex items-center gap-1.5 ${
+                    aria-label={
+                      favoriteIds.includes(activeHeroAd.id)
+                        ? 'إزالة من المفضلة'
+                        : 'حفظ في المفضلة'
+                    }
+                    className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[10.5px] sm:text-xs font-bold border transition cursor-pointer inline-flex items-center justify-center gap-1 shrink-0 whitespace-nowrap ${
                       favoriteIds.includes(activeHeroAd.id)
                         ? 'bg-amber-500/20 border-amber-400/40 text-amber-200'
                         : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-slate-200'
                     }`}
                   >
-                    <Bookmark className='w-3.5 h-3.5' />
+                    <Bookmark className='w-3.5 h-3.5 shrink-0' />
                     <span>
-                      {favoriteIds.includes(activeHeroAd.id)
-                        ? 'في المفضلة'
-                        : 'حفظ'}
+                      {favoriteIds.includes(activeHeroAd.id) ? 'محفوظ' : 'حفظ'}
                     </span>
                   </button>
                 </div>
+                {/* ========== */}
+                {/* ========== */}
+                {/* ========== */}
+                {/* ========== */}
 
                 {/* نقاط التنقل بين عروض الهيرو */}
                 <div className='flex items-center gap-1.5'>
@@ -2259,7 +2376,24 @@ const effectiveIntervalMs =
                   ))}
                 </div>
               </div>
+              {/* ==================== */}
+              {/* ==================== */}
+              {/* ==================== */}
+              {/* ==================== */}
             </div>
+            {/* ==================== */}
+            {/* ==================== */}
+            {/* ==================== */}
+            {/* ==================== */}
+            {/* ==================== */}
+            {/* ==================== */}
+            {/* ==================== */}
+            {/* ==================== */}
+            {/* ==================== */}
+            {/* ==================== */}
+            {/* ==================== */}
+            {/* ==================== */}
+            {/* ==================== */}
           </div>
         </div>
       ) : null}
@@ -2384,8 +2518,8 @@ const effectiveIntervalMs =
       {/* ============ */}
 
       {/* شريط البحث + زر الترتيب بجانبه + فلاتر الوقت والمواضيع وأنماط العرض */}
-      <div className='rounded-3xl bg-slate-900/85 border border-white/10 p-4 space-y-3.5 backdrop-blur-md'>
-        <div className='flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5'>
+      <div className='rounded-2xl sm:rounded-3xl bg-slate-900/85 border border-white/10 p-2.5 sm:p-4 space-y-2.5 sm:space-y-3.5 backdrop-blur-md'>
+        <div className='flex flex-col sm:flex-row items-stretch sm:items-center gap-2'>
           {/* ========================= */}
           {/* ========================= */}
           {/* ========================= */}
@@ -2394,16 +2528,21 @@ const effectiveIntervalMs =
           {/* ========================= */}
           {/* ========================= */}
           {/* ========================= */}
-          {/* ========================= */}
-          <div className='relative flex-1'>
-            <Search className='w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 right-3.5 pointer-events-none' />
+          <div className='relative flex-1 min-w-0'>
+            {/* ========================= */}
+            {/* ========================= */}
+            <Search className='w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 right-3 pointer-events-none' />
             <input
               type='search'
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder='ابحث باسم العرض، المتجر، الخصم، أو المكان...'
-              className={`w-full pr-10 ${isSpeechRecognitionSupported ? 'pl-11' : 'pl-4'} py-2.5 rounded-2xl bg-slate-950/90 border border-white/10 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-400`}
+              placeholder='ابحث بالعرض، المتجر، الخصم، أو المكان...'
+              className={`w-full pr-9 sm:pr-10 ${isSpeechRecognitionSupported ? 'pl-9 sm:pl-11' : 'pl-3 sm:pl-4'} py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-slate-950/90 border border-white/10 text-xs sm:text-sm text-white placeholder:text-[10.5px] sm:placeholder:text-sm placeholder:text-slate-400 placeholder:truncate focus:outline-none focus:border-emerald-400 [&::-webkit-search-cancel-button]:appearance-none`}
             />
+            {/* ======== */}
+            {/* ======== */}
+            {/* ======== */}
+            {/* ======== */}
             {isSpeechRecognitionSupported && (
               <button
                 type='button'
@@ -2412,16 +2551,16 @@ const effectiveIntervalMs =
                 title={
                   isListening ? 'جاري الاستماع... اضغط للإيقاف' : 'بحث بالصوت'
                 }
-                className={`absolute top-1/2 -translate-y-1/2 left-2.5 w-7 h-7 rounded-xl flex items-center justify-center transition cursor-pointer ${
+                className={`absolute top-1/2 -translate-y-1/2 left-1.5 sm:left-2.5 w-6 h-6 sm:w-7 sm:h-7 rounded-lg sm:rounded-xl flex items-center justify-center transition cursor-pointer ${
                   isListening
                     ? 'bg-rose-500/20 text-rose-300 border border-rose-400/50 animate-pulse'
                     : 'text-slate-400 hover:text-emerald-300 hover:bg-white/5'
                 }`}
               >
                 {isListening ? (
-                  <MicOff className='w-4 h-4' />
+                  <MicOff className='w-3.5 h-3.5 sm:w-4 sm:h-4' />
                 ) : (
-                  <Mic className='w-4 h-4' />
+                  <Mic className='w-3.5 h-3.5 sm:w-4 sm:h-4' />
                 )}
               </button>
             )}
@@ -2438,61 +2577,68 @@ const effectiveIntervalMs =
           {/* ========================= */}
 
           {/* زر الترتيب بجانب البحث مباشرة */}
-          <button
-            type='button'
-            onClick={() =>
-              setSortOrder((prev) =>
-                prev === 'newest'
-                  ? 'popular'
-                  : prev === 'popular'
-                    ? 'oldest'
-                    : 'newest',
-              )
-            }
-            className='px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-extrabold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-200 border border-emerald-400/35 transition cursor-pointer shrink-0'
-          >
-            الترتيب:{' '}
-            {sortOrder === 'newest'
-              ? 'الأحدث أولاً'
-              : sortOrder === 'popular'
-                ? 'الأعلى تفاعلاً'
-                : 'الأقدم أولاً'}
-          </button>
-
-          {compareIds.length > 0 ? (
+          <div className='flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar'>
             <button
               type='button'
-              onClick={() => setCompareOpen(true)}
-              className='px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-extrabold bg-sky-600 hover:bg-sky-500 text-white transition cursor-pointer shrink-0 inline-flex items-center justify-center gap-1.5'
+              onClick={() =>
+                setSortOrder((prev) =>
+                  prev === 'newest'
+                    ? 'popular'
+                    : prev === 'popular'
+                      ? 'oldest'
+                      : 'newest',
+                )
+              }
+              className='flex-1 sm:flex-initial px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-bold sm:font-extrabold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-200 border border-emerald-400/35 transition cursor-pointer shrink-0 whitespace-nowrap'
             >
-              <Scale className='w-4 h-4' />
-              <span>مقارنة ({compareIds.length})</span>
+              الترتيب:{' '}
+              {sortOrder === 'newest'
+                ? 'الأحدث أولاً'
+                : sortOrder === 'popular'
+                  ? 'الأعلى تفاعلاً'
+                  : 'الأقدم أولاً'}
             </button>
-          ) : null}
 
-          {(searchQuery ||
-            categoryFilter !== 'all' ||
-            moodFilter !== 'all' ||
-            timeFilter !== 'all') && (
-            <button
-              type='button'
-              onClick={() => {
-                setSearchQuery('');
-                setCategoryFilter('all');
-                setMoodFilter('all');
-                setTimeFilter('all');
-                showToast('تمت إعادة ضبط الفلاتر');
-              }}
-              className='px-3.5 py-2.5 rounded-2xl text-xs font-bold bg-white/[0.07] hover:bg-white/[0.14] text-slate-200 border border-white/10 transition cursor-pointer shrink-0'
-            >
-              إعادة ضبط
-            </button>
-          )}
+            {compareIds.length > 0 ? (
+              <button
+                type='button'
+                onClick={() => setCompareOpen(true)}
+                className='px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl text-[11px] sm:text-sm font-bold sm:font-extrabold bg-sky-600 hover:bg-sky-500 text-white transition cursor-pointer shrink-0 inline-flex items-center justify-center gap-1 whitespace-nowrap'
+              >
+                <Scale className='w-3.5 h-3.5 sm:w-4 sm:h-4' />
+                <span>مقارنة ({compareIds.length})</span>
+              </button>
+            ) : null}
+
+            {(searchQuery ||
+              categoryFilter !== 'all' ||
+              moodFilter !== 'all' ||
+              timeFilter !== 'all') && (
+              <button
+                type='button'
+                onClick={() => {
+                  setSearchQuery('');
+                  setCategoryFilter('all');
+                  setMoodFilter('all');
+                  setTimeFilter('all');
+                  showToast('تمت إعادة ضبط الفلاتر');
+                }}
+                className='px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl text-[11px] sm:text-xs font-bold bg-white/[0.07] hover:bg-white/[0.14] text-slate-200 border border-white/10 transition cursor-pointer shrink-0 whitespace-nowrap'
+              >
+                إعادة ضبط
+              </button>
+            )}
+          </div>
         </div>
 
         {/* مواضيع العروض + الفترة + نمط العرض */}
-        <div className='flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-white/[0.07]'>
-          <div className='flex flex-wrap items-center gap-1.5'>
+
+        {/* <div className='flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-white/[0.07]'> */}
+        {/* ======= */}
+        {/* ======= */}
+        {/* ======= */}
+        {/* ======= */}
+        {/* <div className='flex flex-wrap items-center gap-1.5'>
             <span className='text-[11px] font-bold text-slate-400 ml-1'>
               اختار حسب مزاجك:
             </span>
@@ -2518,30 +2664,39 @@ const effectiveIntervalMs =
                 {m.label}
               </button>
             ))}
-          </div>
+          </div> */}
+        {/* ==== */}
+        {/* ==== */}
+        {/* ==== */}
+        {/* ==== */}
+        {/* مواضيع العروض + الفترة + نمط العرض */}
 
-          <div className='flex flex-wrap items-center gap-2'>
-            {(
-              [
-                { key: 'all', label: 'الكل' },
-                { key: 'today', label: 'اليوم' },
-                { key: 'week', label: 'الأسبوع' },
-                { key: 'month', label: 'الشهر' },
-              ] as { key: TimeFilterKey; label: string }[]
-            ).map((tf) => (
-              <button
-                key={tf.key}
-                type='button'
-                onClick={() => setTimeFilter(tf.key)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
-                  timeFilter === tf.key
-                    ? 'bg-sky-500/25 border-sky-400 text-sky-200'
-                    : 'bg-slate-950/60 border-white/10 text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {tf.label}
-              </button>
-            ))}
+        <div className='flex items-center justify-between gap-2 pt-2 border-t border-white/[0.07]'>
+          {/* ==== */}
+          <div className='flex items-center justify-between w-full gap-1.5 overflow-x-auto no-scrollbar'>
+            <div className='flex items-center gap-1 sm:gap-1.5 shrink-0'>
+              {(
+                [
+                  { key: 'all', label: 'الكل' },
+                  { key: 'today', label: 'اليوم' },
+                  { key: 'week', label: 'الأسبوع' },
+                  { key: 'month', label: 'الشهر' },
+                ] as { key: TimeFilterKey; label: string }[]
+              ).map((tf) => (
+                <button
+                  key={tf.key}
+                  type='button'
+                  onClick={() => setTimeFilter(tf.key)}
+                  className={`px-2 sm:px-2.5 py-1 rounded-lg text-[10.5px] sm:text-[11px] font-bold border transition cursor-pointer whitespace-nowrap ${
+                    timeFilter === tf.key
+                      ? 'bg-sky-500/25 border-sky-400 text-sky-200'
+                      : 'bg-slate-950/60 border-white/10 text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {tf.label}
+                </button>
+              ))}
+            </div>
             {/* =============== */}
             {/* =============== */}
             {/* =============== */}
@@ -2551,32 +2706,32 @@ const effectiveIntervalMs =
             {/* =============== */}
 
             {/* تبديل نمط العرض */}
-            <div className='flex items-center gap-1 bg-slate-950/80 border border-white/10 rounded-xl p-0.5'>
+            <div className='flex items-center gap-0.5 sm:gap-1 bg-slate-950/80 border border-white/10 rounded-lg sm:rounded-xl p-0.5 shrink-0'>
               <button
                 type='button'
                 onClick={() => setViewMode('showcase')}
                 title='عرض حيوي متكامل'
-                className={`p-1.5 rounded-lg transition cursor-pointer ${
+                className={`p-1 sm:p-1.5 rounded-md sm:rounded-lg transition cursor-pointer ${
                   viewMode === 'showcase'
                     ? 'bg-emerald-600 text-white'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                <Layers className='w-3.5 h-3.5' />
+                <Layers className='w-3 h-3 sm:w-3.5 sm:h-3.5' />
               </button>
               <button
                 type='button'
                 onClick={() => setViewMode('compact')}
                 title='عرض عروض مضغوط سريع'
-                className={`p-1.5 rounded-lg transition cursor-pointer ${
+                className={`p-1 sm:p-1.5 rounded-md sm:rounded-lg transition cursor-pointer ${
                   viewMode === 'compact'
                     ? 'bg-emerald-600 text-white'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                <Compass className='w-3.5 h-3.5' />
+                <Compass className='w-3 h-3 sm:w-3.5 sm:h-3.5' />
               </button>
-              <button
+              {/* <button
                 type='button'
                 onClick={() => setViewMode('grid')}
                 title='عرض شبكي سريع'
@@ -2587,7 +2742,7 @@ const effectiveIntervalMs =
                 }`}
               >
                 <LayoutGrid className='w-3.5 h-3.5' />
-              </button>
+              </button> */}
             </div>
           </div>
           {/* =============== */}
@@ -2601,6 +2756,20 @@ const effectiveIntervalMs =
           {/* =============== */}
         </div>
       </div>
+      {/* =============== */}
+      {/* =============== */}
+      {/* =============== */}
+      {/* =============== */}
+      {/* =============== */}
+      {/* =============== */}
+      {/* =============== */}
+      {/* =============== */}
+      {/* =============== */}
+      {/* =============== */}
+      {/* =============== */}
+      {/* =============== */}
+      {/* =============== */}
+      {/* =============== */}
 
       {/* شريط أدوات صندوق السكرول المحكوم + مؤشر تقدم القراءة */}
       {!loading && !errorMsg && paginatedAds.length > 0 ? (
@@ -2663,12 +2832,22 @@ const effectiveIntervalMs =
 
           <div className='h-1.5 w-full rounded-full bg-slate-800 overflow-hidden'>
             <div
-              className='h-full bg-gradient-to-l from-emerald-400 to-sky-400 transition-all duration-150'
-              style={{ width: `${Math.max(8, scrollProgress)}%` }}
+              className={`h-full bg-gradient-to-l from-emerald-400 to-sky-400 ${
+                autoTourActive
+                  ? 'transition-none'
+                  : 'transition-[width] duration-75'
+              }`}
+              style={{ width: `${scrollProgress}%` }}
             />
           </div>
         </div>
       ) : null}
+      {/* =============== */}
+      {/* =============== */}
+      {/* =============== */}
+      {/* =============== */}
+      {/* =============== */}
+      {/* =============== */}
 
       {/* حالة التحميل / الخطأ / لا توجد نتائج */}
       {loading ? (
@@ -2710,6 +2889,10 @@ const effectiveIntervalMs =
           </button>
         </div>
       ) : (
+        // ===============
+        // ===============
+        // ===============
+        // ===============
         /* حاوية سكرول محكومة بارتفاع مريح حتى لا يضطر العميل للنزول الطويل في الصفحة */
         <div className='relative rounded-3xl bg-slate-950/60 border border-white/10 p-3 sm:p-4 shadow-2xl'>
           <div
@@ -2738,7 +2921,13 @@ const effectiveIntervalMs =
                 const isPulsing = pulseId === ad.id;
                 const waHref = buildWhatsappHref(ad);
                 const adComments = commentsByAd[ad.id] || [];
-
+                // ====
+                // ====
+                // ====
+                // ====
+                // ====
+                // ====
+                // ====
                 return (
                   <article
                     key={ad.id}
@@ -3235,328 +3424,242 @@ const effectiveIntervalMs =
       {/* ============== */}
       {/* ============== */}
       {/* ============== */}
-      {/* نافذة المعاينة السريعة لإعلان واحد */}
-      {quickPeekAd ? (
-        <div
-          onClick={() => setQuickPeekAdId(null)}
-          className='fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center pt-16 sm:pt-20 pb-3 px-3 sm:p-4'
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className='w-full max-w-md max-h-[calc(100dvh-5.5rem)] sm:max-h-[calc(100dvh-6.5rem)] overflow-y-auto rounded-2xl bg-slate-900 border border-white/15 p-3 sm:p-4 space-y-2.5 shadow-2xl ad-card-enter'
-          >
-            <div className='flex items-start justify-between gap-2 border-b border-white/10 pb-2'>
-              <div className='min-w-0'>
-                <span className='text-[10px] font-extrabold text-emerald-300 block break-words'>
-                  {quickPeekAd.storeName} • {quickPeekAd.locationText}
-                </span>
-                <h3 className='text-sm sm:text-base font-black text-white mt-0.5 leading-snug break-words'>
-                  {quickPeekAd.title}
-                </h3>
-              </div>
-              <button
-                type='button'
-                onClick={() => setQuickPeekAdId(null)}
-                aria-label='إغلاق'
-                className='p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 shrink-0 cursor-pointer transition'
+      {/* موديل المعاينة السريعة لإعلان واحد عبر createPortal */}
+      {quickPeekAd && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              dir='rtl'
+              onClick={() => setQuickPeekAdId(null)}
+              className='fixed inset-0 z-[9999] bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 pt-20'
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className='w-full max-w-[360px] sm:max-w-[440px] max-h-[calc(100dvh-6.5rem)] rounded-2xl bg-slate-900 border border-sky-400/25 shadow-2xl p-3.5 flex flex-col gap-3 overflow-y-auto ad-card-enter'
               >
-                <X className='w-3.5 h-3.5' />
-              </button>
-            </div>
-
-            {quickPeekAd.images.length > 0 ? (
-              <div className='grid grid-cols-2 gap-1.5 sm:gap-2'>
-                {quickPeekAd.images.map((img, i) => (
-                  <div
-                    key={`${quickPeekAd.id}-peek-${i}`}
-                    className='h-28 sm:h-32 rounded-xl bg-slate-950 border border-white/10 p-1.5 flex items-center justify-center overflow-hidden'
-                  >
-                    <Image
-                      src={img}
-                      alt={`${quickPeekAd.title} ${i + 1}`}
-                      width={600}
-                      height={400}
-                      loading={i === 0 ? 'eager' : 'lazy'}
-                      decoding='async'
-                      draggable={false}
-                      className='w-full h-full object-contain'
-                    />
+                {/* هيدر الموديل + زر خروج واضح */}
+                <div className='flex items-center justify-between gap-2 pb-2 border-b border-white/10 shrink-0'>
+                  <div className='min-w-0'>
+                    <span className='inline-block px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/25 text-sky-200 text-[10px] font-bold mb-0.5'>
+                      معاينة سريعة للعرض
+                    </span>
+                    <h3 className='text-xs sm:text-sm font-extrabold text-white truncate'>
+                      {quickPeekAd.title ||
+                        quickPeekAd.storeName ||
+                        'تفاصيل العرض'}
+                    </h3>
                   </div>
-                ))}
-              </div>
-            ) : null}
 
-            {quickPeekAd.description ? (
-              <p className='text-[11px] sm:text-xs text-slate-200 leading-relaxed break-words'>
-                {quickPeekAd.description}
-              </p>
-            ) : null}
+                  <button
+                    type='button'
+                    onClick={() => setQuickPeekAdId(null)}
+                    aria-label='إغلاق المعاينة السريعة'
+                    title='إغلاق'
+                    className='px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 border border-rose-300/30 text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer shadow-lg transition shrink-0'
+                  >
+                    <X className='w-4 h-4 stroke-[2.5]' />
+                    <span>خروج</span>
+                  </button>
+                </div>
 
-            <div className='flex flex-wrap items-center justify-between gap-1.5 pt-2 border-t border-white/10'>
-              <div className='flex items-center gap-1.5'>
-                <button
-                  type='button'
-                  onClick={() => void handleLikeAd(quickPeekAd)}
-                  className='px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold bg-rose-500/20 border border-rose-400/35 text-rose-200 cursor-pointer transition'
-                >
-                  إعجاب ({quickPeekAd.likesCount})
-                </button>
-                <button
-                  type='button'
-                  onClick={() => toggleFavorite(quickPeekAd)}
-                  className='px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold bg-amber-500/20 border border-amber-400/35 text-amber-200 cursor-pointer transition'
-                >
-                  {favoriteIds.includes(quickPeekAd.id)
-                    ? 'في المفضلة'
-                    : 'للمفضلة'}
-                </button>
-              </div>
-              {/* ==================== */}
-              {/* ==================== */}
-              {/* ==================== */}
-              {/* ==================== */}
-              {/* ==================== */}
-              {/* ==================== */}
-              {/* ==================== */}
-              {/* موديل المعاينة السريعة المدمج عبر createPortal */}
-              {quickPeekAd && typeof document !== 'undefined'
-                ? createPortal(
-                    <div
-                      dir='rtl'
-                      onClick={() => setQuickPeekAdId(null)}
-                      className='fixed inset-0 z-[9999] bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 pt-20'
-                    >
-                      <div
-                        onClick={(e) => e.stopPropagation()}
-                        className='w-full max-w-[360px] sm:max-w-[440px] max-h-[calc(100dvh-6.5rem)] rounded-2xl bg-slate-900 border border-sky-400/25 shadow-2xl p-3.5 flex flex-col gap-3 overflow-y-auto'
-                      >
-                        {/* هيدر الموديل + زر خروج واضح */}
-                        <div className='flex items-center justify-between gap-2 pb-2 border-b border-white/10 shrink-0'>
-                          <div className='min-w-0'>
-                            <span className='inline-block px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/25 text-sky-200 text-[10px] font-bold mb-0.5'>
-                              معاينة سريعة للعرض
-                            </span>
-                            <h3 className='text-xs sm:text-sm font-extrabold text-white truncate'>
-                              {quickPeekAd.title ||
-                                quickPeekAd.storeName ||
-                                'تفاصيل العرض'}
-                            </h3>
-                          </div>
+                {/* صور العرض مع التقليب بدون قص */}
+                {(() => {
+                  const rawList = Array.isArray(quickPeekAd.images)
+                    ? quickPeekAd.images
+                    : [];
+                  const normalizedList = rawList
+                    .map((item: unknown) => {
+                      if (typeof item === 'string') return item.trim();
+                      if (item && typeof item === 'object') {
+                        const obj = item as Record<string, unknown>;
+                        const candidate =
+                          obj.url ||
+                          obj.image_url ||
+                          obj.publicUrl ||
+                          obj.public_url ||
+                          obj.src;
+                        return typeof candidate === 'string'
+                          ? candidate.trim()
+                          : '';
+                      }
+                      return '';
+                    })
+                    .filter(Boolean);
 
-                          <button
-                            type='button'
-                            onClick={() => setQuickPeekAdId(null)}
-                            aria-label='إغلاق المعاينة السريعة'
-                            title='إغلاق'
-                            className='px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 border border-rose-300/30 text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer shadow-lg transition shrink-0'
-                          >
-                            <X className='w-4 h-4 stroke-[2.5]' />
-                            <span>خروج</span>
-                          </button>
-                        </div>
+                  if (normalizedList.length === 0) return null;
 
-                        {/* صور العرض مع التقليب بدون قص */}
-                        {(() => {
-                          const rawList = Array.isArray(quickPeekAd.images)
-                            ? quickPeekAd.images
-                            : [];
-                          const normalizedList = rawList
-                            .map((item: unknown) => {
-                              if (typeof item === 'string') return item.trim();
-                              if (item && typeof item === 'object') {
-                                const obj = item as Record<string, unknown>;
-                                const candidate =
-                                  obj.url ||
-                                  obj.image_url ||
-                                  obj.publicUrl ||
-                                  obj.public_url ||
-                                  obj.src;
-                                return typeof candidate === 'string'
-                                  ? candidate.trim()
-                                  : '';
-                              }
-                              return '';
-                            })
-                            .filter(Boolean);
+                  const safeIdx = Math.min(
+                    peekImgIdx,
+                    normalizedList.length - 1,
+                  );
+                  const currentSrc = normalizedList[safeIdx];
 
-                          if (normalizedList.length === 0) return null;
+                  return (
+                    <div className='space-y-2 shrink-0'>
+                      <div className='relative w-full h-[210px] sm:h-[250px] rounded-xl bg-slate-950 border border-white/10 overflow-hidden flex items-center justify-center'>
+                        <img
+                          key={`${currentSrc}-${safeIdx}`}
+                          src={currentSrc}
+                          alt={quickPeekAd.title || 'صورة العرض'}
+                          loading='eager'
+                          decoding='async'
+                          draggable={false}
+                          className='max-w-full max-h-full w-auto h-auto object-contain p-1.5 select-none'
+                        />
 
-                          const safeIdx = Math.min(
-                            peekImgIdx,
-                            normalizedList.length - 1,
-                          );
-                          const currentSrc = normalizedList[safeIdx];
-
-                          return (
-                            <div className='space-y-2 shrink-0'>
-                              <div className='relative w-full h-[210px] sm:h-[250px] rounded-xl bg-slate-950 border border-white/10 overflow-hidden flex items-center justify-center'>
-                                <img
-                                  key={`${currentSrc}-${safeIdx}`}
-                                  src={currentSrc}
-                                  alt={quickPeekAd.title || 'صورة العرض'}
-                                  loading='eager'
-                                  decoding='async'
-                                  draggable={false}
-                                  className='max-w-full max-h-full w-auto h-auto object-contain p-1.5 select-none'
-                                />
-
-                                {normalizedList.length > 1 ? (
-                                  <>
-                                    <button
-                                      type='button'
-                                      onClick={() =>
-                                        setPeekImgIdx(
-                                          (prev) =>
-                                            (prev - 1 + normalizedList.length) %
-                                            normalizedList.length,
-                                        )
-                                      }
-                                      aria-label='الصورة السابقة'
-                                      className='absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-sky-300/30 text-sky-200 cursor-pointer shadow-md transition'
-                                    >
-                                      <ChevronRight className='w-4 h-4' />
-                                    </button>
-
-                                    <button
-                                      type='button'
-                                      onClick={() =>
-                                        setPeekImgIdx(
-                                          (prev) =>
-                                            (prev + 1) % normalizedList.length,
-                                        )
-                                      }
-                                      aria-label='الصورة التالية'
-                                      className='absolute left-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-sky-300/30 text-sky-200 cursor-pointer shadow-md transition'
-                                    >
-                                      <ChevronLeft className='w-4 h-4' />
-                                    </button>
-                                  </>
-                                ) : null}
-
-                                <span className='absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-slate-950/85 border border-white/10 text-cyan-200 text-[10px] font-bold tabular-nums'>
-                                  {safeIdx + 1} / {normalizedList.length}
-                                </span>
-                              </div>
-
-                              {normalizedList.length > 1 ? (
-                                <div className='flex items-center justify-center gap-1.5 overflow-x-auto pb-0.5'>
-                                  {normalizedList.map((src, idx) => (
-                                    <button
-                                      key={`${src}-${idx}`}
-                                      type='button'
-                                      onClick={() => setPeekImgIdx(idx)}
-                                      className={`relative w-10 h-10 rounded-lg overflow-hidden border shrink-0 cursor-pointer transition bg-slate-950 flex items-center justify-center ${
-                                        idx === safeIdx
-                                          ? 'border-emerald-400 ring-1 ring-emerald-400'
-                                          : 'border-white/15 opacity-60 hover:opacity-100'
-                                      }`}
-                                    >
-                                      <img
-                                        src={src}
-                                        alt={`صورة ${idx + 1}`}
-                                        loading='lazy'
-                                        decoding='async'
-                                        draggable={false}
-                                        className='max-w-full max-h-full w-auto h-auto object-contain p-0.5 select-none'
-                                      />
-                                    </button>
-                                  ))}
-                                </div>
-                              ) : null}
-                            </div>
-                          );
-                        })()}
-
-                        {/* بيانات العرض والوصف */}
-                        <div className='rounded-xl bg-slate-950/75 border border-white/[0.07] p-3 space-y-1.5'>
-                          <div className='flex flex-wrap items-center justify-between gap-2 text-[11px]'>
-                            {quickPeekAd.storeName ? (
-                              <span className='font-bold text-teal-300'>
-                                {quickPeekAd.storeName}
-                              </span>
-                            ) : null}
-
-                            {quickPeekAd.promoBadge ? (
-                              <span className='px-2 py-0.5 rounded-md bg-amber-400/15 border border-amber-300/25 text-amber-200 text-[10px] font-bold'>
-                                {quickPeekAd.promoBadge}
-                              </span>
-                            ) : null}
-                          </div>
-
-                          {quickPeekAd.description ? (
-                            <p className='text-xs text-slate-200/90 leading-relaxed whitespace-pre-line break-words'>
-                              {quickPeekAd.description}
-                            </p>
-                          ) : null}
-
-                          <div className='text-[11px] text-teal-200/80 flex items-center gap-1.5 pt-0.5'>
-                            {quickPeekAd.isOnline ? (
-                              <>
-                                <Globe className='w-3.5 h-3.5 text-sky-300 shrink-0' />
-                                <span className='truncate'>
-                                  أونلاين •{' '}
-                                  {quickPeekAd.locationText || 'توصيل محلي'}
-                                </span>
-                              </>
-                            ) : (
-                              <>
-                                <MapPin className='w-3.5 h-3.5 text-emerald-300 shrink-0' />
-                                <span className='truncate'>
-                                  {quickPeekAd.locationText || 'داخل القرية'}
-                                </span>
-                              </>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* أزرار التواصل السريع */}
-                        <div className='flex items-center gap-1.5 pt-0.5 shrink-0'>
-                          {buildWhatsappHref(quickPeekAd) ? (
-                            <a
-                              href={buildWhatsappHref(quickPeekAd) || '#'}
-                              target='_blank'
-                              rel='noopener noreferrer'
+                        {normalizedList.length > 1 ? (
+                          <>
+                            <button
+                              type='button'
                               onClick={() =>
-                                void recordMetric(quickPeekAd.id, 'click')
+                                setPeekImgIdx(
+                                  (prev) =>
+                                    (prev - 1 + normalizedList.length) %
+                                    normalizedList.length,
+                                )
                               }
-                              className='flex-1 px-2.5 py-2 rounded-xl text-[11px] sm:text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white inline-flex items-center justify-center gap-1 transition shadow-md'
+                              aria-label='الصورة السابقة'
+                              className='absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-sky-300/30 text-sky-200 cursor-pointer shadow-md transition'
                             >
-                              <MessageCircle className='w-3.5 h-3.5' />
-                              <span>واتساب</span>
-                            </a>
-                          ) : null}
-                          {quickPeekAd.phone ? (
-                            <a
-                              href={`tel:${quickPeekAd.phone}`}
+                              <ChevronRight className='w-4 h-4' />
+                            </button>
+
+                            <button
+                              type='button'
                               onClick={() =>
-                                void recordMetric(quickPeekAd.id, 'click')
+                                setPeekImgIdx(
+                                  (prev) => (prev + 1) % normalizedList.length,
+                                )
                               }
-                              className='flex-1 px-2.5 py-2 rounded-xl text-[11px] sm:text-xs font-extrabold bg-white/10 hover:bg-white/15 border border-white/10 text-white inline-flex items-center justify-center gap-1 transition'
+                              aria-label='الصورة التالية'
+                              className='absolute left-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-sky-300/30 text-sky-200 cursor-pointer shadow-md transition'
                             >
-                              <Phone className='w-3.5 h-3.5 text-emerald-300' />
-                              <span>اتصال</span>
-                            </a>
-                          ) : null}
-                        </div>
+                              <ChevronLeft className='w-4 h-4' />
+                            </button>
+                          </>
+                        ) : null}
+
+                        <span className='absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-slate-950/85 border border-white/10 text-cyan-200 text-[10px] font-bold tabular-nums'>
+                          {safeIdx + 1} / {normalizedList.length}
+                        </span>
                       </div>
-                    </div>,
-                    document.body,
-                  )
-                : null}
 
-              {/* ==================== */}
-              {/* ==================== */}
-              {/* ==================== */}
-              {/* ==================== */}
-              {/* ==================== */}
-              {/* ==================== */}
-              {/* ==================== */}
-              {/* ==================== */}
-              {/* ==================== */}
-            </div>
-          </div>
-        </div>
-      ) : null}
+                      {normalizedList.length > 1 ? (
+                        <div className='flex items-center justify-center gap-1.5 overflow-x-auto pb-0.5'>
+                          {normalizedList.map((src, idx) => (
+                            <button
+                              key={`${src}-${idx}`}
+                              type='button'
+                              onClick={() => setPeekImgIdx(idx)}
+                              className={`relative w-10 h-10 rounded-lg overflow-hidden border shrink-0 cursor-pointer transition bg-slate-950 flex items-center justify-center ${
+                                idx === safeIdx
+                                  ? 'border-emerald-400 ring-1 ring-emerald-400'
+                                  : 'border-white/15 opacity-60 hover:opacity-100'
+                              }`}
+                            >
+                              <img
+                                src={src}
+                                alt={`صورة ${idx + 1}`}
+                                loading='lazy'
+                                decoding='async'
+                                draggable={false}
+                                className='max-w-full max-h-full w-auto h-auto object-contain p-0.5 select-none'
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })()}
+
+                {/* بيانات العرض والوصف */}
+                <div className='rounded-xl bg-slate-950/75 border border-white/[0.07] p-3 space-y-1.5'>
+                  <div className='flex flex-wrap items-center justify-between gap-2 text-[11px]'>
+                    {quickPeekAd.storeName ? (
+                      <span className='font-bold text-teal-300'>
+                        {quickPeekAd.storeName}
+                      </span>
+                    ) : null}
+
+                    {quickPeekAd.promoBadge ? (
+                      <span className='px-2 py-0.5 rounded-md bg-amber-400/15 border border-amber-300/25 text-amber-200 text-[10px] font-bold'>
+                        {quickPeekAd.promoBadge}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {quickPeekAd.description ? (
+                    <p className='text-xs text-slate-200/90 leading-relaxed whitespace-pre-line break-words'>
+                      {quickPeekAd.description}
+                    </p>
+                  ) : null}
+
+                  <div className='text-[11px] text-teal-200/80 flex items-center gap-1.5 pt-0.5'>
+                    {quickPeekAd.isOnline ? (
+                      <>
+                        <Globe className='w-3.5 h-3.5 text-sky-300 shrink-0' />
+                        <span className='truncate'>
+                          أونلاين • {quickPeekAd.locationText || 'توصيل محلي'}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <MapPin className='w-3.5 h-3.5 text-emerald-300 shrink-0' />
+                        <span className='truncate'>
+                          {quickPeekAd.locationText || 'داخل القرية'}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* أزرار الإعجاب والمفضلة والتواصل السريع */}
+                <div className='flex flex-wrap items-center gap-1.5 pt-1 border-t border-white/10 shrink-0'>
+                  <button
+                    type='button'
+                    onClick={() => void handleLikeAd(quickPeekAd)}
+                    className='px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-rose-500/20 border border-rose-400/35 text-rose-200 cursor-pointer transition'
+                  >
+                    إعجاب ({quickPeekAd.likesCount})
+                  </button>
+                  <button
+                    type='button'
+                    onClick={() => toggleFavorite(quickPeekAd)}
+                    className='px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-amber-500/20 border border-amber-400/35 text-amber-200 cursor-pointer transition'
+                  >
+                    {favoriteIds.includes(quickPeekAd.id)
+                      ? 'في المفضلة'
+                      : 'للمفضلة'}
+                  </button>
+
+                  {buildWhatsappHref(quickPeekAd) ? (
+                    <a
+                      href={buildWhatsappHref(quickPeekAd) || '#'}
+                      target='_blank'
+                      rel='noopener noreferrer'
+                      onClick={() => void recordMetric(quickPeekAd.id, 'click')}
+                      className='flex-1 min-w-[100px] px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white inline-flex items-center justify-center gap-1 transition shadow-md'
+                    >
+                      <MessageCircle className='w-3.5 h-3.5' />
+                      <span>واتساب</span>
+                    </a>
+                  ) : null}
+                  {quickPeekAd.phone ? (
+                    <a
+                      href={`tel:${quickPeekAd.phone}`}
+                      onClick={() => void recordMetric(quickPeekAd.id, 'click')}
+                      className='flex-1 min-w-[90px] px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold bg-white/10 hover:bg-white/15 border border-white/10 text-white inline-flex items-center justify-center gap-1 transition'
+                    >
+                      <Phone className='w-3.5 h-3.5 text-emerald-300' />
+                      <span>اتصال</span>
+                    </a>
+                  ) : null}
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
       {/* =================== */}
       {/* =================== */}
       {/* =================== */}

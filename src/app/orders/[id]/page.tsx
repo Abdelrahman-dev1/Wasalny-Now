@@ -1,4 +1,5 @@
 'use client';
+import { NiceSelect, type NiceSelectOption } from '@/components/NiceSelect';
 
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
@@ -31,7 +32,31 @@ import {
   type ActiveRideDetails,
 } from '@/components/order/RideActiveStage';
 import UnifiedAdBanner from '@/components/ads/UnifiedAdBanner';
-
+// ===========
+// ===========
+// ===========
+// ===========
+// ===========
+// ===========
+const cancelBeforeReasonOptions: NiceSelectOption<string>[] = [
+  { value: 'تغيير الموعد أو الخطة', label: 'تغيير الموعد أو الخطة' },
+  { value: 'تأخر قبول السائقين', label: 'تأخر قبول السائقين' },
+  {
+    value: 'إدخال نقطة البداية أو الوصول بالخطأ',
+    label: 'إدخال نقطة البداية أو الوصول بالخطأ',
+  },
+  {
+    value: 'تم قضاء المشوار بطريقة أخرى',
+    label: 'تم قضاء المشوار بطريقة أخرى',
+  },
+  { value: 'other', label: 'سبب آخر (أكتبه بنفسي)' },
+];
+// ===========
+// ===========
+// ===========
+// ===========
+// ===========
+// ===========
 interface FullRideRecord {
   id: string;
   tracking_code: string;
@@ -1313,7 +1338,13 @@ export default function OrderDetailsPage() {
               onBumpPrice={handleBumpPrice}
               onCancelBeforeAccept={handleCancelBeforeAccept}
             />
-
+            {/* === */}
+            {/* === */}
+            {/* === */}
+            {/* === */}
+            {/* === */}
+            {/* === */}
+            {/* === */}
             <div className='space-y-3 rounded-2xl border border-rose-500/30 bg-rose-950/20 p-4'>
               {!showCancelBeforeConfirm ? (
                 <button
@@ -1338,27 +1369,18 @@ export default function OrderDetailsPage() {
                   <label className='block text-xs font-bold text-slate-200'>
                     اختر أو اكتب سبب الإلغاء:
                   </label>
-                  <select
+
+                  <NiceSelect<string>
                     value={cancelBeforeReasonChoice}
-                    onChange={(e) =>
-                      setCancelBeforeReasonChoice(e.target.value)
-                    }
-                    className='w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white'
-                  >
-                    <option value='تغيير الموعد أو الخطة'>
-                      تغيير الموعد أو الخطة
-                    </option>
-                    <option value='تأخر قبول السائقين'>
-                      تأخر قبول السائقين
-                    </option>
-                    <option value='إدخال نقطة البداية أو الوصول بالخطأ'>
-                      إدخال نقطة البداية أو الوصول بالخطأ
-                    </option>
-                    <option value='تم قضاء المشوار بطريقة أخرى'>
-                      تم قضاء المشوار بطريقة أخرى
-                    </option>
-                    <option value='other'>سبب آخر (أكتبه بنفسي)</option>
-                  </select>
+                    onChange={(val) => setCancelBeforeReasonChoice(val)}
+                    options={cancelBeforeReasonOptions}
+                    title='سبب إلغاء الطلب'
+                    placeholder='اختر سبب الإلغاء...'
+                    searchable={false}
+                    className='block w-full'
+                    buttonClassName='w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white'
+                    align='right'
+                  />
 
                   {cancelBeforeReasonChoice === 'other' && (
                     <input
@@ -1391,6 +1413,13 @@ export default function OrderDetailsPage() {
                 </div>
               )}
             </div>
+            {/* ============== */}
+            {/* ============== */}
+            {/* ============== */}
+            {/* ============== */}
+            {/* ============== */}
+            {/* ============== */}
+            {/* ============== */}
           </div>
         ) : myDriverRow && !dismissedForDriver ? (
           <DriverResponseStage

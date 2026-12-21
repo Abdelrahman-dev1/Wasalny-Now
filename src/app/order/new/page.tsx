@@ -1,5 +1,5 @@
 'use client';
-
+import { NiceSelect, type NiceSelectOption } from '@/components/NiceSelect';
 import {
   Suspense,
   useCallback,
@@ -285,7 +285,21 @@ function NewOrderContent() {
 
     return null;
   }
+// =========
+// =========
+// =========
+// =========
+// =========
+// =========
 
+
+
+// =========
+// =========
+// =========
+// =========
+// =========
+// =========
   function handleApplyExternalLocation(valueToParse?: string) {
     const sourceText = (valueToParse ?? externalLocationInput).trim();
     setExternalLocationNotice(null);
@@ -632,6 +646,10 @@ function NewOrderContent() {
   // ============
   // ============
   // ============
+  // ============
+  // ============
+  // ============
+  // ============
   const refreshVillagePulse = useCallback(async (village: VillageData) => {
     setPulseRefreshing(true);
     try {
@@ -968,6 +986,19 @@ function NewOrderContent() {
   // ==========================
   // ==========================
   // ==========================
+  const villageOptions: NiceSelectOption<string>[] =
+    villages.length === 0
+      ? [{ value: '', label: 'لا توجد قرى مفعّلة بعد', hint: 'أضف قرية أولاً' }]
+      : villages.map((v) => ({
+          value: v.id,
+          label: v.name,
+        }));
+
+  const handleVillageChange = (nextId: string) => {
+    setSelectedVillageId(nextId);
+    const found = villages.find((v) => v.id === nextId);
+    if (found) refreshVillagePulse(found);
+  };
   // ==========================
   // ==========================
   // ==========================
@@ -1796,7 +1827,11 @@ void fetch('/api/dispatch/telegram', {
                 : 'متاحون لاستقبال طلبك الآن'}
             </p>
           </div>
-
+{/* ======= */}
+{/* ======= */}
+{/* ======= */}
+{/* ======= */}
+{/* ======= */}
           {/* اليسار: عدد السائقين المتاحين */}
           <div className='flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 transition-transform duration-300 hover:scale-[1.03]'>
             <span className='text-xs font-medium text-slate-200'>
@@ -1806,7 +1841,13 @@ void fetch('/api/dispatch/telegram', {
               {onlineDriversCount}
             </span>
           </div>
+        {/* ====================== */}
+        {/* ====================== */}
+        {/* ====================== */}
+        {/* ====================== */}
         </div>
+        {/* ====================== */}
+        {/* ====================== */}
         {/* ====================== */}
         {/* ====================== */}
         {/* ====================== */}
@@ -1838,32 +1879,41 @@ void fetch('/api/dispatch/telegram', {
       >
         {/* اختيار القرية ونوع الطلب */}
         <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
+          {/* ============= */}
+          {/* ============= */}
+          {/* ============= */}
+          {/* ============= */}
+          {/* ============= */}
           <div className='space-y-1.5'>
             <label className='text-xs font-bold text-slate-200 flex items-center gap-1.5'>
               <MapPin className='w-3.5 h-3.5 text-purple-400' />
               <span>القرية المطلوب منها السائق</span>
             </label>
-            <select
+
+            {/* input مخفي للحفاظ على required في الفورم فقط */}
+            <input
+              type='text'
               value={selectedVillageId}
-              onChange={(e) => {
-                const nextId = e.target.value;
-                setSelectedVillageId(nextId);
-                const found = villages.find((v) => v.id === nextId);
-                if (found) refreshVillagePulse(found);
-              }}
+              onChange={() => {}}
               required
-              className='w-full px-3.5 py-2.5 rounded-xl bg-slate-900/75 border border-slate-400/20 text-white text-sm'
-            >
-              {villages.length === 0 ? (
-                <option value=''>لا توجد قرى مفعّلة بعد</option>
-              ) : (
-                villages.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name}
-                  </option>
-                ))
-              )}
-            </select>
+              tabIndex={-1}
+              aria-hidden='true'
+              className='sr-only'
+            />
+
+            <NiceSelect<string>
+              value={selectedVillageId}
+              onChange={handleVillageChange}
+              options={villageOptions}
+              title='اختر القرية المطلوب منها السائق'
+              placeholder='اختر القرية...'
+              searchable={true}
+              searchPlaceholder='ابحث باسم القرية...'
+              disabled={villages.length === 0}
+              className='block w-full'
+              buttonClassName='w-full px-3.5 py-2.5 rounded-xl bg-slate-900/75 border-slate-400/20 text-sm'
+              align='right'
+            />
           </div>
           {/* ============== */}
           {/* ============== */}
@@ -2391,6 +2441,9 @@ void fetch('/api/dispatch/telegram', {
               <span>حجز لوقت تاني</span>
             </button>
           </div>
+          {/* ================== */}
+          {/* ================== */}
+          {/* ================== */}
 
           {bookingTiming === 'scheduled' ? (
             <div className='space-y-2.5 pt-2 border-t border-slate-400/15'>
@@ -2420,7 +2473,10 @@ void fetch('/api/dispatch/telegram', {
                     بكرة
                   </button>
                 </div>
-
+                {/* ====== */}
+                {/* ====== */}
+                {/* ====== */}
+                {/* ====== */}
                 {/* اختيار الساعة بنظام 12 ساعة (ص / م) */}
                 {(() => {
                   const [rawH, rawM] = scheduledTime.split(':').map(Number);
@@ -2440,70 +2496,74 @@ void fetch('/api/dispatch/telegram', {
                     setScheduledTime(formatted);
                   };
 
-                  return (
-                    <div className='flex items-center gap-1.5 bg-slate-950/70 border border-slate-400/20 rounded-xl px-2 py-1'>
-                      <select
-                        value={hour12}
-                        onChange={(e) =>
-                          updateTime12(Number(e.target.value), safeM, period)
-                        }
-                        className='bg-transparent text-white text-xs font-bold outline-none cursor-pointer'
-                        aria-label='الساعة'
-                      >
-                        {[12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((h) => (
-                          <option
-                            key={h}
-                            value={h}
-                            className='bg-slate-900 text-white'
-                          >
-                            {h}
-                          </option>
-                        ))}
-                      </select>
+                  const hourOptions: NiceSelectOption<number>[] = [
+                    12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+                  ].map((h) => ({
+                    value: h,
+                    label: String(h),
+                  }));
 
-                      <span className='text-slate-400 font-bold text-xs'>
+                  const minuteOptions: NiceSelectOption<number>[] = [
+                    0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55,
+                  ].map((m) => ({
+                    value: m,
+                    label: String(m).padStart(2, '0'),
+                  }));
+
+                  const periodOptions: NiceSelectOption<'AM' | 'PM'>[] = [
+                    { value: 'AM', label: 'ص', hint: 'صباحاً' },
+                    { value: 'PM', label: 'م', hint: 'مساءً' },
+                  ];
+
+                  return (
+                    <div className='inline-flex items-center gap-1 sm:gap-1.5 bg-slate-950/70 border border-slate-400/20 rounded-xl px-1.5 sm:px-2 py-1 w-fit max-w-full'>
+                      {/* الساعة */}
+                      <NiceSelect<number>
+                        value={hour12}
+                        onChange={(nextH) => updateTime12(nextH, safeM, period)}
+                        options={hourOptions}
+                        title='اختر الساعة'
+                        align='right'
+                        buttonClassName='!px-1.5 sm:!px-2 !py-0.5 sm:!py-1 !gap-1 !rounded-lg !bg-transparent !border-transparent hover:!bg-slate-800/80 text-[11px] sm:text-xs font-bold text-white'
+                      />
+
+                      <span className='text-slate-400 font-bold text-[11px] sm:text-xs select-none'>
                         :
                       </span>
 
-                      <select
+                      {/* الدقائق */}
+                      <NiceSelect<number>
                         value={safeM}
-                        onChange={(e) =>
-                          updateTime12(hour12, Number(e.target.value), period)
+                        onChange={(nextM) =>
+                          updateTime12(hour12, nextM, period)
                         }
-                        className='bg-transparent text-white text-xs font-bold outline-none cursor-pointer'
-                        aria-label='الدقائق'
-                      >
-                        {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map(
-                          (m) => (
-                            <option
-                              key={m}
-                              value={m}
-                              className='bg-slate-900 text-white'
-                            >
-                              {String(m).padStart(2, '0')}
-                            </option>
-                          ),
-                        )}
-                      </select>
+                        options={minuteOptions}
+                        title='اختر الدقائق'
+                        align='right'
+                        buttonClassName='!px-1.5 sm:!px-2 !py-0.5 sm:!py-1 !gap-1 !rounded-lg !bg-transparent !border-transparent hover:!bg-slate-800/80 text-[11px] sm:text-xs font-bold text-white'
+                      />
 
-                      <select
+                      {/* صباحاً / مساءً */}
+                      <NiceSelect<'AM' | 'PM'>
                         value={period}
-                        onChange={(e) =>
-                          updateTime12(
-                            hour12,
-                            safeM,
-                            e.target.value as 'AM' | 'PM',
-                          )
-                        }
-                        className='bg-slate-900 text-blue-200 text-xs font-bold rounded-lg px-1.5 py-0.5 outline-none cursor-pointer border border-blue-400/20'
-                        aria-label='صباحاً أو مساءً'
-                      >
-                        <option value='AM'>ص</option>
-                        <option value='PM'>م</option>
-                      </select>
+                        onChange={(nextP) => updateTime12(hour12, safeM, nextP)}
+                        options={periodOptions}
+                        title='اختر صباحاً أو مساءً'
+                        align='left'
+                        buttonClassName='!px-1.5 sm:!px-2 !py-0.5 sm:!py-1 !gap-0.5 sm:!gap-1 !rounded-lg !bg-slate-900 !border-blue-400/25 text-[11px] sm:text-xs font-bold text-blue-200 shrink-0'
+                      />
                     </div>
                   );
                 })()}
+                {/* ========== */}
+                {/* ========== */}
+                {/* ========== */}
+                {/* ========== */}
+                {/* ========== */}
+                {/* ========== */}
+                {/* ========== */}
+                {/* ========== */}
+                {/* ========== */}
               </div>
 
               {/* اختصارات مواعيد سريعة للقرى */}
@@ -2512,24 +2572,29 @@ void fetch('/api/dispatch/telegram', {
                   مواعيد سريعة:
                 </span>
                 {[
-                  { label: '7:00 ص (مدارس)', val: '07:00' },
-                  { label: '8:00 ص (شغل)', val: '08:00' },
-                  { label: '2:00 م (رجوع)', val: '14:00' },
-                  { label: '8:00 م (بعد شوية)', val: '20:00' },
-                ].map((preset) => (
-                  <button
-                    key={preset.val}
-                    type='button'
-                    onClick={() => setScheduledTime(preset.val)}
-                    className={`px-2 py-1 rounded-lg border text-[11px] cursor-pointer transition ${
-                      scheduledTime === preset.val
-                        ? 'bg-blue-500/25 border-blue-400/40 text-blue-200 font-bold'
-                        : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-300'
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                ))}
+                  { label: '7:00 ص (مدارس / شغل)', val: '07:00' },
+                  { label: 'وقت آخر', val: '14:00' },
+                ].map((preset) => {
+                  const isActive =
+                    preset.val === '07:00'
+                      ? scheduledTime === '07:00'
+                      : scheduledTime !== '07:00';
+
+                  return (
+                    <button
+                      key={preset.val}
+                      type='button'
+                      onClick={() => setScheduledTime(preset.val)}
+                      className={`px-2 py-1 rounded-lg border text-[11px] cursor-pointer transition ${
+                        isActive
+                          ? 'bg-blue-500/25 border-blue-400/40 text-blue-200 font-bold'
+                          : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-300'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
               </div>
 
               {(() => {
@@ -2670,11 +2735,14 @@ void fetch('/api/dispatch/telegram', {
         {/* ================== */}
         {/* ================== */}
 
-        <div className='p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-400/25 text-xs text-emerald-200 flex items-center gap-2'>
+        <div className='p-3.5 rounded-xl bg-gradient-to-r from-emerald-500/10 via-cyan-500/10 to-blue-500/10 border border-cyan-400/25 text-xs text-slate-200 flex items-center gap-2.5 shadow-sm shadow-cyan-950/20'>
           <ShieldCheck className='w-4 h-4 text-emerald-400 shrink-0' />
-          <span>
-            سيتم توليد <strong>كود أمان واحد من 4 أرقام</strong> تلقائياً؛ لا
-            تنسَ حفظه وإعطاءه للسائق لأنه مطلوب لإنهاء الرحلة.
+          <span className='leading-relaxed'>
+            سيتم توليد{' '}
+            <strong className='text-amber-300 font-bold'>
+              كود أمان واحد من 4 أرقام
+            </strong>{' '}
+            تلقائياً؛ لا تنسَ حفظه وإعطاءه للسائق لأنه مطلوب لإنهاء الرحلة.
           </span>
         </div>
 

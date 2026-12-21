@@ -1,4 +1,5 @@
 'use client';
+import { NiceSelect, type NiceSelectOption } from '@/components/NiceSelect';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -33,6 +34,11 @@ type RatingCategoryFilter =
   | 'unreplied';
 type SortOrderKey = 'newest' | 'oldest' | 'highest' | 'lowest';
 
+// ===
+
+
+// ===
+// ===
 interface RatingAdminRow {
   id: string;
   ride_id: string | null;
@@ -110,6 +116,13 @@ function passesTimeFilter(iso: string, filter: TimeFilterKey): boolean {
   return true;
 }
 
+const PAGE_SIZE_OPTIONS = [
+  { value: 5, label: '5 / صفحة' },
+  { value: 10, label: '10 / صفحة' },
+  { value: 20, label: '20 / صفحة' },
+  { value: 50, label: '50 / صفحة' },
+];
+
 export default function AdminRatingsPage() {
   const [rows, setRows] = useState<EnrichedRatingRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -123,11 +136,57 @@ export default function AdminRatingsPage() {
   const [timeFilter, setTimeFilter] = useState<TimeFilterKey>('all');
   const [sortOrder, setSortOrder] = useState<SortOrderKey>('newest');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [pageSize, setPageSize] = useState<number>(5);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [showScrollTop, setShowScrollTop] = useState<boolean>(false);
 
   const scrollBoxRef = useRef<HTMLDivElement | null>(null);
 
+  const resetScrollTop = () => {
+    const el = scrollBoxRef.current;
+    if (el) {
+      el.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handlePageSizeChange = (nextSize: number) => {
+    setPageSize(nextSize);
+    setCurrentPage(1);
+    resetScrollTop();
+  };
+
+  const handleCategoryFilterChange = (nextCategory: RatingCategoryFilter) => {
+    setCategoryFilter(nextCategory);
+    setCurrentPage(1);
+  };
+
+  const handleTimeFilterChange = (nextTime: TimeFilterKey) => {
+    setTimeFilter(nextTime);
+    setCurrentPage(1);
+  };
+
+  const handleSortOrderChange = (nextSort: SortOrderKey) => {
+    setSortOrder(nextSort);
+    setCurrentPage(1);
+  };
+
+  const handleSearchQueryChange = (nextQuery: string) => {
+    setSearchQuery(nextQuery);
+    setCurrentPage(1);
+  };
+
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
+
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
+  // =============
   useEffect(() => {
     if (!statusMsg) return;
     const t = window.setTimeout(() => setStatusMsg(null), 3000);
@@ -345,22 +404,39 @@ export default function AdminRatingsPage() {
       return sortOrder === 'newest' ? tB - tA : tA - tB;
     });
   }, [rows, categoryFilter, timeFilter, searchQuery, sortOrder]);
-
+  // =====
+  // =====
+  // =====
+  // =====
+  // =====
+  // =====
+  // =====
+  // =====
+  // =====
+  // =====
+  // =====
   useEffect(() => {
     setCurrentPage(1);
-    scrollBoxRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [categoryFilter, timeFilter, searchQuery, sortOrder]);
+    scrollBoxRef.current?.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+  }, [categoryFilter, timeFilter, searchQuery, sortOrder, pageSize]);
 
   const totalItems = filteredRows.length;
-  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
-  const safePage = Math.min(currentPage, totalPages);
-  const startIndex = (safePage - 1) * PAGE_SIZE;
-  const endIndex = Math.min(startIndex + PAGE_SIZE, totalItems);
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(Math.max(1, currentPage), totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, totalItems);
   const paginatedRows = useMemo(
     () => filteredRows.slice(startIndex, endIndex),
     [filteredRows, startIndex, endIndex],
   );
-
+  // ===========
+  // ===========
+  // ===========
+  // ===========
+  // ===========
+  // ===========
+  // ===========
+  // ===========
   async function handleToggleHide(row: EnrichedRatingRow) {
     const supabase = createClient();
     const nextHidden = !Boolean(row.is_hidden);
@@ -455,10 +531,14 @@ export default function AdminRatingsPage() {
           background: linear-gradient(180deg, rgba(16, 185, 129, 0.85), rgba(59, 130, 246, 0.85));
         }
       `}</style>
-
+      {/* ====== */}
+      {/* ====== */}
+      {/* ====== */}
+      {/* ====== */}
+      {/* ====== */}
       {/* الهيدر + شريط الـ Pagination في الأعلى + عداد معروض كام من كام */}
       <div className='rounded-2xl glass-panel border border-white/10 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3'>
-        <div className='space-y-1'>
+        <div className='space-y-1 min-w-0'>
           <div className='flex flex-wrap items-center gap-2'>
             <h1 className='text-lg sm:text-xl font-black text-white'>
               إدارة التقييمات والتعليقات
@@ -482,9 +562,22 @@ export default function AdminRatingsPage() {
             </span>
           ) : null}
 
-          {/* Pagination الكامل في الأعلى */}
+          {/* Pagination الكامل + التحكم في عدد العناصر */}
           <div className='flex flex-wrap items-center gap-1.5 bg-slate-950/80 border border-white/10 rounded-2xl p-1.5'>
-            <span className='px-2 text-[11px] font-bold text-slate-300 whitespace-nowrap'>
+            <div className='w-[116px] shrink-0'>
+              <NiceSelect<number>
+                value={pageSize}
+                onChange={handlePageSizeChange}
+                options={PAGE_SIZE_OPTIONS}
+                title='عدد العناصر في الصفحة'
+                searchable={false}
+                className='block w-full'
+                buttonClassName='w-full px-2.5 py-1 rounded-xl bg-slate-900 border border-white/10 text-[11px] font-extrabold text-slate-200 whitespace-nowrap focus:outline-none focus:border-emerald-500/50'
+                align='right'
+              />
+            </div>
+
+            <span className='px-2 text-[11px] font-bold text-slate-300 whitespace-nowrap tabular-nums'>
               عرض{' '}
               <span className='text-emerald-300 font-extrabold'>
                 {totalItems === 0 ? 0 : startIndex + 1}–{endIndex}
@@ -513,7 +606,7 @@ export default function AdminRatingsPage() {
                     key={pNum}
                     type='button'
                     onClick={() => goToPage(pNum)}
-                    className={`w-7 h-7 rounded-lg text-xs font-extrabold border transition cursor-pointer ${
+                    className={`w-7 h-7 rounded-lg text-xs font-extrabold border transition cursor-pointer tabular-nums ${
                       safePage === pNum
                         ? 'bg-blue-600 border-blue-400 text-white'
                         : 'bg-slate-900 border-white/10 text-slate-300 hover:border-white/25'
@@ -524,7 +617,7 @@ export default function AdminRatingsPage() {
                 ))}
             </div>
 
-            <span className='sm:hidden text-[11px] font-extrabold text-sky-300 px-1.5'>
+            <span className='sm:hidden text-[11px] font-extrabold text-sky-300 px-1.5 tabular-nums'>
               {safePage}/{totalPages}
             </span>
 
@@ -540,7 +633,13 @@ export default function AdminRatingsPage() {
           </div>
         </div>
       </div>
-
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
+      {/* ================== */}
       {/* بوكسات التحليلات بأرقام حقيقية قابلة للفلترة السريعة */}
       <div className='grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5'>
         <button
@@ -741,26 +840,43 @@ export default function AdminRatingsPage() {
         </div>
       </div>
 
+      {/* ==== */}
+      {/* ==== */}
+      {/* ==== */}
+      {/* ==== */}
+      {/* ==== */}
+      {/* ==== */}
+      {/* ==== */}
+      {/* ==== */}
+      {/* ==== */}
+      {/* ==== */}
+      {/* ==== */}
+      {/* ==== */}
+      {/* ==== */}
+      {/* ==== */}
+      {/* ==== */}
+      {/* ==== */}
+      {/* ==== */}
       {/* حاوية التقييمات بسكرول بار مريح بدل نزول الصفحة الطويل */}
       {loading ? (
-        <div className='rounded-2xl glass-panel border border-white/10 p-8 text-center text-xs text-slate-300'>
+        <div className='rounded-2xl glass-panel border border-white/10 p-5 text-center text-xs text-slate-300'>
           جاري تحميل التقييمات وبيانات العملاء والرحلات...
         </div>
       ) : paginatedRows.length === 0 ? (
-        <div className='rounded-2xl glass-panel border border-white/10 p-8 text-center text-xs text-slate-400'>
+        <div className='rounded-2xl glass-panel border border-white/10 p-5 text-center text-xs text-slate-400'>
           لا توجد تقييمات مطابقة لخيارات البحث أو الفلترة الحالية.
         </div>
       ) : (
-        <div className='relative rounded-2xl glass-panel border border-white/10 p-3 sm:p-4'>
+        <div className='relative rounded-2xl glass-panel border border-white/10 p-1.5 sm:p-2.5'>
           <div
             ref={scrollBoxRef}
             onScroll={(e) => setShowScrollTop(e.currentTarget.scrollTop > 140)}
-            className='ratings-custom-scroll max-h-[580px] sm:max-h-[640px] overflow-y-auto pl-1.5 space-y-3.5'
+            className='ratings-custom-scroll max-h-[300px] sm:max-h-[360px] lg:max-h-[400px] overflow-y-auto overscroll-contain pl-1 space-y-2'
           >
             {paginatedRows.map((r, idx) => (
               <article
                 key={r.id}
-                className={`rounded-2xl bg-slate-900/85 border p-4 space-y-3 text-xs transition ${
+                className={`rounded-xl bg-slate-900/85 border p-2.5 sm:p-3 space-y-2 text-xs transition ${
                   r.is_hidden
                     ? 'border-rose-500/35 opacity-85'
                     : r.stars <= 3
@@ -768,6 +884,14 @@ export default function AdminRatingsPage() {
                       : 'border-white/10 hover:border-emerald-400/35'
                 }`}
               >
+                {/* ====================== */}
+                {/* ====================== */}
+                {/* ====================== */}
+                {/* ====================== */}
+                {/* ====================== */}
+                {/* ====================== */}
+                {/* ====================== */}
+                {/* ====================== */}
                 {/* الصف العلوي: الترتيب + النجوم + التاريخ + أزرار الإخفاء والحذف */}
                 <div className='flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/[0.07]'>
                   <div className='flex flex-wrap items-center gap-2'>

@@ -1,4 +1,5 @@
 'use client';
+import { NiceSelect, type NiceSelectOption } from '@/components/NiceSelect';
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -36,7 +37,12 @@ interface CustomerProfileRow {
   completed_rides_count?: number | null;
   created_at: string;
 }
-
+const pageSizeOptions: NiceSelectOption<string>[] = [
+  { value: '10', label: '10 سجلات' },
+  { value: '15', label: '15 سجل' },
+  { value: '30', label: '30 سجل' },
+  { value: '50', label: '50 سجل' },
+];
 type AdminCustomerFilter = 'all' | 'active' | 'banned' | 'warned' | 'drivers';
 
 export default function AdminCustomersPage() {
@@ -348,9 +354,15 @@ export default function AdminCustomersPage() {
           <span>{errorMsg}</span>
         </div>
       ) : null}
+      {/* ====================== */}
+      {/* ====================== */}
+      {/* ====================== */}
+      {/* ====================== */}
+      {/* ====================== */}
+      {/* ====================== */}
 
       {/* بوكسات الإحصائيات والفلاتر الحقيقية */}
-      <div className='grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5'>
+      <div className='grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 sm:gap-2.5'>
         {filterCards.map((card) => {
           const isSelected = activeFilter === card.key;
           return (
@@ -358,62 +370,97 @@ export default function AdminCustomersPage() {
               key={card.key}
               type='button'
               onClick={() => setActiveFilter(card.key)}
-              className={`p-3.5 rounded-2xl border text-right transition cursor-pointer ${
+              className={`p-2 sm:p-3.5 rounded-xl sm:rounded-2xl border text-right transition cursor-pointer min-w-0 ${
                 isSelected
                   ? `${card.activeStyle} ring-2 ring-white/30 scale-[1.01]`
                   : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-700'
               }`}
             >
-              <div className='flex items-center justify-between mb-1.5'>
-                {card.icon}
-                <span className='text-lg font-black tabular-nums text-white'>
+              <div className='flex items-center justify-between gap-1 mb-1 sm:mb-1.5'>
+                <span className='shrink-0 scale-90 sm:scale-100 origin-right'>
+                  {card.icon}
+                </span>
+                <span className='text-sm sm:text-lg font-black tabular-nums text-white'>
                   {card.count}
                 </span>
               </div>
-              <span className='text-xs font-bold block'>{card.label}</span>
+              <span className='text-[10px] sm:text-xs font-bold block truncate'>
+                {card.label}
+              </span>
             </button>
           );
         })}
       </div>
-
+      {/* ====================== */}
+      {/* ====================== */}
+      {/* ====================== */}
+      {/* ====================== */}
+      {/* ====================== */}
+      {/* ====================== */}
+      {/* ====================== */}
+      {/* ====================== */}
+      {/* ====================== */}
       {/* حاوية السجل: سيرش بار + باجينيشن علوي + سكرول داخلي للسجلات */}
       <section className='rounded-3xl glass-panel p-4 sm:p-5 border border-slate-400/20 bg-slate-950/85 space-y-4 shadow-2xl'>
         {/* شريط البحث الشامل */}
         <div className='flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5'>
-          <div className='relative flex-1'>
-            <Search className='w-4 h-4 text-cyan-400 absolute right-3.5 top-3' />
+          {/* ==== */}
+          {/* ==== */}
+          {/* ==== */}
+          {/* ==== */}
+          {/* ==== */}
+          <div className='relative flex-1 min-w-0'>
+            <Search className='w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyan-400 absolute right-3 sm:right-3.5 top-1/2 -translate-y-1/2 pointer-events-none' />
             <input
               type='text'
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              title='ابحث بالاسم، رقم الهاتف، البريد الإلكتروني، معرف الحساب ID، سبب الحظر أو نص التنبيه...'
               placeholder='ابحث بالاسم، رقم الهاتف، البريد الإلكتروني، معرف الحساب ID، سبب الحظر أو نص التنبيه...'
-              className='w-full pr-10 pl-8 py-2.5 rounded-2xl bg-slate-900/95 border border-slate-700/90 focus:border-cyan-400 text-xs sm:text-sm text-white placeholder-slate-400 outline-none transition'
+              className='w-full pr-8 sm:pr-10 pl-8 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-slate-900/95 border border-slate-700/90 focus:border-cyan-400 text-xs sm:text-sm text-white placeholder:text-[8px] sm:placeholder:text-xs placeholder:text-slate-400 placeholder:tracking-tight outline-none transition'
             />
             {searchQuery ? (
               <button
                 type='button'
                 onClick={() => setSearchQuery('')}
                 title='مسح البحث'
-                className='absolute left-3 top-2.5 text-slate-400 hover:text-white cursor-pointer'
+                className='absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer'
               >
                 <X className='w-4 h-4' />
               </button>
             ) : null}
           </div>
-
+          {/* === */}
+          {/* === */}
+          {/* === */}
+          {/* === */}
+          {/* === */}
+          {/* === */}
           <div className='flex items-center gap-2 text-xs'>
             <span className='text-slate-400 whitespace-nowrap'>عرض:</span>
-            <select
-              value={pageSize}
-              onChange={(e) => setPageSize(Number(e.target.value))}
-              className='px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold outline-none cursor-pointer'
-            >
-              <option value={10}>10 سجلات</option>
-              <option value={15}>15 سجل</option>
-              <option value={30}>30 سجل</option>
-              <option value={50}>50 سجل</option>
-            </select>
+            <div className='w-28 shrink-0'>
+              <NiceSelect<string>
+                value={String(pageSize)}
+                onChange={(val) => {
+                  setPageSize(Number(val));
+                  setCurrentPage(1);
+                }}
+                options={pageSizeOptions}
+                title='عدد السجلات في الصفحة'
+                placeholder='العدد...'
+                searchable={false}
+                className='block w-full'
+                buttonClassName='w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold outline-none cursor-pointer'
+                align='right'
+              />
+            </div>
           </div>
+          {/* ==== */}
+          {/* ==== */}
+          {/* ==== */}
+          {/* ==== */}
+          {/* ==== */}
+          {/* ==== */}
         </div>
 
         {/* الباجينيشن العلوي بالكامل فوق السجل */}
@@ -470,18 +517,23 @@ export default function AdminCustomersPage() {
             </div>
           </div>
         ) : null}
-
+        {/* === */}
+        {/* === */}
+        {/* === */}
+        {/* === */}
+        {/* === */}
+        {/* === */}
         {/* منطقة السجلات محكومة بسكرول بار داخلي */}
         {loading ? (
-          <div className='p-8 text-center text-xs text-slate-300'>
+          <div className='p-6 text-center text-xs text-slate-300'>
             جاري تحميل سجلات العملاء...
           </div>
         ) : paginatedProfiles.length === 0 ? (
-          <div className='p-8 text-center text-xs text-slate-400'>
+          <div className='p-6 text-center text-xs text-slate-400'>
             لا توجد حسابات مطابقة لخيارات البحث أو الفلتر الحالي.
           </div>
         ) : (
-          <div className='max-h-[560px] overflow-y-auto pl-1.5 pr-1 space-y-3 rounded-2xl [scrollbar-width:thin] [scrollbar-color:#22d3ee_#0f172a] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-slate-900/80 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gradient-to-b [&::-webkit-scrollbar-thumb]:from-blue-400 [&::-webkit-scrollbar-thumb]:via-cyan-400 [&::-webkit-scrollbar-thumb]:to-emerald-400'>
+          <div className='max-h-[38vh] sm:max-h-[420px] overflow-y-auto overscroll-contain pl-1 sm:pl-1.5 pr-0.5 space-y-2 rounded-xl [scrollbar-width:thin] [scrollbar-color:#38bdf8_transparent] [&::-webkit-scrollbar]:w-[3px] sm:[&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-cyan-400/75 hover:[&::-webkit-scrollbar-thumb]:bg-cyan-300'>
             {paginatedProfiles.map((p) => {
               const banned = Boolean(p.is_banned);
               const hasWarning = Boolean(p.warning_message?.trim());
@@ -496,7 +548,7 @@ export default function AdminCustomersPage() {
               return (
                 <div
                   key={p.id}
-                  className={`rounded-2xl p-4 border space-y-3 text-xs transition ${
+                  className={`rounded-xl p-2.5 sm:p-3.5 border space-y-2 text-xs transition ${
                     banned
                       ? 'border-rose-500/45 bg-rose-950/20'
                       : hasWarning
@@ -504,6 +556,12 @@ export default function AdminCustomersPage() {
                         : 'border-slate-800 bg-slate-900/85 hover:border-slate-700'
                   }`}
                 >
+                  {/* ==== */}
+                  {/* ==== */}
+                  {/* ==== */}
+                  {/* ==== */}
+                  {/* ==== */}
+                  {/* ==== */}
                   {/* الصف العلوي: البيانات الأساسية + أزرار التحكم */}
                   <div className='flex flex-col lg:flex-row lg:items-center justify-between gap-3'>
                     <div className='space-y-1.5'>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { NiceSelect, type NiceSelectOption } from '@/components/NiceSelect';
 
 
 import {
@@ -10,6 +11,7 @@ import {
   ExternalLink,
   Wallet,
   CreditCard,
+  ChevronRight,
   Plus,
   Pencil,
   Trash2,
@@ -29,6 +31,7 @@ import {
   Copy,
   Check,
   X,
+  ChevronLeft,
 } from 'lucide-react';
 
 
@@ -36,7 +39,36 @@ import { createClient } from '@/lib/supabase/client';
 import { generateDriverArchivePdf } from '@/lib/driver-docs';
 
 
+// ============
+// ============
+// ============
+// ============
 
+// ============
+// ============
+// ============
+// ============
+// ============
+// ============
+// ============
+// ============
+type SubscriptionSortBy =
+  | 'newest'
+  | 'highest_remaining'
+  | 'expiring_first'
+  | 'highest_paid';
+
+const subscriptionSortOptions: NiceSelectOption<SubscriptionSortBy>[] = [
+  { value: 'newest', label: 'الترتيب: الأحدث تقديمًا' },
+  { value: 'highest_remaining', label: 'الترتيب: الأكثر متبقيًا' },
+  { value: 'expiring_first', label: 'الترتيب: الأقرب للانتهاء' },
+  { value: 'highest_paid', label: 'الترتيب: الأكثر دفعًا' },
+];
+// ============
+// ============
+// ============
+// ============
+// ============
 
 
 export interface DriverSubscriptionPayment {
@@ -118,6 +150,15 @@ export default function AdminDriversPage() {
   // ==============================
   // ==============================
   // ==============================
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(5);
+
+  const pageSizeOptions: NiceSelectOption<string>[] = [
+    { value: '5', label: '5 / صفحة' },
+    { value: '10', label: '10 / صفحة' },
+    { value: '20', label: '20 / صفحة' },
+    { value: '50', label: '50 / صفحة' },
+  ];
   // ==============================
   // ==============================
 
@@ -608,51 +649,53 @@ export default function AdminDriversPage() {
   // ==============================
   // ==============================
   // ==============================
-function handleExportDriverStatementPdf(driver: AdminDriverRow) {
-  if (typeof window === 'undefined') return;
-  const summary = getDriverFinanceSummary(driver);
+  function handleExportDriverStatementPdf(driver: AdminDriverRow) {
+    if (typeof window === 'undefined') return;
+    const summary = getDriverFinanceSummary(driver);
 
-  const methodLabels: Record<string, string> = {
-    cash: 'كاش (Cash)',
-    vodafone_cash: 'فودافون كاش (Vodafone Cash)',
-    instapay: 'إنستا باي (InstaPay)',
-    bank_transfer: 'تحويل بنكي (Bank Transfer)',
-    other: 'أخرى (Other)',
-  };
+    const methodLabels: Record<string, string> = {
+      cash: 'كاش (Cash)',
+      vodafone_cash: 'فودافون كاش (Vodafone Cash)',
+      instapay: 'إنستا باي (InstaPay)',
+      bank_transfer: 'تحويل بنكي (Bank Transfer)',
+      other: 'أخرى (Other)',
+    };
 
-  const escapeHtml = (val: unknown) =>
-    String(val ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+    const escapeHtml = (val: unknown) =>
+      String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
 
-  const driverName = escapeHtml(driver.profiles?.full_name || 'سائق / Driver');
-  const driverPhone = escapeHtml(driver.profiles?.phone || 'غير مسجل');
-  const villageName = escapeHtml(driver.villages?.name || 'غير محدد');
-  const vehicleType = escapeHtml(driver.vehicle_type || '-');
-  const adminNote = escapeHtml(driver.admin_note || '');
-  const statusLabel = driver.subscription_active
-    ? 'نشط ومفعّل / Active'
-    : 'غير نشط / Inactive';
-  const expiresLabel = driver.subscription_expires_at
-    ? new Date(driver.subscription_expires_at).toLocaleDateString('ar-EG', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      })
-    : 'غير محدد / Not set';
-  const printedAt = new Date().toLocaleString('ar-EG', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
+    const driverName = escapeHtml(
+      driver.profiles?.full_name || 'سائق / Driver',
+    );
+    const driverPhone = escapeHtml(driver.profiles?.phone || 'غير مسجل');
+    const villageName = escapeHtml(driver.villages?.name || 'غير محدد');
+    const vehicleType = escapeHtml(driver.vehicle_type || '-');
+    const adminNote = escapeHtml(driver.admin_note || '');
+    const statusLabel = driver.subscription_active
+      ? 'نشط ومفعّل / Active'
+      : 'غير نشط / Inactive';
+    const expiresLabel = driver.subscription_expires_at
+      ? new Date(driver.subscription_expires_at).toLocaleDateString('ar-EG', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        })
+      : 'غير محدد / Not set';
+    const printedAt = new Date().toLocaleString('ar-EG', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
 
-  const paymentsRows =
-    summary.payments.length === 0
-      ? `<tr><td colspan="5" style="text-align:center; padding:18px; color:#64748b;">لا توجد دفعات مسجلة حتى الآن — No payments recorded</td></tr>`
-      : summary.payments
-          .map(
-            (p, idx) => `
+    const paymentsRows =
+      summary.payments.length === 0
+        ? `<tr><td colspan="5" style="text-align:center; padding:18px; color:#64748b;">لا توجد دفعات مسجلة حتى الآن — No payments recorded</td></tr>`
+        : summary.payments
+            .map(
+              (p, idx) => `
               <tr>
                 <td style="text-align:center;">${idx + 1}</td>
                 <td style="font-weight:700; color:#047857;">${Number(p.amount).toLocaleString('en-US')} ج.م</td>
@@ -670,10 +713,10 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
                 <td>${escapeHtml(p.notes || '-')}</td>
               </tr>
             `,
-          )
-          .join('');
+            )
+            .join('');
 
-  const html = `<!DOCTYPE html>
+    const html = `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
@@ -837,15 +880,15 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
 </body>
 </html>`;
 
-  const printWindow = window.open('', '_blank', 'width=900,height=700');
-  if (!printWindow) {
-    window.alert('يرجى السماح بالنوافذ المنبثقة (Pop-ups) لتصدير ملف PDF.');
-    return;
+    const printWindow = window.open('', '_blank', 'width=900,height=700');
+    if (!printWindow) {
+      window.alert('يرجى السماح بالنوافذ المنبثقة (Pop-ups) لتصدير ملف PDF.');
+      return;
+    }
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
   }
-  printWindow.document.open();
-  printWindow.document.write(html);
-  printWindow.document.close();
-}
   // ==============================
   // ==============================
   // ==============================
@@ -1074,6 +1117,9 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
   // ====================
   // ====================
   // ====================
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [tab, groupSearch, pageSize]);
   // ====================
   // ====================
   // ====================
@@ -1206,7 +1252,12 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
       expiringSoonCount,
     };
   }, [drivers, hiddenDriverIds, paymentsByDriverId]);
-
+  // ===
+  // ===
+  // ===
+  // ===
+  // ===
+  // ===
   const filteredDrivers = useMemo(() => {
     const list = drivers.filter((d) => {
       if (hiddenDriverIds.includes(d.id)) return false;
@@ -1266,6 +1317,21 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
     paymentsByDriverId,
   ]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredDrivers.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+
+  const paginatedDrivers = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredDrivers.slice(start, start + pageSize);
+  }, [filteredDrivers, safePage, pageSize]);
+  // ===
+
+  // ===
+  // ===
+  // ===
+  // ===
+  // ===
+  // ===
   const villageGroupsMap = new Map<
     string,
     {
@@ -1394,23 +1460,107 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
   // ===============================
   return (
     <div className='space-y-6'>
-      <div className='flex flex-wrap items-center justify-between gap-3'>
-        <div>
-          <h1 className='text-2xl font-extrabold text-white'>Drivers</h1>
-          <p className='text-xs sm:text-sm text-slate-300'>
-            مراجعة البيانات ومقارنة البطاقة قبل الاعتماد، ومتابعة جروبات
-            تيليجرام القرى
-          </p>
+      {/* ============= */}
+      {/* ============= */}
+      {/* ============= */}
+      {/* ============= */}
+      {/* ============= */}
+      {/* ============= */}
+      <div className='flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3 border-b border-slate-400/15'>
+        <div className='flex items-start justify-between gap-3'>
+          <div>
+            <h1 className='text-xl sm:text-2xl font-extrabold text-white'>
+              Drivers
+            </h1>
+            <p className='text-[11px] sm:text-xs text-slate-300 mt-0.5'>
+              معروض{' '}
+              <span className='text-emerald-300 font-bold'>
+                {paginatedDrivers.length}
+              </span>{' '}
+              من{' '}
+              <span className='text-blue-300 font-bold'>
+                {filteredDrivers.length}
+              </span>{' '}
+              (صفحة {safePage} من {totalPages} • {pageSize}/صفحة)
+            </p>
+          </div>
+
+          <button
+            type='button'
+            onClick={loadDrivers}
+            className='px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer shrink-0'
+          >
+            <RefreshCw className='w-3.5 h-3.5' />
+            <span className='hidden sm:inline'>Refresh</span>
+          </button>
         </div>
 
-        <button
-          type='button'
-          onClick={loadDrivers}
-          className='px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer'
-        >
-          <RefreshCw className='w-3.5 h-3.5' />
-          <span>Refresh</span>
-        </button>
+        {filteredDrivers.length > 0 && (
+          <div className='flex flex-wrap items-center gap-2'>
+            <div className='w-28 shrink-0'>
+              <NiceSelect<string>
+                value={String(pageSize)}
+                onChange={(val) => {
+                  setPageSize(Number(val));
+                  setCurrentPage(1);
+                }}
+                options={pageSizeOptions}
+                title='عدد العناصر في الصفحة'
+                placeholder='العدد...'
+                searchable={false}
+                className='block w-full'
+                buttonClassName='w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700/80 text-xs font-bold text-slate-200 outline-none'
+                align='right'
+              />
+            </div>
+
+            <div className='flex items-center gap-1.5 bg-slate-900/90 border border-slate-700/60 rounded-xl p-1 max-w-full'>
+              <button
+                type='button'
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={safePage <= 1}
+                className='px-2.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-blue-600/30 disabled:opacity-40 disabled:pointer-events-none text-slate-200 text-xs font-bold flex items-center gap-1 transition cursor-pointer shrink-0'
+              >
+                <ChevronRight className='w-3.5 h-3.5' />
+                <span className='hidden sm:inline'>السابق</span>
+              </button>
+
+              <div className='flex items-center gap-1 overflow-x-auto max-w-[160px] sm:max-w-[260px] px-1 py-0.5'>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                  (pageNum) => {
+                    const active = pageNum === safePage;
+                    return (
+                      <button
+                        key={pageNum}
+                        type='button'
+                        onClick={() => setCurrentPage(pageNum)}
+                        className={`min-w-[28px] h-7 px-2 rounded-lg text-xs font-extrabold transition shrink-0 cursor-pointer ${
+                          active
+                            ? 'bg-purple-600 text-white'
+                            : 'bg-slate-800/60 hover:bg-slate-800 text-slate-300'
+                        }`}
+                      >
+                        {pageNum}
+                      </button>
+                    );
+                  },
+                )}
+              </div>
+
+              <button
+                type='button'
+                onClick={() =>
+                  setCurrentPage((p) => Math.min(totalPages, p + 1))
+                }
+                disabled={safePage >= totalPages}
+                className='px-2.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-emerald-600/30 disabled:opacity-40 disabled:pointer-events-none text-slate-200 text-xs font-bold flex items-center gap-1 transition cursor-pointer shrink-0'
+              >
+                <span className='hidden sm:inline'>التالي</span>
+                <ChevronLeft className='w-3.5 h-3.5' />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
       {/* ============== */}
       {/* ============== */}
@@ -1424,8 +1574,8 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
       {/* ============== */}
 
       {/* تبويبات سريعة ومنظمة */}
-      <div className='flex flex-wrap items-center justify-between gap-3'>
-        <div className='flex items-center gap-2 p-1 rounded-xl bg-slate-900/60 border border-slate-400/15 flex-wrap'>
+      <div className='flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3'>
+        <div className='flex items-center gap-1 sm:gap-2 p-1 rounded-xl bg-slate-900/60 border border-slate-400/15 overflow-x-auto no-scrollbar'>
           {(['pending', 'approved', 'rejected', 'blocked'] as const).map(
             (t) => (
               <button
@@ -1433,7 +1583,7 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
                 type='button'
                 onClick={() => setTab(t)}
                 dir='ltr'
-                className={`px-4 py-2 rounded-lg text-xs font-extrabold uppercase transition-colors cursor-pointer ${
+                className={`px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg text-[10px] sm:text-xs font-extrabold uppercase whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   tab === t
                     ? 'bg-purple-600 text-white'
                     : 'text-slate-300 hover:text-white'
@@ -1444,36 +1594,28 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
             ),
           )}
         </div>
-        {/* === */}
-        {/* === */}
+
         {/* بحث سريع في القرى والسائقين */}
-        <div className='relative w-full sm:w-80'>
-          <Search className='w-4 h-4 text-slate-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2' />
+        <div className='relative w-full sm:w-72 md:w-80 shrink-0'>
+          <Search className='w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2' />
           <input
             type='text'
             value={groupSearch}
             onChange={(e) => setGroupSearch(e.target.value)}
-            placeholder='ابحث بالقرية، اسم السواق، أو رقم التليفون...'
-            className='w-full pr-10 pl-8 py-2.5 rounded-2xl bg-slate-900/75 border border-slate-400/20 focus:border-purple-400/60 focus:ring-2 focus:ring-purple-500/20 outline-none text-xs text-white placeholder:text-slate-400 transition-all'
+            placeholder='بحث: قرية، سواق، تليفون...'
+            className='w-full pr-8 sm:pr-10 pl-7 sm:pl-8 py-1.5 sm:py-2.5 rounded-xl sm:rounded-2xl bg-slate-900/75 border border-slate-400/20 focus:border-purple-400/60 focus:ring-2 focus:ring-purple-500/20 outline-none text-[11px] sm:text-xs text-white placeholder:text-[10px] sm:placeholder:text-xs placeholder:text-slate-400 transition-all'
           />
           {groupSearch && (
             <button
               type='button'
               onClick={() => setGroupSearch('')}
               aria-label='مسح البحث'
-              className='absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs px-1.5 py-0.5 rounded-lg hover:bg-slate-800/80 transition-colors cursor-pointer'
+              className='absolute left-2 sm:left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-[11px] sm:text-xs px-1 py-0.5 rounded-lg hover:bg-slate-800/80 transition-colors cursor-pointer'
             >
               ✕
             </button>
           )}
         </div>
-
-        {/* === */}
-        {/* === */}
-        {/* === */}
-        {/* === */}
-        {/* === */}
-        {/* === */}
       </div>
       {/* ============== */}
       {/* ============== */}
@@ -1485,29 +1627,30 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
       {/* شريط الوصول السريع لجروبات تيليجرام */}
       {villageGroups.length > 0 ? (
         <div className='space-y-2'>
-          <div className='flex flex-wrap items-center gap-2'>
-            <span className='text-xs text-slate-300 font-bold flex items-center gap-1'>
+          <div className='flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar sm:flex-wrap sm:overflow-visible'>
+            <span className='text-[11px] text-slate-300 font-bold flex items-center gap-1 shrink-0'>
               <Send className='w-3.5 h-3.5 text-blue-400' />
-              <span>جروبات القرى:</span>
+              <span className='hidden sm:inline'>جروبات القرى:</span>
             </span>
 
-            {visibleVillageGroups.map((g) => {
+            {visibleVillageGroups.slice(0, 2).map((g) => {
               const groupHref = getTelegramGroupHref(g.chatId);
               const isCopied = copiedGroupId === g.id;
 
               return (
                 <div
                   key={g.id}
-                  className='inline-flex items-center rounded-lg bg-blue-500/15 border border-blue-400/30 overflow-hidden'
+                  className='inline-flex items-center rounded-lg bg-blue-500/15 border border-blue-400/30 overflow-hidden shrink-0 max-w-[155px] sm:max-w-[190px]'
                 >
                   <a
                     href={groupHref}
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='px-3 py-1.5 hover:bg-blue-500/25 text-blue-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors'
+                    title={g.name}
+                    className='px-2.5 py-1 hover:bg-blue-500/25 text-blue-200 text-[11px] font-bold inline-flex items-center gap-1 transition-colors min-w-0'
                   >
-                    <span>{g.name}</span>
-                    <ExternalLink className='w-3 h-3' />
+                    <span className='truncate'>{g.name}</span>
+                    <ExternalLink className='w-3 h-3 shrink-0' />
                   </a>
 
                   <button
@@ -1515,7 +1658,7 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
                     onClick={() => handleCopyGroupLink(g.id, groupHref)}
                     title={`نسخ رابط جروب ${g.name}`}
                     aria-label={`نسخ رابط جروب ${g.name}`}
-                    className='px-2 py-1.5 border-r border-blue-400/25 hover:bg-blue-500/25 text-blue-200 hover:text-white transition-colors cursor-pointer'
+                    className='px-1.5 py-1 border-r border-blue-400/25 hover:bg-blue-500/25 text-blue-200 hover:text-white transition-colors cursor-pointer shrink-0'
                   >
                     {isCopied ? (
                       <Check className='w-3.5 h-3.5 text-emerald-300' />
@@ -1535,9 +1678,10 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
                   setGroupPage(1);
                   setGroupsModalOpen(true);
                 }}
-                className='px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-slate-100 text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer'
+                className='px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-slate-100 text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0'
               >
-                <span>+{villageGroups.length - 2} الباقي</span>
+                <span>+{villageGroups.length - 2}</span>
+                <span className='hidden sm:inline'>الباقي</span>
               </button>
             ) : null}
           </div>
@@ -1545,24 +1689,24 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
           {/* مودال عرض القرى مع البحث والـ Pagination */}
           {groupsModalOpen ? (
             <div
-              className='fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4'
+              className='fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4'
               onClick={() => setGroupsModalOpen(false)}
             >
               <div
-                className='w-full max-w-md rounded-2xl bg-slate-900 border border-slate-400/20 p-5 space-y-4 shadow-2xl'
+                className='w-full max-w-md max-h-[85vh] flex flex-col rounded-2xl bg-slate-900 border border-slate-400/20 p-4 space-y-3 shadow-2xl'
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className='flex items-center justify-between border-b border-slate-400/15 pb-3'>
-                  <div className='flex items-center gap-2'>
-                    <Send className='w-4 h-4 text-blue-400' />
-                    <h3 className='text-sm font-extrabold text-white'>
-                      جميع جروبات القرى ({filteredModalGroups.length})
+                <div className='flex items-center justify-between border-b border-slate-400/15 pb-2.5 shrink-0'>
+                  <div className='flex items-center gap-2 min-w-0'>
+                    <Send className='w-4 h-4 text-blue-400 shrink-0' />
+                    <h3 className='text-xs sm:text-sm font-extrabold text-white truncate'>
+                      جروبات القرى ({filteredModalGroups.length})
                     </h3>
                   </div>
                   <button
                     type='button'
                     onClick={() => setGroupsModalOpen(false)}
-                    className='p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white cursor-pointer'
+                    className='p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white cursor-pointer shrink-0'
                     aria-label='إغلاق'
                   >
                     <X className='w-4 h-4' />
@@ -1570,7 +1714,7 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
                 </div>
 
                 {/* حقل البحث السريع */}
-                <div className='relative'>
+                <div className='relative shrink-0'>
                   <Search className='w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2' />
                   <input
                     type='text'
@@ -1580,12 +1724,25 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
                       setGroupPage(1);
                     }}
                     placeholder='ابحث باسم القرية...'
-                    className='w-full pr-8 pl-3 py-2 rounded-xl bg-slate-950/70 border border-slate-400/20 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-400/50'
+                    className='w-full pr-8 pl-8 py-1.5 rounded-xl bg-slate-950/70 border border-slate-400/20 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-400/50'
                   />
+                  {groupSearch ? (
+                    <button
+                      type='button'
+                      onClick={() => {
+                        setGroupSearch('');
+                        setGroupPage(1);
+                      }}
+                      aria-label='مسح البحث'
+                      className='absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs px-1 cursor-pointer'
+                    >
+                      ✕
+                    </button>
+                  ) : null}
                 </div>
 
                 {/* قائمة القرى للصفحة الحالية */}
-                <div className='space-y-2 min-h-[220px]'>
+                <div className='space-y-1.5 overflow-y-auto pr-0.5 flex-1 min-h-0'>
                   {paginatedModalGroups.length > 0 ? (
                     paginatedModalGroups.map((g) => {
                       const groupHref = getTelegramGroupHref(g.chatId);
@@ -1594,32 +1751,29 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
                       return (
                         <div
                           key={g.id}
-                          className='flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-950/55 border border-slate-400/15'
+                          className='flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/55 border border-slate-400/15'
                         >
-                          <span className='text-xs sm:text-sm font-bold text-white truncate'>
+                          <span
+                            title={g.name}
+                            className='text-xs font-bold text-white truncate min-w-0'
+                          >
                             {g.name}
                           </span>
 
-                          <div className='flex items-center gap-1.5 shrink-0'>
+                          <div className='flex items-center gap-1 shrink-0'>
                             <button
                               type='button'
                               onClick={() =>
                                 handleCopyGroupLink(g.id, groupHref)
                               }
-                              className='px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-slate-100 inline-flex items-center gap-1 transition-colors cursor-pointer'
+                              title={isCopied ? 'تم النسخ' : 'نسخ الرابط'}
+                              aria-label={isCopied ? 'تم النسخ' : 'نسخ الرابط'}
+                              className='p-1.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-slate-100 transition-colors cursor-pointer'
                             >
                               {isCopied ? (
-                                <>
-                                  <Check className='w-3.5 h-3.5 text-emerald-300' />
-                                  <span className='text-emerald-300'>
-                                    تم النسخ
-                                  </span>
-                                </>
+                                <Check className='w-3.5 h-3.5 text-emerald-300' />
                               ) : (
-                                <>
-                                  <Copy className='w-3.5 h-3.5' />
-                                  <span>نسخ</span>
-                                </>
+                                <Copy className='w-3.5 h-3.5' />
                               )}
                             </button>
 
@@ -1627,7 +1781,7 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
                               href={groupHref}
                               target='_blank'
                               rel='noopener noreferrer'
-                              className='px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold inline-flex items-center gap-1 transition-colors'
+                              className='px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold inline-flex items-center gap-1 transition-colors'
                             >
                               <span>فتح</span>
                               <ExternalLink className='w-3 h-3' />
@@ -1637,7 +1791,7 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
                       );
                     })
                   ) : (
-                    <p className='text-xs text-slate-400 text-center py-10'>
+                    <p className='text-xs text-slate-400 text-center py-8'>
                       لا توجد قرية مطابقة لبحثك.
                     </p>
                   )}
@@ -1645,18 +1799,18 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
 
                 {/* شريط Pagination */}
                 {filteredModalGroups.length > GROUPS_PER_PAGE ? (
-                  <div className='flex items-center justify-between pt-3 border-t border-slate-400/15 text-xs'>
+                  <div className='flex items-center justify-between pt-2.5 border-t border-slate-400/15 text-xs shrink-0'>
                     <button
                       type='button'
                       disabled={safeGroupPage <= 1}
                       onClick={() => setGroupPage((p) => Math.max(1, p - 1))}
-                      className='px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 disabled:opacity-40 disabled:pointer-events-none text-white font-bold cursor-pointer'
+                      className='px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 disabled:opacity-40 disabled:pointer-events-none text-white font-bold cursor-pointer'
                     >
                       السابق
                     </button>
 
-                    <span className='text-slate-300 font-bold tabular-nums'>
-                      صفحة {safeGroupPage} من {totalGroupPages}
+                    <span className='text-slate-300 font-bold tabular-nums text-[11px]'>
+                      {safeGroupPage} / {totalGroupPages}
                     </span>
 
                     <button
@@ -1665,7 +1819,7 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
                       onClick={() =>
                         setGroupPage((p) => Math.min(totalGroupPages, p + 1))
                       }
-                      className='px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 disabled:opacity-40 disabled:pointer-events-none text-white font-bold cursor-pointer'
+                      className='px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 disabled:opacity-40 disabled:pointer-events-none text-white font-bold cursor-pointer'
                     >
                       التالي
                     </button>
@@ -1716,9 +1870,14 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
               </p>
             </div>
           </div>
-
-          <div className='flex flex-wrap items-center justify-between gap-2.5'>
-            <div className='flex flex-wrap items-center gap-2'>
+          {/* =============== */}
+          {/* =============== */}
+          {/* =============== */}
+          {/* =============== */}
+          {/* =============== */}
+          {/* =============== */}
+          <div className='flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5'>
+            <div className='flex flex-wrap items-center gap-1.5 sm:gap-2'>
               {(
                 [
                   { id: 'all', label: 'الكل' },
@@ -1731,7 +1890,7 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
                   key={f.id}
                   type='button'
                   onClick={() => setSubscriptionFilter(f.id)}
-                  className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer transition-colors ${
+                  className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[10px] sm:text-[11px] font-bold border cursor-pointer transition-colors ${
                     subscriptionFilter === f.id
                       ? 'bg-purple-600 text-white border-purple-400/60'
                       : 'bg-slate-900/60 text-slate-300 border-slate-400/20 hover:text-white'
@@ -1742,25 +1901,25 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
               ))}
             </div>
 
-            <select
-              value={sortBy}
-              onChange={(e) =>
-                setSortBy(
-                  e.target.value as
-                    | 'newest'
-                    | 'highest_remaining'
-                    | 'expiring_first'
-                    | 'highest_paid',
-                )
-              }
-              className='px-3 py-1.5 rounded-xl bg-slate-900/75 border border-slate-400/20 text-xs text-slate-200 outline-none focus:border-purple-400/60 cursor-pointer'
-            >
-              <option value='newest'>الترتيب: الأحدث تقديمًا</option>
-              <option value='highest_remaining'>الترتيب: الأكثر متبقيًا</option>
-              <option value='expiring_first'>الترتيب: الأقرب للانتهاء</option>
-              <option value='highest_paid'>الترتيب: الأكثر دفعًا</option>
-            </select>
+            <div className='w-full sm:w-56 shrink-0'>
+              <NiceSelect<SubscriptionSortBy>
+                value={sortBy}
+                onChange={(val) => setSortBy(val)}
+                options={subscriptionSortOptions}
+                title='ترتيب الاشتراكات'
+                placeholder='اختر الترتيب...'
+                searchable={false}
+                className='block w-full'
+                buttonClassName='w-full px-3 py-1.5 rounded-xl bg-slate-900/75 border border-slate-400/20 text-xs text-slate-200 outline-none focus:border-purple-400/60 cursor-pointer'
+                align='right'
+              />
+            </div>
           </div>
+          {/* ===== */}
+          {/* ===== */}
+          {/* ===== */}
+          {/* ===== */}
+          {/* ===== */}
         </div>
       )}
       {/* ============== */}
@@ -1779,7 +1938,7 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
         </div>
       ) : (
         <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
-          {filteredDrivers.map((d) => {
+          {paginatedDrivers.map((d) => {
             const profile = Array.isArray(d.profiles)
               ? d.profiles[0]
               : d.profiles;
@@ -2147,9 +2306,18 @@ function handleExportDriverStatementPdf(driver: AdminDriverRow) {
             );
 
             return (
-              <div className='fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4'>
-                <div className='w-full max-w-3xl rounded-3xl glass-panel p-6 space-y-5 max-h-[90vh] overflow-y-auto'>
-                  <div className='flex items-center justify-between gap-3 border-b border-slate-400/15 pb-3'>
+              // =====
+              // =====
+              // =====
+              // =====
+              <div className='fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4'>
+                <div className='w-full max-w-xl sm:max-w-2xl rounded-2xl glass-panel p-3.5 sm:p-5 space-y-3 sm:space-y-4 max-h-[82vh] sm:max-h-[84vh] overflow-y-auto overscroll-contain'>
+                  <div className='flex items-center justify-between gap-2 border-b border-slate-400/15 pb-2.5'>
+                    {/* === */}
+                    {/* === */}
+                    {/* === */}
+                    {/* === */}
+
                     <div className='space-y-1'>
                       <h2 className='text-lg font-extrabold text-white'>
                         مراجعة ملف السائق:{' '}

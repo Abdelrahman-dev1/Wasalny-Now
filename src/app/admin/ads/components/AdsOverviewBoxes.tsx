@@ -1,4 +1,5 @@
 'use client';
+import { NiceSelect, type NiceSelectOption } from '@/components/NiceSelect';
 
 import React from 'react';
 import {
@@ -29,7 +30,21 @@ export interface AdsFilterState {
     | 'expiring_soon'
     | 'archived';
 }
+const tierFilterOptions: NiceSelectOption<AdsFilterState['tierFilter']>[] = [
+  { value: 'all', label: 'كل الباقات' },
+  { value: 'vip', label: 'باقة مميزة (VIP)' },
+  { value: 'standard', label: 'باقة عادية' },
+  { value: 'trial', label: 'تجربة محدودة' },
+];
 
+const statusFilterOptions: NiceSelectOption<AdsFilterState['statusFilter']>[] =
+  [
+    { value: 'all', label: 'كل الحالات' },
+    { value: 'deliverable_now', label: 'شغال للناس الآن' },
+    { value: 'has_remaining', label: 'عليه مبلغ متبقي' },
+    { value: 'expiring_soon', label: 'قارب على الانتهاء' },
+    { value: 'archived', label: 'الأرشيف / منتهي' },
+  ];
 interface AdsOverviewBoxesProps {
   subs: AdMerchantSubRow[];
   campaigns: AdCampaignRow[];
@@ -181,52 +196,80 @@ export default function AdsOverviewBoxes({
 
       {/* شريط البحث والفلاتر */}
       <div className='rounded-2xl bg-slate-900/65 border border-white/10 p-3 flex flex-col md:flex-row gap-2.5 items-stretch md:items-center justify-between'>
-        <div className='relative flex-1'>
-          <Search className='w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none' />
+        {/* === */}
+        {/* === */}
+        {/* === */}
+        {/* === */}
+        <div className='relative flex-1 min-w-0'>
+          <Search className='w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none' />
           <input
             type='text'
             value={filters.search}
             onChange={(e) =>
               onChangeFilters({ ...filters, search: e.target.value })
             }
+            title='ابحث باسم المحل، اسم التاجر، رقم الهاتف، أو عنوان الإعلان...'
             placeholder='ابحث باسم المحل، اسم التاجر، رقم الهاتف، أو عنوان الإعلان...'
-            className='w-full pr-9 pl-3 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-500/50'
+            className='w-full pr-8 sm:pr-9 pl-3 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-xs sm:text-sm text-white placeholder:text-[8.5px] sm:placeholder:text-xs placeholder:text-slate-500 placeholder:tracking-tight focus:outline-none focus:border-emerald-500/50'
           />
         </div>
-
+        {/* ==================== */}
+        {/* ==================== */}
+        {/* ==================== */}
+        {/* ==================== */}
+        {/* ==================== */}
+        {/* ==================== */}
+        {/* ==================== */}
+        {/* ==================== */}
+        {/* ==================== */}
+        {/* ==================== */}
         <div className='flex flex-wrap items-center gap-2'>
-          <select
-            value={filters.tierFilter}
-            onChange={(e) =>
-              onChangeFilters({
-                ...filters,
-                tierFilter: e.target.value as AdsFilterState['tierFilter'],
-              })
-            }
-            className='px-3 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-xs font-bold text-slate-200 focus:outline-none focus:border-blue-500/50'
-          >
-            <option value='all'>كل الباقات</option>
-            <option value='vip'>باقة مميزة (VIP)</option>
-            <option value='standard'>باقة عادية</option>
-            <option value='trial'>تجربة محدودة</option>
-          </select>
+          {/* === */}
+          {/* === */}
+          {/* === */}
+          {/* === */}
+          <div className='w-full sm:w-auto sm:min-w-[205px]'>
+            <NiceSelect<AdsFilterState['tierFilter']>
+              value={filters.tierFilter}
+              onChange={(val) =>
+                onChangeFilters({
+                  ...filters,
+                  tierFilter: val,
+                })
+              }
+              options={tierFilterOptions}
+              title='فلترة حسب الباقة'
+              placeholder='كل الباقات'
+              searchable={false}
+              className='block w-full'
+              buttonClassName='w-full min-h-[38px] px-3 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-xs font-bold text-slate-200 text-right whitespace-normal break-words leading-snug [&_.truncate]:overflow-visible [&_.truncate]:text-clip [&_.truncate]:whitespace-normal focus:outline-none focus:border-blue-500/50'
+              align='right'
+            />
+          </div>
+          {/* === */}
+          {/* === */}
+          {/* === */}
+          {/* === */}
+          {/* === */}
 
-          <select
-            value={filters.statusFilter}
-            onChange={(e) =>
-              onChangeFilters({
-                ...filters,
-                statusFilter: e.target.value as AdsFilterState['statusFilter'],
-              })
-            }
-            className='px-3 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-xs font-bold text-slate-200 focus:outline-none focus:border-emerald-500/50'
-          >
-            <option value='all'>كل الحالات</option>
-            <option value='deliverable_now'>شغال للناس الآن</option>
-            <option value='has_remaining'>عليه مبلغ متبقي</option>
-            <option value='expiring_soon'>قارب على الانتهاء</option>
-            <option value='archived'>الأرشيف / منتهي</option>
-          </select>
+          <div className='min-w-[155px] flex-1 sm:flex-initial sm:w-48'>
+            <NiceSelect<AdsFilterState['statusFilter']>
+              value={filters.statusFilter}
+              onChange={(val) =>
+                onChangeFilters({
+                  ...filters,
+                  statusFilter: val,
+                })
+              }
+              options={statusFilterOptions}
+              title='فلترة حسب الحالة'
+              placeholder='كل الحالات'
+              searchable={false}
+              className='block w-full'
+              buttonClassName='w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-xs font-bold text-slate-200 focus:outline-none focus:border-emerald-500/50'
+              align='right'
+            />
+          </div>
 
           {hasActiveFilter ? (
             <button
@@ -238,13 +281,24 @@ export default function AdsOverviewBoxes({
                   statusFilter: 'all',
                 })
               }
-              className='px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-bold text-rose-200 inline-flex items-center gap-1 cursor-pointer'
+              className='px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-bold text-rose-200 inline-flex items-center gap-1 cursor-pointer shrink-0'
             >
               <RotateCcw className='w-3.5 h-3.5' />
               <span>تفريغ</span>
             </button>
           ) : null}
         </div>
+        {/* ===== */}
+        {/* ===== */}
+        {/* ===== */}
+        {/* ===== */}
+        {/* ===== */}
+        {/* ===== */}
+        {/* ===== */}
+        {/* ===== */}
+        {/* ===== */}
+        {/* ===== */}
+        {/* ===== */}
       </div>
     </div>
   );

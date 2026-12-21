@@ -14,6 +14,7 @@ import {
   Eye,
   MousePointerClick,
   Heart,
+  CalendarClock,
 } from 'lucide-react';
 import type {
   AdCampaignRow,
@@ -97,15 +98,17 @@ export default function AdsTableController({
     setScrollPercent(Math.round((el.scrollLeft / maxScroll) * 100));
   };
 
-  const handleSliderChange = (val: number) => {
-    setScrollPercent(val);
-    const el = tableScrollRef.current;
-    if (!el) return;
-    const maxScroll = el.scrollWidth - el.clientWidth;
-    if (maxScroll > 0) {
-      el.scrollLeft = (val / 100) * maxScroll;
-    }
-  };
+const handleSliderChange = (val: number) => {
+  setScrollPercent(val);
+  const el = tableScrollRef.current;
+  if (!el) return;
+
+  const maxScroll = el.scrollWidth - el.clientWidth;
+  if (maxScroll <= 0) return;
+
+  const isRtl = getComputedStyle(el).direction === 'rtl';
+  el.scrollLeft = isRtl ? -((val / 100) * maxScroll) : (val / 100) * maxScroll;
+};
 
   const handleConfirmPayment = async (subId: string) => {
     const numericAmount = Number(paymentAmount);
@@ -168,7 +171,11 @@ export default function AdsTableController({
             </button>
           </div>
         </div>
-
+        {/* ==== */}
+        {/* ==== */}
+        {/* ==== */}
+        {/* ==== */}
+        {/* ==== */}
         {/* Slider تحكم أفقي في حركة الجدول */}
         <div className='flex items-center gap-2.5 min-w-[220px] sm:min-w-[280px]'>
           <MoveHorizontal className='w-4 h-4 text-blue-400 shrink-0' />
@@ -188,6 +195,11 @@ export default function AdsTableController({
             {scrollPercent}%
           </span>
         </div>
+        {/* === */}
+        {/* === */}
+        {/* === */}
+        {/* === */}
+        {/* === */}
       </div>
 
       {/* تسجيل دفعة سريعة إذا تم اختيار اشتراك */}
@@ -242,7 +254,7 @@ export default function AdsTableController({
       <div
         ref={tableScrollRef}
         onScroll={handleTableScroll}
-        className='overflow-x-auto'
+        className='relative overflow-x-auto overscroll-x-contain'
       >
         {paginatedRecords.length === 0 ? (
           <div className='p-10 text-center text-xs sm:text-sm text-slate-400'>
@@ -343,10 +355,55 @@ export default function AdsTableController({
                           الوقت: {sub.start_time_str} - {sub.end_time_str}
                         </p>
                       ) : null}
-                      <p className='text-[10px] text-slate-400'>
-                        ينتهي:{' '}
-                        {new Date(sub.ends_at).toLocaleDateString('ar-EG')}
-                      </p>
+                      {(() => {
+                        const endsDate = new Date(sub.ends_at);
+                        const diffDays = Math.ceil(
+                          (endsDate.getTime() - Date.now()) /
+                            (1000 * 60 * 60 * 24),
+                        );
+
+                        const toneClass =
+                          diffDays <= 0
+                            ? 'bg-rose-500/15 border-rose-400/35 text-rose-200 icon-rose'
+                            : diffDays <= 3
+                              ? 'bg-amber-500/15 border-amber-400/35 text-amber-200 icon-amber'
+                              : 'bg-emerald-500/10 border-emerald-400/25 text-emerald-200 icon-emerald';
+
+                        const [bgBorderText, iconTone] =
+                          diffDays <= 0
+                            ? [
+                                'bg-rose-500/15 border-rose-400/35 text-rose-200',
+                                'text-rose-400',
+                              ]
+                            : diffDays <= 3
+                              ? [
+                                  'bg-amber-500/15 border-amber-400/35 text-amber-200',
+                                  'text-amber-400',
+                                ]
+                              : [
+                                  'bg-emerald-500/10 border-emerald-400/25 text-emerald-200',
+                                  'text-emerald-400',
+                                ];
+
+                        return (
+                          <div
+                            title={`تاريخ الانتهاء: ${endsDate.toLocaleString('ar-EG')}`}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-bold tabular-nums whitespace-nowrap ${bgBorderText}`}
+                          >
+                            <CalendarClock
+                              className={`w-3 h-3 shrink-0 ${iconTone}`}
+                            />
+                            <span className='opacity-80'>ينتهي:</span>
+                            <span>
+                              {endsDate.toLocaleDateString('ar-EG', {
+                                year: 'numeric',
+                                month: 'short',
+                                day: 'numeric',
+                              })}
+                            </span>
+                          </div>
+                        );
+                      })()}
                     </td>
                     {/* الترتيب */}
                     {/* الترتيب */}

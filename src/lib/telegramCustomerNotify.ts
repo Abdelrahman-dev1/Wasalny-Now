@@ -264,7 +264,7 @@ export async function notifyCustomerRideAccepted(
   lines.push(
     "",
     `🔗 <a href="${escapeHtml(orderUrl)}">فتح صفحة متابعة الرحلة الآن</a>`,
-    `<code>${escapeHtml(orderUrl)}</code>`,
+    // `<code>${escapeHtml(orderUrl)}</code>`,
   );
 
   const messageText = lines.join("\n");
@@ -435,7 +435,7 @@ export async function notifyCustomerRideReminder(
     `🔴 <b>إلى:</b> ${escapeHtml(dropoffClean)}`,
     "",
     `🔗 <a href="${escapeHtml(orderUrl)}">فتح صفحة متابعة الرحلة الآن</a>`,
-    `<code>${escapeHtml(orderUrl)}</code>`,
+    // `<code>${escapeHtml(orderUrl)}</code>`,
   ];
 
   const tgRes = await fetch(

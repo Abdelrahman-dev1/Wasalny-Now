@@ -1,6 +1,7 @@
 'use client';
+import { NiceSelect, type NiceSelectOption } from '@/components/NiceSelect';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   RefreshCw,
@@ -21,6 +22,7 @@ import {
   X,
   MessageSquare,
   AlertTriangle,
+  Loader2,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import UnifiedAdBanner from '../ads/UnifiedAdBanner';
@@ -182,6 +184,19 @@ async function emitOfferUpdated(
 // =======================
 // =======================
 // =======================
+// =======================
+// =======================
+// =======================
+
+// =======================
+// =======================
+// =======================
+// =======================
+// =======================
+// =======================
+// =======================
+// =======================
+// =======================
 export default function DriverLiveDispatch({
   driverId,
   villageId,
@@ -215,6 +230,36 @@ export default function DriverLiveDispatch({
     customerPhone?: string | null;
     type: 'cancelled' | 'rejected';
   } | null>(null);
+  // =======================
+  // =======================
+  // =======================
+  // =======================
+  // =======================
+  // =======================
+  // =======================
+  // =======================
+  type VillageFilterMode = 'my_village' | 'custom' | 'all';
+
+  const [villageFilterMode, setVillageFilterMode] =
+    useState<VillageFilterMode>('my_village');
+  const [selectedFilterVillageId, setSelectedFilterVillageId] =
+    useState<string>('');
+  const [availableVillages, setAvailableVillages] = useState<
+    Array<{ id: string; name: string }>
+  >([]);
+
+  const villageFilterModeRef = useRef(villageFilterMode);
+
+
+  const selectedFilterVillageIdRef = useRef(selectedFilterVillageId);
+
+
+
+  useEffect(() => {
+    villageFilterModeRef.current = villageFilterMode;
+    selectedFilterVillageIdRef.current = selectedFilterVillageId;
+  }, [villageFilterMode, selectedFilterVillageId]);
+  // =======================
   // =======================
   // =======================
   // =======================
@@ -284,6 +329,17 @@ export default function DriverLiveDispatch({
   // =======================
   // =======================
 
+  // =======================
+  // =======================
+  // =======================
+  // =======================
+  // =======================
+  // =======================
+  // =======================
+  // =======================
+  // =======================
+  // =======================
+  // =======================
   // =======================
   // =======================
   // =======================
@@ -417,9 +473,9 @@ export default function DriverLiveDispatch({
             .from('rides')
             .select(
               `
-              id, tracking_code, customer_id, village_id, ride_type,scheduled_for,
+              id, tracking_code, customer_id, village_id, ride_type, scheduled_for,
               pickup_address, pickup_landmark, dropoff_address,
-              offered_price_egp, round_trip_wait10, wait_minutes,home_order_details,
+              offered_price_egp, round_trip_wait10, wait_minutes, home_order_details,
               change_note, for_other_name, beneficiary_name, created_at,
               profiles:customer_id ( id, full_name, phone, completed_rides_count, strikes_count ),
               villages:village_id ( name, min_fare_egp, max_fare_egp )
@@ -429,9 +485,20 @@ export default function DriverLiveDispatch({
             .order('created_at', { ascending: false })
             .limit(20);
 
-          if (!showAllVillages && villageId) {
+          const activeMode = villageFilterModeRef.current;
+          const activeVillageId = selectedFilterVillageIdRef.current;
+
+          if (activeMode === 'my_village' && villageId) {
             query = query.eq('village_id', villageId);
+          } else if (activeMode === 'custom') {
+            if (!activeVillageId) {
+              setOpenRides([]);
+              setMyOffersMap({});
+              return;
+            }
+            query = query.eq('village_id', activeVillageId);
           }
+          // في حالة 'all' لا نضيف eq('village_id', ...) لجلب كل القرى المفتوحة
 
           const { data: availableList, error: listError } = await query;
           if (listError) {
@@ -511,7 +578,12 @@ export default function DriverLiveDispatch({
     [
       driverId,
       villageId,
-      showAllVillages,
+      villageFilterMode,
+
+
+      selectedFilterVillageId,
+
+
       dismissedCancelledRideId,
       activeRide,
     ],
@@ -527,23 +599,69 @@ export default function DriverLiveDispatch({
   // =========================
   // =========================
   // =========================
-  // =========================
-  // =========================
-  // =========================
 
   // =========================
   // =========================
   // =========================
   // =========================
+  // =========================
+  // =========================
+  // =========================
+  // =========================
+  // =========================
+  const filterVillageOptions: NiceSelectOption<string>[] = useMemo(
+    () => availableVillages.map((v) => ({ value: v.id, label: v.name })),
+    [availableVillages],
+  );
+
+  useEffect(() => {
+    let active = true;
+    const supabase = createClient();
+
+    const loadVillages = async () => {
+      const { data, error } = await supabase
+        .from('villages')
+        .select('id, name')
+        .order('name', { ascending: true });
+
+      if (!active || error || !data) return;
+      setAvailableVillages(data);
+    };
+
+    void loadVillages();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const loadDispatchDataRef = useRef(loadDispatchData);
   useEffect(() => {
     loadDispatchDataRef.current = loadDispatchData;
   }, [loadDispatchData]);
 
+  // const villageFilterModeRef = useRef(villageFilterMode);
+  // const selectedFilterVillageIdRef = useRef(selectedFilterVillageId);
+  useEffect(() => {
+    villageFilterModeRef.current = villageFilterMode;
+    selectedFilterVillageIdRef.current = selectedFilterVillageId;
+  }, [villageFilterMode, selectedFilterVillageId]);
+
+  useEffect(() => {
+    if (!driverId) return;
+    void loadDispatchDataRef.current(true);
+  }, [driverId, villageFilterMode, selectedFilterVillageId]);
+
   useEffect(() => {
     if (!driverId) return;
 
     const supabase = createClient();
+
+    const getActiveFilterVillageId = () => {
+      const mode = villageFilterModeRef.current;
+      if (mode === 'my_village') return villageId ?? null;
+      if (mode === 'custom') return selectedFilterVillageIdRef.current || null;
+      return null; // 'all'
+    };
 
     const removePreAcceptRide = (
       rideId: string,
@@ -583,7 +701,7 @@ export default function DriverLiveDispatch({
     };
 
     const channel = supabase
-      .channel(`driver-realtime-${villageId ?? 'all'}-${driverId}`)
+      .channel(`driver-realtime-${driverId}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'rides' },
@@ -596,6 +714,7 @@ export default function DriverLiveDispatch({
           );
           const nextRow = (payload.new || {}) as {
             id?: string;
+            village_id?: string | null;
             status?: string;
             driver_id?: string | null;
             tracking_code?: string | null;
@@ -603,12 +722,26 @@ export default function DriverLiveDispatch({
           };
           const prevRow = (payload.old || {}) as {
             id?: string;
+            village_id?: string | null;
             status?: string;
             tracking_code?: string | null;
           };
 
           const targetId = nextRow.id || prevRow.id;
           const nextStatus = nextRow.status;
+          const rowVillageId = nextRow.village_id ?? prevRow.village_id ?? null;
+          const activeFilterVillageId = getActiveFilterVillageId();
+
+          // تجاهل أحداث الرحلات خارج القرية المختارة (إلا لو الرحلة تخص السائق أو في وضع 'all')
+          const isMyDriverRide = nextRow.driver_id === driverId;
+          if (
+            activeFilterVillageId &&
+            rowVillageId &&
+            rowVillageId !== activeFilterVillageId &&
+            !isMyDriverRide
+          ) {
+            return;
+          }
 
           if (!targetId) {
             void loadDispatchDataRef.current(true);
@@ -622,7 +755,7 @@ export default function DriverLiveDispatch({
             nextStatus === 'completed' ||
             (nextStatus !== undefined &&
               nextStatus !== 'open' &&
-              nextRow.driver_id !== driverId)
+              !isMyDriverRide)
           ) {
             removePreAcceptRide(targetId, {
               trackingCode: nextRow.tracking_code ?? prevRow.tracking_code,
@@ -1268,46 +1401,86 @@ export default function DriverLiveDispatch({
   // ================
   // ================
   return (
-    <div className='rounded-3xl glass-panel p-5 sm:p-6 space-y-5 border border-emerald-400/25'>
+    // <div className='rounded-3xl glass-panel p-5 sm:p-6 space-y-5 border border-emerald-400/25'>
+    <div className='w-full max-w-full min-w-0 overflow-x-clip rounded-2xl border border-emerald-400/25 bg-[#1c2135]/90 p-3.5 sm:p-5 space-y-3.5'>
       {/* ==================== */}
       {/* ==================== */}
       {/* ==================== */}
       {/* ==================== */}
       {/* ==================== */}
-
+      {/* ==================== */}
+      {/* ==================== */}
+      {/* ==================== */}
+      {/* ==================== */}
       <div className='flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/90 pb-4'>
-        {/* بانر إعلانات ورعاة الرحلة الجارية
-        <UnifiedAdBanner placement='trip_completed' maxItems={10} /> */}
-        <div className='space-y-1'>
-          <div className='flex flex-wrap items-center gap-2'>
-            <h2 className='text-base sm:text-lg font-extrabold text-white'>
-              {activeRide
-                ? 'الرحلة الجارية حالياً'
-                : 'الطلبات المفتوحة في القرية'}
-            </h2>
+        {/* ==================== */}
+        {/* ==================== */}
+        {/* ==================== */}
+        {/* ==================== */}
+        <div className='w-full max-w-full min-w-0 space-y-1.5'>
+          <div className='flex flex-wrap items-center justify-between gap-2'>
+            <div className='flex min-w-0 flex-wrap items-center gap-2'>
+              <h2
+                className={`min-w-0 truncate text-sm sm:text-lg font-extrabold tracking-tight ${
+                  activeRide ? 'text-emerald-50' : 'text-sky-50'
+                }`}
+              >
+                {activeRide
+                  ? 'الرحلة الجارية حالياً'
+                  : 'الطلبات المفتوحة في القرية'}
+              </h2>
+
+              {/* {!activeRide ? (
+                <span className='inline-flex items-center rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-200'>
+                  مباشر
+                </span>
+              ) : null} */}
+
+              <span
+                className={`inline-flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-lg border ${
+                  activeRide
+                    ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-300'
+                    : 'border-sky-400/35 bg-sky-500/15 text-sky-300'
+                }`}
+              >
+                {activeRide ? (
+                  <Navigation className='h-3.5 w-3.5 animate-pulse [animation-duration:2s]' />
+                ) : (
+                  <Loader2 className='h-3.5 w-3.5 animate-spin [animation-duration:1.8s]' />
+                )}
+              </span>
+            </div>
 
             {activeRide?.scheduled_for ? (
-              <span className='px-2.5 py-0.5 rounded-full bg-blue-500/15 border border-blue-400/30 text-blue-200 text-[11px] font-bold'>
-                حجز مسبق:{' '}
-                {new Date(activeRide.scheduled_for).toLocaleTimeString(
-                  'ar-EG',
-                  {
-                    hour: 'numeric',
-                    minute: '2-digit',
-                    hour12: true,
-                  },
-                )}
+              <span className='inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-200 tabular-nums'>
+                <Clock className='h-3 w-3 shrink-0 text-amber-300' />
+                <span>حجز مسبق:</span>
+                <span>
+                  {new Date(activeRide.scheduled_for).toLocaleTimeString(
+                    'ar-EG',
+                    {
+                      hour: 'numeric',
+                      minute: '2-digit',
+                      hour12: true,
+                    },
+                  )}
+                </span>
               </span>
             ) : null}
           </div>
 
-          <p className='text-xs text-slate-400 leading-relaxed'>
+          <p
+            className={`rounded-r-lg border-r-2 py-0.5 pr-2.5 text-[11px] sm:text-xs leading-relaxed break-words ${
+              activeRide
+                ? 'border-emerald-400/60 bg-emerald-950/20 text-emerald-100/90'
+                : 'border-sky-400/60 bg-sky-950/20 text-slate-200'
+            }`}
+          >
             {activeRide
               ? 'بيانات العميل الكاملة، موعد الحجز أو التسليم، وتفاصيل التنفيذ.'
               : 'تحديث فوري لحظي — راجع نوع المشوار، ميعاد الحجز إن وُجد، وسجل العميل قبل القبول.'}
           </p>
         </div>
-
         {/* ======================= */}
         {/* ======================= */}
         {/* ======================= */}
@@ -1318,17 +1491,67 @@ export default function DriverLiveDispatch({
         {/* ======================= */}
         {/* ======================= */}
         {/* ======================= */}
-        <div className='flex items-center gap-2'>
+        <div className='flex flex-wrap items-center gap-2'>
           {!activeRide ? (
-            <button
-              type='button'
-              onClick={() => setShowAllVillages((prev) => !prev)}
-              className='px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 cursor-pointer transition'
-            >
-              {showAllVillages ? 'قريتي فقط' : 'كل القرى'}
-            </button>
+            <>
+              <div className='inline-flex items-center gap-1 p-1 rounded-xl bg-slate-900/90 border border-slate-700/80'>
+                {[
+                  { key: 'my_village' as const, label: 'قريتي فقط' },
+                  { key: 'custom' as const, label: 'قرية أخرى' },
+                  { key: 'all' as const, label: 'كل القرى' },
+                ].map((item) => {
+                  const isActive = villageFilterMode === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type='button'
+                      onClick={() => {
+                        setVillageFilterMode(item.key);
+                        if (item.key !== 'custom') {
+                          setSelectedFilterVillageId('');
+                        }
+                      }}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition whitespace-nowrap ${
+                        isActive
+                          ? 'bg-gradient-to-r from-emerald-500/25 via-cyan-500/25 to-blue-500/25 border border-cyan-400/40 text-white'
+                          : 'border border-transparent text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {villageFilterMode === 'custom' ? (
+                <div className='w-full sm:w-56 min-w-0'>
+                  <NiceSelect<string>
+                    value={selectedFilterVillageId}
+                    onChange={(val) => setSelectedFilterVillageId(val)}
+                    options={filterVillageOptions}
+                    title='اختر القرية لعرض رحلاتها'
+                    placeholder='اختر القرية...'
+                    searchable={true}
+                    searchPlaceholder='ابحث باسم القرية...'
+                    disabled={availableVillages.length === 0}
+                    className='block w-full'
+                    buttonClassName='w-full px-3 py-1.5 rounded-xl bg-slate-900/90 border-slate-700/80 text-xs'
+                    align='right'
+                  />
+                </div>
+              ) : null}
+            </>
           ) : null}
         </div>
+        {/* ======================= */}
+        {/* ======================= */}
+        {/* ======================= */}
+        {/* ======================= */}
+        {/* ======================= */}
+        {/* ======================= */}
+        {/* ======================= */}
+        {/* ======================= */}
+        {/* ======================= */}
       </div>
       {/* ======================= */}
       {/* ======================= */}
@@ -1341,31 +1564,37 @@ export default function DriverLiveDispatch({
       {/* ======================= */}
       {/* ======================= */}
       {/* ======================= */}
-      {/* ======================= */}
-      {/* ======================= */}
       {statusMessage ? (
-        <div className='p-3.5 rounded-xl bg-emerald-950/50 border border-emerald-500/35 text-emerald-200 text-xs font-bold flex items-center justify-between gap-2'>
-          <div className='flex items-center gap-2 min-w-0'>
-            <CheckCircle2 className='w-4 h-4 text-emerald-400 shrink-0' />
-            <span className='truncate'>{statusMessage}</span>
+        <div className='w-full max-w-full min-w-0 rounded-lg border border-emerald-500/35 bg-emerald-950/50 px-2.5 py-2 text-[11px] sm:text-xs font-bold text-emerald-200 flex items-start justify-between gap-2'>
+          <div className='flex min-w-0 flex-1 items-start gap-1.5'>
+            <CheckCircle2 className='mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400' />
+            <span className='min-w-0 break-words leading-snug'>
+              {statusMessage}
+            </span>
           </div>
           <button
             type='button'
             onClick={() => setStatusMessage(null)}
-            className='px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] shrink-0 cursor-pointer'
+            className='shrink-0 cursor-pointer rounded-md bg-white/10 px-2 py-0.5 text-[10px] hover:bg-white/20 active:scale-95 transition-transform'
           >
             إخفاء
           </button>
         </div>
       ) : null}
-
       {errorMessage ? (
-        <div className='p-3.5 rounded-xl bg-rose-950/50 border border-rose-500/35 text-rose-200 text-xs font-bold flex items-center justify-between gap-2'>
-          <span>⚠️ {errorMessage}</span>
+        <div className='w-full max-w-full min-w-0 rounded-lg border border-rose-500/35 bg-rose-950/50 px-2.5 py-2 text-[11px] sm:text-xs font-bold text-rose-200 flex items-start justify-between gap-2'>
+          <div className='flex min-w-0 flex-1 items-start gap-1.5'>
+            <span aria-hidden='true' className='mt-0.5 shrink-0 leading-none'>
+              ⚠️
+            </span>
+            <span className='min-w-0 break-words leading-snug'>
+              {errorMessage}
+            </span>
+          </div>
           <button
             type='button'
             onClick={() => setErrorMessage(null)}
-            className='px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] shrink-0 cursor-pointer'
+            className='shrink-0 cursor-pointer rounded-md bg-white/10 px-2 py-0.5 text-[10px] hover:bg-white/20 active:scale-95 transition-transform'
           >
             حسناً
           </button>
@@ -1384,22 +1613,22 @@ export default function DriverLiveDispatch({
       {completeFeedback && (
         <div
           role='status'
-          className={`mb-3.5 px-4 py-3.5 rounded-2xl border backdrop-blur-sm shadow-lg flex items-start sm:items-center justify-between gap-3 transition-all duration-300 animate-in fade-in slide-in-from-top-2 ${
+          className={`mb-2 w-full max-w-full min-w-0 rounded-lg border px-2.5 py-2 shadow-sm flex items-start justify-between gap-2 transition-all duration-200 animate-in fade-in slide-in-from-top-1 ${
             completeFeedback.type === 'success'
-              ? 'bg-emerald-950/65 border-emerald-400/40 text-emerald-100 shadow-emerald-950/40'
-              : 'bg-rose-950/65 border-rose-400/40 text-rose-100 shadow-rose-950/40'
+              ? 'border-emerald-400/35 bg-emerald-950/60 text-emerald-100'
+              : 'border-rose-400/35 bg-rose-950/60 text-rose-100'
           }`}
         >
-          <div className='flex items-start sm:items-center gap-2.5 min-w-0'>
+          <div className='flex min-w-0 flex-1 items-start gap-1.5'>
             <span
               aria-hidden='true'
-              className={`mt-0.5 sm:mt-0 w-2.5 h-2.5 rounded-full shrink-0 animate-pulse ${
+              className={`mt-1 h-2 w-2 shrink-0 rounded-full animate-pulse ${
                 completeFeedback.type === 'success'
                   ? 'bg-emerald-400'
                   : 'bg-rose-400'
               }`}
             />
-            <p className='text-xs sm:text-sm font-bold leading-relaxed'>
+            <p className='min-w-0 break-words text-[11px] sm:text-xs font-bold leading-snug'>
               {completeFeedback.message}
             </p>
           </div>
@@ -1407,10 +1636,10 @@ export default function DriverLiveDispatch({
           <button
             type='button'
             onClick={() => setCompleteFeedback(null)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-extrabold shrink-0 cursor-pointer transition ${
+            className={`shrink-0 cursor-pointer rounded-md border px-2 py-0.5 text-[10px] font-bold transition active:scale-95 ${
               completeFeedback.type === 'success'
-                ? 'bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-200'
-                : 'bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200'
+                ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                : 'border-rose-400/30 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25'
             }`}
           >
             إخفاء
@@ -1418,52 +1647,70 @@ export default function DriverLiveDispatch({
         </div>
       )}
       {/* =================== */}
+      {/* =================== */}
+      {/* =================== */}
+      {/* ==================== */}
+      {/* ==================== */}
+      {/* ==================== */}
+      {/* ==================== */}
+      {/* ==================== */}
+      {/* ==================== */}
+      {/* ==================== */}
+      {/* ==================== */}
+      {/* ==================== */}
+      {/* ==================== */}
       {/* ==================== */}
       {/* ==================== */}
       {/* ==================== */}
       {/* ==================== */}
       {/* ==================== */}
       {loading ? (
-        <p className='text-xs text-slate-400 text-center py-6'>
+        <p className='py-6 text-center text-xs text-slate-300'>
           جاري تحميل البيانات...
         </p>
       ) : activeRide ? (
-        <div className='p-4 sm:p-5 rounded-2xl bg-slate-900/90 border border-emerald-400/35 space-y-4'>
-          <div className='flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800'>
-            <div className='flex flex-wrap items-center gap-2'>
+        <div className='w-full max-w-full min-w-0 space-y-3 rounded-2xl border border-emerald-400/35 bg-slate-900/90 p-3.5 sm:p-4'>
+          {/* شريط الكود ونوع الرحلة */}
+          <div className='flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5'>
+            <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
               <span
                 dir='ltr'
-                className='px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-xs font-extrabold text-emerald-300'
+                className='rounded-lg border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-1 text-xs font-extrabold text-emerald-300 tabular-nums'
               >
                 {activeRide.tracking_code}
               </span>
-              <span className='px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 text-xs font-bold inline-flex items-center gap-1'>
+              <span className='inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-bold text-slate-100'>
                 {activeRide.ride_type === 'home_orders' ? (
                   <>
-                    <Package className='w-3.5 h-3.5 text-emerald-300' /> طلبات
-                    البيت
+                    <Package className='h-3.5 w-3.5 shrink-0 text-emerald-300' />
+                    <span>طلبات البيت</span>
                   </>
                 ) : activeRide.ride_type === 'parcel' ? (
                   <>
-                    <Package className='w-3.5 h-3.5 text-amber-300' /> أمانة
+                    <Package className='h-3.5 w-3.5 shrink-0 text-amber-300' />
+                    <span>أمانة</span>
                   </>
                 ) : (
                   <>
-                    <Users className='w-3.5 h-3.5 text-sky-300' /> ركاب
+                    <Users className='h-3.5 w-3.5 shrink-0 text-sky-300' />
+                    <span>ركاب</span>
                   </>
                 )}
               </span>
               {activeRide.scheduled_for ? (
-                <span className='px-2.5 py-1 rounded-lg bg-blue-500/15 border border-blue-400/30 text-blue-200 text-[11px] font-bold'>
-                  حجز مسبق:{' '}
-                  {new Date(activeRide.scheduled_for).toLocaleTimeString(
-                    'ar-EG',
-                    {
-                      hour: 'numeric',
-                      minute: '2-digit',
-                      hour12: true,
-                    },
-                  )}
+                <span className='inline-flex items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-200 tabular-nums'>
+                  <Clock className='h-3 w-3 shrink-0 text-amber-300' />
+                  <span>حجز مسبق:</span>
+                  <span>
+                    {new Date(activeRide.scheduled_for).toLocaleTimeString(
+                      'ar-EG',
+                      {
+                        hour: 'numeric',
+                        minute: '2-digit',
+                        hour12: true,
+                      },
+                    )}
+                  </span>
                 </span>
               ) : null}
             </div>
@@ -1471,11 +1718,11 @@ export default function DriverLiveDispatch({
 
           {/* تنبيه إلغاء الطلب للسائق */}
           {activeRide.status === 'cancelled' && (
-            <div className='mb-3 p-4 rounded-xl bg-amber-950/55 border border-amber-500/45 text-amber-100 space-y-3'>
-              <div className='flex items-start gap-2.5'>
-                <AlertTriangle className='w-4 h-4 text-amber-400 shrink-0 mt-0.5' />
-                <div className='text-xs space-y-1.5 flex-1'>
-                  <p className='font-extrabold text-amber-200'>
+            <div className='w-full max-w-full min-w-0 space-y-2.5 rounded-xl border border-amber-500/45 bg-amber-950/55 p-3 text-amber-100'>
+              <div className='flex min-w-0 items-start gap-2'>
+                <AlertTriangle className='mt-0.5 h-4 w-4 shrink-0 text-amber-400' />
+                <div className='min-w-0 flex-1 space-y-1 text-xs'>
+                  <p className='break-words font-extrabold leading-snug text-amber-200'>
                     {activeRide.cancelled_by_role === 'customer'
                       ? 'قام العميل بإلغاء الطلب بعد القبول'
                       : activeRide.cancelled_by_role === 'driver'
@@ -1483,65 +1730,66 @@ export default function DriverLiveDispatch({
                         : 'تم إلغاء هذا الطلب'}
                   </p>
 
-                  <p className='text-emerald-200 font-semibold leading-relaxed'>
+                  <p className='break-words font-semibold leading-snug text-emerald-200'>
                     {activeRide.cancelled_by_role === 'customer'
-                      ? 'اطمئن يا كابتن: هذا الإلغاء تم بواسطة العميل ولا يترتب عليه أي مخالفة أو تأثير سلبي على حسابك؛ التأثير يخص العميل فقط.'
+                      ? 'اطمئن يا كابتن: الإلغاء من العميل ولا يؤثر على حسابك.'
                       : 'تم إنهاء حالة الطلب والعودة لوضع الاستعداد.'}
                   </p>
 
                   {activeRide.cancel_reason ? (
-                    <p className='text-amber-100/90'>
-                      السبب المسجل: <strong>{activeRide.cancel_reason}</strong>
+                    <p className='break-words text-[11px] leading-snug text-amber-100/90'>
+                      السبب:{' '}
+                      <strong className='font-bold'>
+                        {activeRide.cancel_reason}
+                      </strong>
                     </p>
                   ) : null}
 
                   {(activeRide.profiles?.full_name ||
                     activeRide.profiles?.phone) && (
-                    <div className='pt-1 text-slate-200 space-y-1'>
-                      <p>
+                    <div className='flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5 text-[11px] text-slate-200'>
+                      <span className='min-w-0 break-words'>
                         العميل:{' '}
-                        <strong>
+                        <strong className='font-bold'>
                           {activeRide.profiles?.full_name || 'عميل المنصة'}
                         </strong>
-                        {activeRide.profiles?.phone ? (
-                          <span
-                            dir='ltr'
-                            className='mr-2 text-emerald-300 font-bold'
-                          >
-                            {activeRide.profiles.phone}
-                          </span>
-                        ) : null}
-                      </p>
+                      </span>
+                      {activeRide.profiles?.phone ? (
+                        <span
+                          dir='ltr'
+                          className='font-bold text-emerald-300 tabular-nums'
+                        >
+                          {activeRide.profiles.phone}
+                        </span>
+                      ) : null}
                     </div>
                   )}
                 </div>
               </div>
 
-              <div className='flex flex-wrap items-center justify-between gap-2 pt-1'>
-                <div className='flex flex-wrap items-center gap-2'>
-                  {activeRide.profiles?.phone ? (
-                    <>
+              <div className='flex flex-wrap items-center gap-2 border-t border-amber-400/15 pt-2'>
+                {activeRide.profiles?.phone ? (
+                  <>
+                    <a
+                      href={`tel:${activeRide.profiles.phone}`}
+                      className='inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-extrabold text-white transition hover:bg-emerald-500 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300'
+                    >
+                      <PhoneCall className='h-3.5 w-3.5 shrink-0' />
+                      <span>اتصال</span>
+                    </a>
+                    {toWhatsAppEgyptPhone(activeRide.profiles.phone) ? (
                       <a
-                        href={`tel:${activeRide.profiles.phone}`}
-                        className='px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold inline-flex items-center gap-1 transition'
+                        href={`https://wa.me/${toWhatsAppEgyptPhone(activeRide.profiles.phone)}`}
+                        target='_blank'
+                        rel='noopener noreferrer'
+                        className='inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-blue-600 px-2.5 py-1.5 text-[11px] font-extrabold text-white transition hover:bg-blue-500 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300'
                       >
-                        <PhoneCall className='w-3.5 h-3.5' />
-                        <span>اتصال / رن على العميل</span>
+                        <MessageCircle className='h-3.5 w-3.5 shrink-0' />
+                        <span>واتساب</span>
                       </a>
-                      {toWhatsAppEgyptPhone(activeRide.profiles.phone) ? (
-                        <a
-                          href={`https://wa.me/${toWhatsAppEgyptPhone(activeRide.profiles.phone)}`}
-                          target='_blank'
-                          rel='noopener noreferrer'
-                          className='px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-extrabold inline-flex items-center gap-1 transition'
-                        >
-                          <MessageCircle className='w-3.5 h-3.5' />
-                          <span>واتساب العميل</span>
-                        </a>
-                      ) : null}
-                    </>
-                  ) : null}
-                </div>
+                    ) : null}
+                  </>
+                ) : null}
 
                 <button
                   type='button'
@@ -1556,9 +1804,9 @@ export default function DriverLiveDispatch({
 
                     void loadDispatchData(true);
                   }}
-                  className='px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-amber-100 text-[11px] font-bold transition cursor-pointer'
+                  className='ms-auto inline-flex shrink-0 cursor-pointer items-center rounded-lg bg-white/10 px-2.5 py-1.5 text-[11px] font-bold text-amber-100 transition hover:bg-white/15 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300'
                 >
-                  العودة للطلبات المتاحة
+                  العودة للطلبات
                 </button>
               </div>
             </div>
@@ -1584,109 +1832,99 @@ export default function DriverLiveDispatch({
             const strikesCount = Number(
               activeRide.profiles?.strikes_count ?? 0,
             );
+            const cancelledRides = Number(
+              activeRide.profiles?.cancelled_count ?? 0,
+            );
 
             return (
-              <div className='p-3.5 rounded-xl bg-slate-950/80 border border-slate-800/90 flex flex-wrap items-center justify-between gap-3'>
-                <div className='space-y-2'>
-                  <span className='text-[11px] text-slate-400 flex items-center gap-1 font-medium'>
-                    <User className='w-3.5 h-3.5 text-emerald-400' /> صاحب الطلب
-                  </span>
-
-                  <p className='text-sm font-extrabold text-white'>
-                    {activeRide.profiles?.full_name || 'عميل المنصة'}
-                  </p>
-
-                  {(() => {
-                    const cancelledRides = Number(
-                      activeRide.profiles?.cancelled_count ?? 0,
-                    );
-                    return (
-                      <p className='text-[11px] text-slate-400 tabular-nums'>
-                        رحلات مكتملة:{' '}
-                        <span className='text-emerald-400 font-bold'>
-                          {completedRides}
-                        </span>{' '}
-                        - إلغاءات العميل:{' '}
-                        <span
-                          className={
-                            cancelledRides >= 3
-                              ? 'text-rose-400 font-bold'
-                              : 'text-slate-300 font-bold'
-                          }
-                        >
-                          {cancelledRides}
-                        </span>{' '}
-                        - إنذارات:{' '}
-                        <span
-                          className={
-                            strikesCount > 0
-                              ? 'text-rose-400 font-bold'
-                              : 'text-slate-300 font-bold'
-                          }
-                        >
-                          {strikesCount}
-                        </span>
+              <div className='w-full max-w-full min-w-0 space-y-2.5 rounded-xl border border-slate-800/90 bg-slate-950/80 p-3'>
+                <div className='flex flex-wrap items-start justify-between gap-2.5'>
+                  <div className='min-w-0 flex-1 space-y-1.5'>
+                    <div className='flex flex-wrap items-center gap-x-2 gap-y-0.5'>
+                      <span className='inline-flex items-center gap-1 text-[11px] font-medium text-slate-400'>
+                        <User className='h-3.5 w-3.5 shrink-0 text-emerald-400' />
+                        صاحب الطلب
+                      </span>
+                      <p className='min-w-0 break-words text-sm font-extrabold text-white'>
+                        {activeRide.profiles?.full_name || 'عميل المنصة'}
                       </p>
-                    );
-                  })()}
+                    </div>
+
+                    <p className='text-[11px] text-slate-300 tabular-nums'>
+                      مكتملة:{' '}
+                      <span className='font-bold text-emerald-400'>
+                        {completedRides}
+                      </span>{' '}
+                      • إلغاءات:{' '}
+                      <span
+                        className={
+                          cancelledRides >= 3
+                            ? 'font-bold text-rose-400'
+                            : 'font-bold text-slate-200'
+                        }
+                      >
+                        {cancelledRides}
+                      </span>{' '}
+                      • إنذارات:{' '}
+                      <span
+                        className={
+                          strikesCount > 0
+                            ? 'font-bold text-rose-400'
+                            : 'font-bold text-slate-200'
+                        }
+                      >
+                        {strikesCount}
+                      </span>
+                    </p>
+
+                    {rawPhone ? (
+                      <p
+                        dir='ltr'
+                        className='text-right text-xs font-semibold text-slate-200 tabular-nums'
+                      >
+                        {rawPhone}
+                      </p>
+                    ) : (
+                      <p className='text-[11px] text-amber-300/85'>
+                        رقم الهاتف غير مسجل لدى العميل حالياً
+                      </p>
+                    )}
+                  </div>
 
                   {rawPhone ? (
-                    <p
-                      dir='ltr'
-                      className='text-xs font-semibold text-slate-200 text-right tabular-nums'
-                    >
-                      {rawPhone}
-                    </p>
-                  ) : (
-                    <p className='text-[11px] text-amber-300/80'>
-                      رقم الهاتف غير مسجل لدى العميل حالياً
-                    </p>
-                  )}
-
-                  {/* تفاصيل طلبات البيت أو الأمانة/الطرد بعد القبول */}
-                  {(activeRide.ride_type === 'home_orders' ||
-                    activeRide.ride_type === 'parcel') &&
-                  activeRide.home_order_details ? (
-                    <div className='mt-2 p-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 text-xs space-y-1'>
-                      <p className='font-bold text-emerald-300'>
-                        {activeRide.ride_type === 'home_orders'
-                          ? 'تفاصيل طلبات البيت:'
-                          : 'تفاصيل الأمانة أو الطرد:'}
-                      </p>
-                      <p className='whitespace-pre-line text-slate-200 leading-relaxed'>
-                        {activeRide.home_order_details}
-                      </p>
+                    <div className='flex shrink-0 items-center gap-2'>
+                      <a
+                        href={`tel:${rawPhone}`}
+                        className='inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-sky-500 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300'
+                      >
+                        <PhoneCall className='h-3.5 w-3.5 shrink-0' />
+                        <span>اتصال</span>
+                      </a>
+                      <a
+                        href={`https://wa.me/${normalizedEgyptPhone}`}
+                        target='_blank'
+                        rel='noopener noreferrer'
+                        className='inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-500 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300'
+                      >
+                        <MessageCircle className='h-3.5 w-3.5 shrink-0' />
+                        <span>واتساب</span>
+                      </a>
                     </div>
                   ) : null}
                 </div>
-                {/* ====================== */}
-                {/* ====================== */}
-                {/* ====================== */}
-                {/* ====================== */}
-                {/* ====================== */}
-                {/* ====================== */}
-                {/* ====================== */}
-                {/* ====================== */}
-                {/* ====================== */}
-                {/* ====================== */}
-                {rawPhone ? (
-                  <div className='flex items-center gap-2'>
-                    <a
-                      href={`tel:${rawPhone}`}
-                      className='px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold inline-flex items-center gap-1.5 transition'
-                    >
-                      <PhoneCall className='w-3.5 h-3.5' />
-                      <span>اتصال</span>
-                    </a>
-                    <a
-                      href={`https://wa.me/${normalizedEgyptPhone}`}
-                      target='_blank'
-                      rel='noopener noreferrer'
-                      className='px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 transition'
-                    >
-                      <MessageCircle className='w-3.5 h-3.5' />
-                      <span>واتساب</span>
-                    </a>
+
+                {(activeRide.ride_type === 'home_orders' ||
+                  activeRide.ride_type === 'parcel') &&
+                activeRide.home_order_details ? (
+                  <div className='space-y-1 rounded-lg border border-slate-700/80 bg-slate-900/90 p-2.5 text-xs'>
+                    <p className='font-bold text-emerald-300'>
+                      {activeRide.ride_type === 'home_orders'
+                        ? 'تفاصيل طلبات البيت:'
+                        : 'تفاصيل الأمانة أو الطرد:'}
+                    </p>
+                    <p className='whitespace-pre-line break-words leading-relaxed text-slate-200'>
+                      {activeRide.home_order_details}
+                    </p>
                   </div>
                 ) : null}
               </div>
@@ -1711,39 +1949,42 @@ export default function DriverLiveDispatch({
                   : '';
 
             return (
-              <div className='p-3.5 rounded-xl bg-purple-950/30 border border-purple-400/30 flex flex-wrap items-center justify-between gap-3 text-xs'>
-                <div className='space-y-0.5'>
-                  <span className='text-purple-300 flex items-center gap-1 font-bold'>
-                    <UserPlus className='w-3.5 h-3.5' /> بيانات المستفيد /
-                    المستلم البديل
+              <div className='flex w-full max-w-full min-w-0 flex-wrap items-center justify-between gap-2.5 rounded-xl border border-purple-400/30 bg-purple-950/30 p-3 text-xs'>
+                <div className='min-w-0 flex-1 space-y-0.5'>
+                  <span className='inline-flex items-center gap-1 text-[11px] font-bold text-purple-300'>
+                    <UserPlus className='h-3.5 w-3.5 shrink-0' />
+                    <span>بيانات المستفيد / المستلم البديل</span>
                   </span>
-                  <p className='text-white font-bold text-sm'>
+                  <p className='break-words text-sm font-bold text-white'>
                     {otherName || 'مستفيد / راكب آخر'}
                   </p>
                   {otherPhone ? (
-                    <p dir='ltr' className='text-purple-200 text-right'>
+                    <p
+                      dir='ltr'
+                      className='text-right text-xs text-purple-200 tabular-nums'
+                    >
                       {otherPhone}
                     </p>
                   ) : null}
                 </div>
 
                 {otherPhone ? (
-                  <div className='flex items-center gap-2'>
+                  <div className='flex shrink-0 items-center gap-2'>
                     <a
                       href={`tel:${otherPhone}`}
-                      className='px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold inline-flex items-center gap-1'
+                      className='inline-flex items-center gap-1.5 rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-purple-500 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-300'
                     >
-                      <PhoneCall className='w-3.5 h-3.5' />
-                      <span>اتصال بالمستفيد</span>
+                      <PhoneCall className='h-3.5 w-3.5 shrink-0' />
+                      <span>اتصال</span>
                     </a>
                     {waOtherPhone ? (
                       <a
                         href={`https://wa.me/${waOtherPhone}`}
                         target='_blank'
                         rel='noopener noreferrer'
-                        className='px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold inline-flex items-center gap-1'
+                        className='inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-500 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300'
                       >
-                        <MessageCircle className='w-3.5 h-3.5' />
+                        <MessageCircle className='h-3.5 w-3.5 shrink-0' />
                         <span>واتساب</span>
                       </a>
                     ) : null}
@@ -1754,7 +1995,7 @@ export default function DriverLiveDispatch({
           })()}
 
           {/* المسار ونقطة البداية ونقطة النهاية */}
-          <div className='grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs'>
+          <div className='grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2'>
             {(() => {
               const rawPickup = String(activeRide.pickup_address || '');
               const urlMatch = rawPickup.match(/https?:\/\/\S+/i);
@@ -1768,12 +2009,12 @@ export default function DriverLiveDispatch({
                   .trim() || 'نقطة البداية';
 
               return (
-                <div className='p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1.5'>
-                  <span className='text-slate-400 flex items-center gap-1'>
-                    <MapPin className='w-3.5 h-3.5 text-emerald-400' /> نقطة
-                    الانطلاق
+                <div className='min-w-0 space-y-1.5 rounded-xl border border-slate-800 bg-slate-950/70 p-3'>
+                  <span className='inline-flex items-center gap-1 text-[11px] text-slate-400'>
+                    <MapPin className='h-3.5 w-3.5 shrink-0 text-emerald-400' />
+                    <span>نقطة الانطلاق</span>
                   </span>
-                  <p className='font-bold text-white leading-relaxed'>
+                  <p className='break-words font-bold leading-relaxed text-white'>
                     {cleanPickupTitle}
                   </p>
                   {mapHref ? (
@@ -1781,13 +2022,13 @@ export default function DriverLiveDispatch({
                       href={mapHref}
                       target='_blank'
                       rel='noopener noreferrer'
-                      className='inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300 hover:text-emerald-200 underline underline-offset-4 transition'
+                      className='inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-1 text-[11px] font-bold text-emerald-300 underline underline-offset-2 transition hover:bg-emerald-500/20 hover:text-emerald-200'
                     >
-                      <span>افتح الخريطة عشان تشوف الموقع</span>
+                      <span>افتح الخريطة</span>
                     </a>
                   ) : null}
                   {activeRide.pickup_landmark ? (
-                    <p className='text-amber-300 text-[11px]'>
+                    <p className='break-words text-[11px] text-amber-300'>
                       علامة اللقاء: {activeRide.pickup_landmark}
                     </p>
                   ) : null}
@@ -1795,30 +2036,31 @@ export default function DriverLiveDispatch({
               );
             })()}
 
-            <div className='p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1.5'>
-              <span className='text-slate-400 flex items-center gap-1'>
-                <Navigation className='w-3.5 h-3.5 text-sky-400' /> نقطة النهاية
+            <div className='min-w-0 space-y-1.5 rounded-xl border border-slate-800 bg-slate-950/70 p-3'>
+              <span className='inline-flex items-center gap-1 text-[11px] text-slate-400'>
+                <Navigation className='h-3.5 w-3.5 shrink-0 text-sky-400' />
+                <span>نقطة النهاية</span>
               </span>
-              <p className='font-bold text-white leading-relaxed'>
+              <p className='break-words font-bold leading-relaxed text-white'>
                 {activeRide.dropoff_address}
               </p>
               {activeRide.villages?.name ? (
-                <p className='text-slate-400 text-[11px]'>
+                <p className='break-words text-[11px] text-slate-400'>
                   القرية: {activeRide.villages.name}
                 </p>
               ) : null}
             </div>
 
-            <div className='p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1'>
-              <span className='text-slate-400 flex items-center gap-1'>
-                <Clock className='w-3.5 h-3.5 text-amber-300' /> نظام الرحلة
-                والانتظار
+            <div className='min-w-0 space-y-1 rounded-xl border border-slate-800 bg-slate-950/70 p-3'>
+              <span className='inline-flex items-center gap-1 text-[11px] text-slate-400'>
+                <Clock className='h-3.5 w-3.5 shrink-0 text-amber-300' />
+                <span>نظام الرحلة والانتظار</span>
               </span>
-              <p className='font-bold text-slate-200'>
+              <p className='break-words font-bold text-slate-100'>
                 {formatWaitLabel(activeRide)}
               </p>
               {activeRide.scheduled_for ? (
-                <p className='text-[11px] text-blue-300 font-semibold'>
+                <p className='text-[11px] font-semibold text-blue-300 tabular-nums'>
                   ميعاد التحرك:{' '}
                   {new Date(activeRide.scheduled_for).toLocaleTimeString(
                     'ar-EG',
@@ -1832,36 +2074,29 @@ export default function DriverLiveDispatch({
               ) : null}
             </div>
 
-            <div className='p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1'>
-              <span className='text-slate-400 flex items-center gap-1'>
-                <Banknote className='w-3.5 h-3.5 text-emerald-400' /> الأجرة
-                والفكة المطلوبة
+            <div className='min-w-0 space-y-1 rounded-xl border border-slate-800 bg-slate-950/70 p-3'>
+              <span className='inline-flex items-center gap-1 text-[11px] text-slate-400'>
+                <Banknote className='h-3.5 w-3.5 shrink-0 text-emerald-400' />
+                <span>الأجرة والفكة المطلوبة</span>
               </span>
-              <p className='font-extrabold text-emerald-300 text-sm'>
+              <p className='text-sm font-extrabold text-emerald-300 tabular-nums'>
                 {activeRide.final_price_egp || activeRide.offered_price_egp}{' '}
                 جنيه
               </p>
               {activeRide.change_note ? (
-                <p className='text-amber-200 text-[11px]'>
+                <p className='break-words text-[11px] text-amber-200'>
                   {activeRide.change_note}
                 </p>
               ) : null}
             </div>
           </div>
 
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          <div className='grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2'>
+          {/* أزرار التحكم بالرحلة */}
+          <div className='grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-3'>
             <button
               type='button'
               onClick={() => void handleMarkArrived()}
-              className='py-3 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-extrabold cursor-pointer transition'
+              className='cursor-pointer rounded-xl bg-sky-600 px-3.5 py-2.5 text-xs font-extrabold text-white transition hover:bg-sky-500 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 sm:text-sm'
             >
               أنا وصلت عندك بره
             </button>
@@ -1874,7 +2109,7 @@ export default function DriverLiveDispatch({
                 setShowPostAcceptCancelModal(false);
                 setShowCodeModal((prev) => !prev);
               }}
-              className='py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs sm:text-sm font-extrabold cursor-pointer transition'
+              className='cursor-pointer rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-extrabold text-white transition hover:bg-emerald-500 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:opacity-50 sm:text-sm'
             >
               إنهاء الرحلة وتأكيد الاستلام
             </button>
@@ -1887,25 +2122,19 @@ export default function DriverLiveDispatch({
                 setShowCodeModal(false);
                 setShowPostAcceptCancelModal((prev) => !prev);
               }}
-              className='py-3 px-4 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 disabled:opacity-50 text-rose-200 text-xs sm:text-sm font-extrabold cursor-pointer transition'
+              className='cursor-pointer rounded-xl border border-rose-500/40 bg-rose-600/20 px-3.5 py-2.5 text-xs font-extrabold text-rose-200 transition hover:bg-rose-600/30 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 disabled:opacity-50 sm:text-sm'
             >
               إلغاء بعد القبول
             </button>
           </div>
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
+
+          {/* مودال إدخال كود التأكيد */}
           {showCodeModal && (
-            <div className='mt-3 p-4 rounded-2xl bg-slate-950/90 border border-emerald-500/35 space-y-3 text-xs'>
+            <div className='space-y-2.5 rounded-xl border border-emerald-500/35 bg-slate-950/90 p-3.5 text-xs'>
               <p className='font-extrabold text-emerald-300'>
                 أدخل كود التأكيد (4 أرقام) من العميل لإتمام الرحلة
               </p>
-              <p className='text-slate-300 leading-relaxed'>
+              <p className='leading-relaxed text-slate-300'>
                 لا يمكن إنهاء الرحلة إلا بالكود الظاهر لدى العميل؛ هذا يحفظ حقك
                 وحق العميل ويمنع أي إنهاء غير مؤكد.
               </p>
@@ -1923,14 +2152,14 @@ export default function DriverLiveDispatch({
                       e.target.value.replace(/\D/g, '').slice(0, 4),
                     )
                   }
-                  className='w-32 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-center font-black text-base tracking-[0.3em] focus:outline-none focus:border-emerald-400'
+                  className='w-32 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-center text-base font-black tracking-[0.28em] text-white tabular-nums focus:border-emerald-400 focus:outline-none'
                 />
 
                 <button
                   type='button'
                   disabled={completingRide || enteredCode.length !== 4}
                   onClick={() => void handleConfirmCompleteWithCode()}
-                  className='px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-extrabold cursor-pointer transition'
+                  className='cursor-pointer rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white transition hover:bg-emerald-500 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:opacity-50'
                 >
                   {completingRide ? 'جاري التحقق...' : 'تأكيد وإنهاء الرحلة'}
                 </button>
@@ -1943,7 +2172,7 @@ export default function DriverLiveDispatch({
                     setEnteredCode('');
                     setCompleteFeedback(null);
                   }}
-                  className='px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold cursor-pointer transition'
+                  className='cursor-pointer rounded-xl bg-slate-800 px-3 py-2 text-xs font-bold text-slate-300 transition hover:bg-slate-700 active:scale-95'
                 >
                   إلغاء
                 </button>
@@ -1954,18 +2183,8 @@ export default function DriverLiveDispatch({
               </p>
             </div>
           )}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
+
+          {/* مودال الاعتذار بعد القبول */}
           {showPostAcceptCancelModal &&
             activeRide &&
             (() => {
@@ -1975,91 +2194,23 @@ export default function DriverLiveDispatch({
                 activeRide.client_name ||
                 'العميل';
 
-              const customerPhone = String(
-                activeRide.customer_phone ||
-                  activeRide.passenger_phone ||
-                  activeRide.client_phone ||
-                  activeRide.phone ||
-                  '',
-              ).trim();
-
-              const digitsOnly = customerPhone.replace(/\D/g, '');
-              const waPhone = digitsOnly.startsWith('20')
-                ? digitsOnly
-                : digitsOnly.replace(/^0/, '20');
-
               return (
-                <div className='fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4'>
-                  <div className='max-w-md w-full rounded-3xl glass-panel p-5 sm:p-6 border border-rose-500/40 bg-slate-950/95 space-y-4 text-xs sm:text-sm shadow-2xl'>
-                    {/* الهيدر */}
-                    <div className='flex items-center justify-between gap-2 pb-3 border-b border-slate-800'>
-                      <div className='flex items-center gap-2 text-rose-200 font-extrabold text-sm sm:text-base'>
-                        <AlertTriangle className='w-5 h-5 text-rose-400 shrink-0' />
-                        <span>تنبيه قبل الاعتذار عن الرحلة</span>
-                      </div>
+                <div className='fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-3.5 backdrop-blur-sm'>
+                  <div className='w-full max-w-md space-y-3.5 rounded-2xl border border-rose-500/40 bg-slate-950/95 p-4 text-xs shadow-2xl sm:p-5'>
+                    <div className='flex items-center gap-2 border-b border-slate-800 pb-2.5 text-sm font-extrabold text-rose-200'>
+                      <AlertTriangle className='h-4 w-4 shrink-0 text-rose-400' />
+                      <span>تنبيه قبل الاعتذار عن الرحلة</span>
                     </div>
 
-                    {/* اسم العميل ورقمه + أزرار الاتصال والواتساب */}
-                    {/* <div className='rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5 flex flex-wrap items-center justify-between gap-2.5 text-xs'>
-                      <div className='space-y-0.5'>
-                        <span className='text-[11px] text-slate-400 block'>
-                          بيانات العميل
-                        </span>
-                        <p className='font-bold text-white'>
-                          {customerName}{' '}
-                          {customerPhone ? (
-                            <span
-                              dir='ltr'
-                              className='text-emerald-300 font-extrabold'
-                            >
-                              ({customerPhone})
-                            </span>
-                          ) : (
-                            <span className='text-slate-500 font-normal'>
-                              — لا يوجد رقم مسجل
-                            </span>
-                          )}
-                        </p>
-                      </div>
-
-                      {customerPhone ? (
-                        <div className='flex items-center gap-2'>
-                          <a
-                            href={`tel:${customerPhone}`}
-                            className='px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold inline-flex items-center gap-1.5 transition'
-                          >
-                            <PhoneCall className='w-3.5 h-3.5' />
-                            <span>اتصال</span>
-                          </a>
-                          {waPhone ? (
-                            <a
-                              href={`https://wa.me/${waPhone}`}
-                              target='_blank'
-                              rel='noopener noreferrer'
-                              className='px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 transition'
-                            >
-                              <MessageCircle className='w-3.5 h-3.5' />
-                              <span>واتساب</span>
-                            </a>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </div> */}
-
-                    {/* تنبيه المخالفة وإعادة فتح الطلب */}
-                    <p className='text-amber-200 bg-amber-950/45 border border-amber-400/35 rounded-2xl p-3.5 text-xs leading-relaxed'>
-                      <strong>تنبيه هام:</strong> الاعتذار عن الرحلة بعد قبولها
-                      يُسجَّل كمخالفة على حسابك وتكراره قد يعرض حسابك للإيقاف،
-                      كما يُعيد فتح الطلب لباقي السائقين. يُفضّل أولاً{' '}
-                      <strong>
-                        الاتصال أو إرسال رسالة واتساب للعميل ({customerName})
-                      </strong>{' '}
-                      لتوضيح الموقف قبل التنفيذ.
+                    <p className='rounded-xl border border-amber-400/35 bg-amber-950/45 p-3 text-[11px] leading-relaxed text-amber-200'>
+                      <strong>تنبيه هام:</strong> الاعتذار بعد القبول يُسجَّل
+                      كمخالفة وتكراره قد يعرض حسابك للإيقاف، كما يُعيد فتح الطلب
+                      لباقي السائقين. يُفضّل أولاً التواصل مع{' '}
+                      <strong>{customerName}</strong>.
                     </p>
 
-                    {/* بوكسات أسباب سريعة + تفاصيل إضافية */}
-                    <div className='space-y-2.5 text-xs'>
-                      <label className='font-bold text-slate-200 block'>
+                    <div className='space-y-2'>
+                      <label className='block font-bold text-slate-200'>
                         سبب الاعتذار (مطلوب):
                       </label>
 
@@ -2076,10 +2227,10 @@ export default function DriverLiveDispatch({
                               key={reason}
                               type='button'
                               onClick={() => setPostAcceptCancelReason(reason)}
-                              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer transition ${
+                              className={`cursor-pointer rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition active:scale-95 ${
                                 isActive
-                                  ? 'bg-rose-500/20 border-rose-400/50 text-rose-200'
-                                  : 'bg-slate-900 hover:bg-slate-800 border-slate-700/80 text-slate-300'
+                                  ? 'border-rose-400/50 bg-rose-500/20 text-rose-200'
+                                  : 'border-slate-700/80 bg-slate-900 text-slate-300 hover:bg-slate-800'
                               }`}
                             >
                               {reason}
@@ -2095,12 +2246,11 @@ export default function DriverLiveDispatch({
                           setPostAcceptCancelNote(e.target.value)
                         }
                         placeholder='تفاصيل إضافية توضح للعميل أو الإدارة (اختياري)...'
-                        className='w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-rose-400 text-white text-xs outline-none transition'
+                        className='w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none transition focus:border-rose-400'
                       />
                     </div>
 
-                    {/* أزرار التأكيد والتراجع */}
-                    <div className='flex items-center justify-end gap-2 pt-2 border-t border-slate-800/80'>
+                    <div className='flex items-center justify-end gap-2 border-t border-slate-800/80 pt-2.5'>
                       <button
                         type='button'
                         disabled={submittingPostAcceptCancel}
@@ -2108,7 +2258,7 @@ export default function DriverLiveDispatch({
                           setShowPostAcceptCancelModal(false);
                           setPostAcceptCancelNote('');
                         }}
-                        className='px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs cursor-pointer transition'
+                        className='cursor-pointer rounded-xl bg-slate-800 px-3.5 py-2 text-xs font-bold text-slate-200 transition hover:bg-slate-700 active:scale-95'
                       >
                         تراجع
                       </button>
@@ -2120,7 +2270,7 @@ export default function DriverLiveDispatch({
                           !postAcceptCancelReason.trim()
                         }
                         onClick={() => void handleDriverCancelAfterAccept()}
-                        className='px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-extrabold text-xs cursor-pointer transition'
+                        className='cursor-pointer rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-rose-500 active:scale-95 disabled:opacity-50'
                       >
                         {submittingPostAcceptCancel
                           ? 'جاري التنفيذ...'
@@ -2131,109 +2281,72 @@ export default function DriverLiveDispatch({
                 </div>
               );
             })()}
-          {/* =================== */}
-
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-
-          {/* {completeFeedback && (
-            <div
-              className={`mt-3 p-3 rounded-xl border text-xs font-bold ${
-                completeFeedback.type === 'success'
-                  ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-200'
-                  : 'bg-rose-950/50 border-rose-500/40 text-rose-200'
-              }`}
-            >
-              {completeFeedback.message}
-            </div>
-          )} */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
-          {/* =================== */}
         </div>
       ) : openRides.length === 0 ? (
-        <p className='text-xs text-slate-400 text-center py-6'>
+        <p className='py-6 text-center text-xs text-slate-400'>
           لا توجد طلبات مفتوحة في قريتك الآن؛ ستظهر فوراً عند نشر أي طلب جديد.
         </p>
       ) : (
-        <div className='space-y-3.5'>
-          {/* ========================= */}
-          {/* ========================= */}
-          {/* ========================= */}
-          {/* ========================= */}
-          {/* ========================= */}
+        <div className='w-full max-w-full min-w-0 space-y-3'>
           {preAcceptCancelledNotice && (
-            <div className='mb-3 p-4 rounded-xl bg-amber-950/55 border border-amber-500/45 text-amber-100 space-y-3'>
-              <div className='flex items-start gap-2.5'>
-                <AlertTriangle className='w-4 h-4 text-amber-400 shrink-0 mt-0.5' />
-                <div className='text-xs space-y-1.5 flex-1'>
-                  <p className='font-extrabold text-amber-200'>
-                    {preAcceptCancelledNotice.type === 'rejected'
-                      ? 'قام العميل برفض العرض على الطلب قبل القبول'
-                      : `قام العميل بإلغاء الطلب قبل القبول${
-                          preAcceptCancelledNotice.trackingCode
-                            ? ` #${preAcceptCancelledNotice.trackingCode}`
-                            : ''
-                        }`}
-                  </p>
+            <div className='w-full max-w-full min-w-0 space-y-2 rounded-xl border border-amber-500/45 bg-amber-950/55 p-3 text-amber-100'>
+              <div className='flex min-w-0 items-start justify-between gap-2'>
+                <div className='flex min-w-0 flex-1 items-start gap-2'>
+                  <AlertTriangle className='mt-0.5 h-4 w-4 shrink-0 text-amber-400' />
+                  <div className='min-w-0 flex-1 space-y-1 text-xs'>
+                    <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+                      <p className='break-words font-extrabold leading-snug text-amber-200'>
+                        {preAcceptCancelledNotice.type === 'rejected'
+                          ? 'قام العميل برفض العرض على الطلب قبل القبول'
+                          : 'قام العميل بإلغاء الطلب قبل القبول'}
+                      </p>
+                      {preAcceptCancelledNotice.type !== 'rejected' &&
+                      preAcceptCancelledNotice.trackingCode ? (
+                        <span
+                          dir='ltr'
+                          className='rounded-md border border-amber-400/30 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-200 tabular-nums'
+                        >
+                          #{preAcceptCancelledNotice.trackingCode}
+                        </span>
+                      ) : null}
+                    </div>
 
-                  {preAcceptCancelledNotice.customerName && (
-                    <p className='text-slate-200'>
-                      العميل:{' '}
-                      <strong>{preAcceptCancelledNotice.customerName}</strong>
+                    {preAcceptCancelledNotice.customerName ? (
+                      <p className='break-words text-[11px] text-slate-200'>
+                        العميل:{' '}
+                        <strong className='font-bold text-white'>
+                          {preAcceptCancelledNotice.customerName}
+                        </strong>
+                      </p>
+                    ) : null}
+
+                    <p className='break-words text-[11px] font-semibold leading-snug text-emerald-200'>
+                      اطمئن يا كابتن: تم إزالة الطلب فوراً ولا توجد أي مخالفة
+                      على حسابك.
                     </p>
-                  )}
 
-                  <p className='text-emerald-200 font-semibold leading-relaxed'>
-                    اطمئن يا كابتن: تم إزالة الطلب فوراً من القائمة ولا يترتب
-                    عليه أي مخالفة أو تأثير سلبي على حسابك.
-                  </p>
-
-                  {preAcceptCancelledNotice.reason ? (
-                    <p className='text-amber-100/90'>
-                      السبب المسجل:{' '}
-                      <strong>{preAcceptCancelledNotice.reason}</strong>
-                    </p>
-                  ) : null}
+                    {preAcceptCancelledNotice.reason ? (
+                      <p className='break-words text-[11px] leading-snug text-amber-100/90'>
+                        السبب:{' '}
+                        <strong className='font-bold'>
+                          {preAcceptCancelledNotice.reason}
+                        </strong>
+                      </p>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
 
-              <div className='flex items-center justify-end pt-1'>
                 <button
                   type='button'
                   onClick={() => setPreAcceptCancelledNotice(null)}
-                  className='px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-amber-100 text-[11px] font-bold transition cursor-pointer'
+                  className='shrink-0 cursor-pointer rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-bold text-amber-100 transition hover:bg-white/15 active:scale-95'
                 >
-                  حسناً / إغلاق التنبيه
+                  إغلاق
                 </button>
               </div>
             </div>
           )}
-          {/* ========================= */}
 
-          {/* ========================= */}
-          {/* ========================= */}
-          {/* ========================= */}
-          {/* ========================= */}
-          {/* ========================= */}
-          {/* ========================= */}
-          {/* ========================= */}
-          {/* ========================= */}
-          {/* ========================= */}
-          {/* ========================= */}
           {openRides.map((r) => {
             const existingOffer = myOffersMap[r.id];
             const isOfferActive =
@@ -2266,45 +2379,51 @@ export default function DriverLiveDispatch({
                 .replace(/\s+/g, ' ')
                 .trim() || 'نقطة البداية';
 
+            const hasOrderDetails =
+              (r.ride_type === 'home_orders' || r.ride_type === 'parcel') &&
+              Boolean(r.home_order_details);
+
             return (
               <div
                 key={r.id}
-                className='p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-3.5'
+                className='w-full max-w-full min-w-0 space-y-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-3.5 sm:p-4'
               >
-                <div className='flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-800/80'>
-                  <div className='flex flex-wrap items-center gap-1.5'>
+                <div className='flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2.5'>
+                  <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
                     <span
                       dir='ltr'
-                      className='px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/25 text-xs font-extrabold text-sky-300'
+                      className='rounded-md border border-sky-400/25 bg-sky-500/15 px-2 py-0.5 text-xs font-extrabold text-sky-300 tabular-nums'
                     >
                       {r.tracking_code}
                     </span>
 
-                    <span className='px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 text-[11px] font-bold inline-flex items-center gap-1'>
+                    <span className='inline-flex items-center gap-1 rounded-md bg-slate-800 px-2 py-0.5 text-[11px] font-bold text-slate-100'>
                       {r.ride_type === 'home_orders' ? (
                         <>
-                          <Package className='w-3 h-3 text-emerald-300' /> طلبات
-                          البيت
+                          <Package className='h-3 w-3 shrink-0 text-emerald-300' />
+                          <span>طلبات البيت</span>
                         </>
                       ) : r.ride_type === 'parcel' ? (
                         <>
-                          <Package className='w-3 h-3 text-amber-300' /> أمانة
+                          <Package className='h-3 w-3 shrink-0 text-amber-300' />
+                          <span>أمانة</span>
                         </>
                       ) : (
                         <>
-                          <Users className='w-3 h-3 text-emerald-300' /> ركاب
+                          <Users className='h-3 w-3 shrink-0 text-emerald-300' />
+                          <span>ركاب</span>
                         </>
                       )}
                     </span>
 
                     {r.villages?.name ? (
-                      <span className='px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[11px]'>
+                      <span className='rounded-md bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300'>
                         {r.villages.name}
                       </span>
                     ) : null}
 
                     {r.scheduled_for ? (
-                      <span className='px-2 py-0.5 rounded-md bg-blue-500/15 border border-blue-400/30 text-blue-200 text-[11px] font-bold'>
+                      <span className='rounded-md border border-blue-400/30 bg-blue-500/15 px-2 py-0.5 text-[11px] font-bold text-blue-200 tabular-nums'>
                         حجز مسبق:{' '}
                         {new Date(r.scheduled_for).toLocaleTimeString('ar-EG', {
                           hour: 'numeric',
@@ -2315,125 +2434,93 @@ export default function DriverLiveDispatch({
                     ) : null}
                   </div>
 
-                  <span className='text-sm font-extrabold text-emerald-300 flex items-center gap-1'>
-                    <Banknote className='w-4 h-4' />
+                  <span className='inline-flex shrink-0 items-center gap-1 text-sm font-extrabold text-emerald-300 tabular-nums'>
+                    <Banknote className='h-4 w-4 shrink-0' />
                     {r.offered_price_egp} جنيه
                   </span>
                 </div>
-                {/* ============================ */}
-                {/* ============================ */}
-                {/* ============================ */}
-                {/* ============================ */}
-                {/* ============================ */}
-                {/* ============================ */}
-                {/* بروفايل العميل وسجل التزامه + تفاصيل الطلب في نفس الصف */}
-                <div className='p-3 rounded-xl bg-slate-950/70 border border-slate-800/80 text-xs'>
-                  <div className='grid grid-cols-1 lg:grid-cols-12 gap-3 items-start'>
-                    {/* العمود الأول: بيانات العميل وسجل الالتزام */}
+
+                {/* بروفايل العميل وسجل التزامه + تفاصيل الطلب */}
+                <div className='rounded-xl border border-slate-800/80 bg-slate-950/70 p-3 text-xs'>
+                  <div className='grid grid-cols-1 items-start gap-2.5 lg:grid-cols-12'>
                     <div
                       className={
-                        (activeRide &&
-                          (activeRide.ride_type === 'home_orders' ||
-                            activeRide.ride_type === 'parcel') &&
-                          activeRide.home_order_details) ||
-                        (r &&
-                          (r.ride_type === 'home_orders' ||
-                            r.ride_type === 'parcel') &&
-                          r.home_order_details)
-                          ? 'lg:col-span-7 space-y-2'
-                          : 'lg:col-span-12 space-y-2'
+                        hasOrderDetails
+                          ? 'min-w-0 space-y-2 lg:col-span-7'
+                          : 'min-w-0 space-y-2 lg:col-span-12'
                       }
                     >
                       <div className='flex flex-wrap items-center justify-between gap-2'>
-                        <span className='text-white font-extrabold flex items-center gap-1.5'>
-                          <User className='w-3.5 h-3.5 text-sky-400 shrink-0' />
-                          <span>العميل: {customerName}</span>
+                        <span className='inline-flex min-w-0 items-center gap-1.5 font-extrabold text-white'>
+                          <User className='h-3.5 w-3.5 shrink-0 text-sky-400' />
+                          <span className='break-words'>
+                            العميل: {customerName}
+                          </span>
                         </span>
 
                         {otherPersonName ? (
-                          <span className='text-purple-300 text-[11px] flex items-center gap-1 font-semibold'>
-                            <UserPlus className='w-3.5 h-3.5 shrink-0' />
-                            <span>نيابة عن: {otherPersonName}</span>
+                          <span className='inline-flex items-center gap-1 text-[11px] font-semibold text-purple-300'>
+                            <UserPlus className='h-3.5 w-3.5 shrink-0' />
+                            <span className='break-words'>
+                              نيابة عن: {otherPersonName}
+                            </span>
                           </span>
                         ) : null}
                       </div>
 
-                      <div className='flex flex-wrap items-center gap-2 text-[11px] tabular-nums'>
-                        <span className='px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-400/20 text-emerald-200 font-bold'>
-                          رحلات مكتملة: {completedCount}
+                      <div className='flex flex-wrap items-center gap-1.5 text-[11px] tabular-nums'>
+                        <span className='rounded-lg border border-emerald-400/20 bg-emerald-500/10 px-2 py-1 font-bold text-emerald-200'>
+                          مكتملة: {completedCount}
                         </span>
 
                         <span
-                          className={`px-2.5 py-1 rounded-lg border font-bold ${
+                          className={`rounded-lg border px-2 py-1 font-bold ${
                             cancelledCount >= 3
-                              ? 'bg-rose-500/15 border-rose-400/30 text-rose-200'
-                              : 'bg-slate-900 border-slate-700 text-slate-300'
+                              ? 'border-rose-400/30 bg-rose-500/15 text-rose-200'
+                              : 'border-slate-700 bg-slate-900 text-slate-300'
                           }`}
                         >
-                          إلغاءات العميل: {cancelledCount}
+                          إلغاءات: {cancelledCount}
                         </span>
 
                         <span
-                          className={`px-2.5 py-1 rounded-lg border font-bold inline-flex items-center gap-1 ${
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-bold ${
                             strikesCount > 0
-                              ? 'bg-amber-500/15 border-amber-400/30 text-amber-200'
-                              : 'bg-slate-900 border-slate-700 text-slate-300'
+                              ? 'border-amber-400/30 bg-amber-500/15 text-amber-200'
+                              : 'border-slate-700 bg-slate-900 text-slate-300'
                           }`}
                         >
                           {strikesCount > 0 ? (
-                            <AlertTriangle className='w-3 h-3 shrink-0' />
+                            <AlertTriangle className='h-3 w-3 shrink-0' />
                           ) : null}
                           إنذارات: {strikesCount}
                         </span>
                       </div>
                     </div>
 
-                    {/* العمود الثاني: تفاصيل طلبات البيت أو الأمانة/الطرد (من activeRide أو r) */}
-                    {activeRide &&
-                    (activeRide.ride_type === 'home_orders' ||
-                      activeRide.ride_type === 'parcel') &&
-                    activeRide.home_order_details ? (
-                      <div className='lg:col-span-5 p-2.5 rounded-xl bg-slate-900/80 border border-slate-700/80 space-y-1'>
-                        <p className='font-bold text-slate-200'>
-                          {activeRide.ride_type === 'home_orders'
-                            ? 'تفاصيل طلبات البيت:'
-                            : 'تفاصيل الأمانة أو الطرد:'}
-                        </p>
-                        <p className='whitespace-pre-line text-slate-300 leading-relaxed'>
-                          {activeRide.home_order_details}
-                        </p>
-                      </div>
-                    ) : r &&
-                      (r.ride_type === 'home_orders' ||
-                        r.ride_type === 'parcel') &&
-                      r.home_order_details ? (
-                      <div className='lg:col-span-5 p-2.5 rounded-xl bg-slate-900/80 border border-slate-700/80 space-y-1'>
-                        <p className='font-bold text-slate-200'>
+                    {hasOrderDetails ? (
+                      <div className='min-w-0 space-y-1 rounded-lg border border-slate-700/80 bg-slate-900/80 p-2.5 lg:col-span-5'>
+                        <p className='font-bold text-emerald-300'>
                           {r.ride_type === 'home_orders'
                             ? 'تفاصيل طلبات البيت:'
                             : 'تفاصيل الأمانة أو الطرد:'}
                         </p>
-                        <p className='whitespace-pre-line text-slate-300 leading-relaxed'>
+                        <p className='whitespace-pre-line break-words leading-relaxed text-slate-200'>
                           {r.home_order_details}
                         </p>
                       </div>
                     ) : null}
                   </div>
                 </div>
-                {/* ============================ */}
-                {/* ============================ */}
-                {/* ============================ */}
-                {/* ============================ */}
-                {/* ============================ */}
 
                 {/* المسار وعلامة اللقاء */}
-                <div className='grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs'>
-                  <div className='p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/70 space-y-1.5'>
-                    <span className='text-slate-400 flex items-center gap-1'>
-                      <MapPin className='w-3.5 h-3.5 text-emerald-400 shrink-0' />
-                      نقطة البداية{' '}
+                <div className='grid grid-cols-1 gap-2 text-xs sm:grid-cols-2'>
+                  <div className='min-w-0 space-y-1.5 rounded-xl border border-slate-800/70 bg-slate-950/60 p-2.5'>
+                    <span className='inline-flex items-center gap-1 text-[11px] text-slate-400'>
+                      <MapPin className='h-3.5 w-3.5 shrink-0 text-emerald-400' />
+                      نقطة البداية
                     </span>
-                    <p className='font-bold text-slate-100 leading-relaxed'>
+                    <p className='break-words font-bold leading-relaxed text-slate-100'>
                       {cleanOpenPickupTitle}
                     </p>
                     {openMapHref ? (
@@ -2441,41 +2528,38 @@ export default function DriverLiveDispatch({
                         href={openMapHref}
                         target='_blank'
                         rel='noopener noreferrer'
-                        className='inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300 hover:text-emerald-200 underline underline-offset-4 transition'
+                        className='inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-1 text-[11px] font-bold text-emerald-300 underline underline-offset-2 transition hover:bg-emerald-500/20 hover:text-emerald-200'
                       >
-                        <span>افتح الخريطة عشان تشوف الموقع</span>
+                        <span>افتح الخريطة</span>
                       </a>
                     ) : null}
                     {r.pickup_landmark ? (
-                      <p className='text-amber-300 text-[11px]'>
+                      <p className='break-words text-[11px] text-amber-300'>
                         علامة اللقاء: {r.pickup_landmark}
                       </p>
                     ) : null}
                   </div>
 
-                  <div className='p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/70 space-y-1.5'>
-                    <span className='text-slate-400 flex items-center gap-1'>
-                      <Navigation className='w-3.5 h-3.5 text-sky-400 shrink-0' />
+                  <div className='min-w-0 space-y-1.5 rounded-xl border border-slate-800/70 bg-slate-950/60 p-2.5'>
+                    <span className='inline-flex items-center gap-1 text-[11px] text-slate-400'>
+                      <Navigation className='h-3.5 w-3.5 shrink-0 text-sky-400' />
                       نقطة النهاية
                     </span>
-                    <p className='font-bold text-slate-100 leading-relaxed'>
+                    <p className='break-words font-bold leading-relaxed text-slate-100'>
                       {r.dropoff_address}
                     </p>
                   </div>
                 </div>
-                {/* ============================ */}
-                {/* ============================ */}
-                {/* ============================ */}
-                {/* ============================ */}
+
                 {/* الانتظار والفكة والمواعيد */}
-                <div className='flex flex-wrap items-center gap-2 text-[11px]'>
-                  <span className='px-2.5 py-1 rounded-lg bg-slate-950/80 border border-slate-800 text-slate-200 inline-flex items-center gap-1 font-semibold'>
-                    <Clock className='w-3 h-3 text-amber-300' />
+                <div className='flex flex-wrap items-center gap-1.5 text-[11px]'>
+                  <span className='inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950/80 px-2.5 py-1 font-semibold text-slate-200'>
+                    <Clock className='h-3 w-3 shrink-0 text-amber-300' />
                     {formatWaitLabel(r)}
                   </span>
 
                   {r.scheduled_for ? (
-                    <span className='px-2.5 py-1 rounded-lg bg-sky-950/55 border border-sky-400/35 text-sky-200 font-bold'>
+                    <span className='rounded-lg border border-sky-400/35 bg-sky-950/55 px-2.5 py-1 font-bold text-sky-200 tabular-nums'>
                       📅 حجز مسبق —{' '}
                       {new Date(r.scheduled_for).toLocaleString('ar-EG', {
                         weekday: 'short',
@@ -2487,32 +2571,24 @@ export default function DriverLiveDispatch({
                       })}
                     </span>
                   ) : (
-                    <span className='px-2.5 py-1 rounded-lg bg-emerald-950/45 border border-emerald-400/30 text-emerald-200 font-semibold'>
+                    <span className='rounded-lg border border-emerald-400/30 bg-emerald-950/45 px-2.5 py-1 font-semibold text-emerald-200'>
                       ⚡ تحرك فوري
                     </span>
                   )}
 
                   {r.change_note ? (
-                    <span className='px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-400/25 text-amber-200 font-semibold'>
+                    <span className='break-words rounded-lg border border-amber-400/25 bg-amber-500/10 px-2.5 py-1 font-semibold text-amber-200'>
                       {r.change_note}
                     </span>
                   ) : null}
                 </div>
-                {/* ============================ */}
-                {/* ============================ */}
-                {/* ============================ */}
-                {/* ============================ */}
-                {/* ============================ */}
-                {/* ============================ */}
-                {/* ============================ */}
-                {/* ============================ */}
-                {/* ============================ */}
+
                 {/* صندوق حالة التفاوض والفصال المباشر مع العميل */}
                 {isOfferActive ? (
-                  <div className='p-3 rounded-xl bg-purple-950/25 border border-purple-400/30 space-y-2.5 text-xs'>
+                  <div className='space-y-2 rounded-xl border border-purple-400/30 bg-purple-950/25 p-3 text-xs'>
                     <div className='flex flex-wrap items-center justify-between gap-2'>
-                      <span className='text-purple-200 font-bold flex items-center gap-1.5'>
-                        <MessageSquare className='w-3.5 h-3.5 text-purple-300' />
+                      <span className='inline-flex items-center gap-1.5 font-bold text-purple-200 tabular-nums'>
+                        <MessageSquare className='h-3.5 w-3.5 shrink-0 text-purple-300' />
                         <span>
                           عرضك الحالي: {existingOffer.proposed_price_egp} جنيه
                         </span>
@@ -2524,15 +2600,15 @@ export default function DriverLiveDispatch({
                         onClick={() =>
                           void handleWithdrawOffer(existingOffer.id, r.id)
                         }
-                        className='text-[11px] text-rose-300 hover:underline inline-flex items-center gap-1 cursor-pointer'
+                        className='inline-flex cursor-pointer items-center gap-1 text-[11px] font-bold text-rose-300 transition hover:underline active:scale-95'
                       >
-                        <X className='w-3 h-3' /> سحب العرض
+                        <X className='h-3 w-3' /> سحب العرض
                       </button>
                     </div>
 
                     {existingOffer.counter_price_egp ? (
-                      <div className='p-2.5 rounded-lg bg-slate-950/80 border border-amber-400/30 flex flex-wrap items-center justify-between gap-2'>
-                        <span className='text-amber-200 font-bold'>
+                      <div className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/30 bg-slate-950/80 p-2.5'>
+                        <span className='font-bold text-amber-200 tabular-nums'>
                           العميل فاصل بسعر:{' '}
                           <strong className='text-sm text-amber-300'>
                             {existingOffer.counter_price_egp} جنيه
@@ -2549,9 +2625,9 @@ export default function DriverLiveDispatch({
                                 Number(existingOffer.counter_price_egp),
                               )
                             }
-                            className='px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold inline-flex items-center gap-1 cursor-pointer transition'
+                            className='inline-flex cursor-pointer items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 font-extrabold text-white transition hover:bg-emerald-500 active:scale-95'
                           >
-                            <Check className='w-3.5 h-3.5' />
+                            <Check className='h-3.5 w-3.5' />
                             <span>
                               قبول فصال العميل (
                               {existingOffer.counter_price_egp} ج)
@@ -2564,35 +2640,35 @@ export default function DriverLiveDispatch({
                             onClick={() =>
                               void handleRejectCounter(existingOffer.id, r.id)
                             }
-                            className='px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 font-bold inline-flex items-center gap-1 cursor-pointer transition'
+                            className='inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/15 px-3 py-1.5 font-bold text-rose-200 transition hover:bg-rose-500/25 active:scale-95'
                           >
-                            <X className='w-3.5 h-3.5' />
+                            <X className='h-3.5 w-3.5' />
                             <span>رفض الفصال</span>
                           </button>
                         </div>
                       </div>
                     ) : (
-                      <p className='text-[11px] text-slate-400'>
+                      <p className='text-[11px] text-slate-300'>
                         في انتظار رد العميل على عرضك أو إرساله سعراً مضاداً...
                       </p>
                     )}
                   </div>
                 ) : existingOffer?.status === 'rejected' ? (
-                  <p className='text-[11px] text-rose-300 bg-rose-950/25 border border-rose-400/25 px-3 py-1.5 rounded-lg'>
+                  <p className='rounded-lg border border-rose-400/25 bg-rose-950/25 px-3 py-1.5 text-[11px] text-rose-200 tabular-nums'>
                     رفض العميل عرضك السابق ({existingOffer.proposed_price_egp}{' '}
                     ج) — يمكنك قبول السعر الأساسي أو إرسال عرض جديد.
                   </p>
                 ) : null}
 
                 {/* أزرار القبول أو إرسال/تعديل عرض السعر */}
-                <div className='flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-800'>
+                <div className='flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-2.5'>
                   <button
                     type='button'
                     disabled={busyRideId === r.id}
                     onClick={() =>
                       void handleAcceptRide(r.id, r.offered_price_egp)
                     }
-                    className='px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs sm:text-sm font-extrabold cursor-pointer transition'
+                    className='cursor-pointer rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-emerald-500 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:opacity-60 sm:text-sm'
                   >
                     {busyRideId === r.id
                       ? 'جاري القبول...'
@@ -2602,6 +2678,7 @@ export default function DriverLiveDispatch({
                   <div className='flex items-center gap-1.5'>
                     <input
                       type='number'
+                      inputMode='numeric'
                       min={minFare}
                       max={maxFare}
                       value={currentOfferVal}
@@ -2612,13 +2689,13 @@ export default function DriverLiveDispatch({
                         }))
                       }
                       title={`حدود القرية: ${minFare} إلى ${maxFare} جنيه`}
-                      className='w-20 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-bold text-center outline-none'
+                      className='w-20 rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-center text-xs font-bold text-white tabular-nums outline-none focus:border-purple-400'
                     />
                     <button
                       type='button'
                       disabled={busyRideId === r.id}
                       onClick={() => void handleSendOffer(r)}
-                      className='px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 text-white text-xs font-bold cursor-pointer transition'
+                      className='cursor-pointer rounded-xl bg-purple-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-purple-500 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-300 disabled:opacity-60'
                     >
                       {isOfferActive ? 'تعديل العرض' : 'عرض سعر'}
                     </button>
@@ -2629,7 +2706,7 @@ export default function DriverLiveDispatch({
           })}
         </div>
       )}
-      {/* ================== */}
+      {/* </div> */}
       {/* ================== */}
       {/* ================== */}
       {/* ================== */}

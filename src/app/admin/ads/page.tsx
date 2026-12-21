@@ -10,6 +10,10 @@ import {
   Zap,
   CheckCircle2,
   Copy,
+  Clock,
+  Calendar,
+  MessageSquareText,
+  AlertTriangle,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import type {
@@ -605,8 +609,37 @@ const handleChangeDisplayOrder = async (
                       <td className='py-3 px-4 font-black text-emerald-300'>
                         {log.amount} ج
                       </td>
-                      <td className='py-3 px-4 text-slate-300'>
-                        {new Date(log.paid_at).toLocaleString('ar-EG')}
+                      <td className='py-2.5 px-3 sm:px-4 whitespace-nowrap'>
+                        <div className='inline-flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-1.5'>
+                          {/* التاريخ */}
+                          <span className='inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-500/10 border border-cyan-400/25 text-cyan-200 text-[11px] font-bold tabular-nums'>
+                            <Calendar className='w-3 h-3 text-cyan-400 shrink-0' />
+                            <span>
+                              {new Date(log.paid_at).toLocaleDateString(
+                                'ar-EG',
+                                {
+                                  year: 'numeric',
+                                  month: 'short',
+                                  day: 'numeric',
+                                },
+                              )}
+                            </span>
+                          </span>
+
+                          {/* الوقت */}
+                          <span className='inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/10 border border-amber-400/25 text-amber-200 text-[10px] sm:text-[11px] font-bold tabular-nums'>
+                            <Clock className='w-3 h-3 text-amber-400 shrink-0' />
+                            <span>
+                              {new Date(log.paid_at).toLocaleTimeString(
+                                'ar-EG',
+                                {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                },
+                              )}
+                            </span>
+                          </span>
+                        </div>
                       </td>
                       <td className='py-3 px-4 text-slate-400'>
                         {log.note || '—'}
@@ -656,13 +689,76 @@ const handleChangeDisplayOrder = async (
                           {job.status === 'sent' ? 'تم الإرسال' : job.status}
                         </span>
                       </td>
-                      <td className='py-3 px-4 text-slate-300'>
-                        {new Date(job.scheduled_for).toLocaleString('ar-EG')}
+                      <td className='py-2.5 px-3 sm:px-4 whitespace-nowrap'>
+                        {job.scheduled_for ? (
+                          <div className='inline-flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-1.5'>
+                            {/* تاريخ الجدولة */}
+                            <span
+                              title={`موعد الجدولة الكامل: ${new Date(job.scheduled_for).toLocaleString('ar-EG')}`}
+                              className='inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-500/10 border border-indigo-400/25 text-indigo-200 text-[11px] font-bold tabular-nums'
+                            >
+                              <Calendar className='w-3 h-3 text-indigo-400 shrink-0' />
+                              <span>
+                                {new Date(job.scheduled_for).toLocaleDateString(
+                                  'ar-EG',
+                                  {
+                                    year: 'numeric',
+                                    month: 'short',
+                                    day: 'numeric',
+                                  },
+                                )}
+                              </span>
+                            </span>
+
+                            {/* وقت الجدولة */}
+                            <span className='inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/10 border border-amber-400/25 text-amber-200 text-[10px] sm:text-[11px] font-bold tabular-nums'>
+                              <Clock className='w-3 h-3 text-amber-400 shrink-0' />
+                              <span>
+                                {new Date(job.scheduled_for).toLocaleTimeString(
+                                  'ar-EG',
+                                  {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  },
+                                )}
+                              </span>
+                            </span>
+                          </div>
+                        ) : (
+                          <span className='inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-800/80 border border-slate-700/70 text-slate-400 text-[11px] font-bold'>
+                            غير مجدول
+                          </span>
+                        )}
                       </td>
-                      <td className='py-3 px-4 text-slate-400 max-w-md truncate'>
-                        {job.error_message ||
-                          job.telegram_message_preview ||
-                          '—'}
+                      <td className='py-2.5 px-3 sm:px-4 align-top min-w-[200px] max-w-[240px] sm:max-w-md lg:max-w-lg'>
+                        {(() => {
+                          const hasError = Boolean(job.error_message?.trim());
+                          const content =
+                            job.error_message ||
+                            job.telegram_message_preview ||
+                            '—';
+                          const isEmpty = content === '—';
+
+                          const toneClass = isEmpty
+                            ? 'bg-slate-800/70 border-slate-700/60 text-slate-400'
+                            : hasError
+                              ? 'bg-rose-500/10 border-rose-400/30 text-rose-200'
+                              : 'bg-sky-500/10 border-sky-400/25 text-sky-200';
+
+                          return (
+                            <div
+                              title={content}
+                              className={`inline-flex items-start gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] sm:text-xs font-medium leading-relaxed whitespace-normal break-words ${toneClass}`}
+                            >
+                              {hasError ? (
+                                <AlertTriangle className='w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5' />
+                              ) : !isEmpty ? (
+                                <MessageSquareText className='w-3.5 h-3.5 text-sky-400 shrink-0 mt-0.5' />
+                              ) : null}
+                              <span className='min-w-0'>{content}</span>
+                            </div>
+                          );
+                        })()}
                       </td>
                     </tr>
                   );

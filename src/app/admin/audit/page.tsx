@@ -1,15 +1,18 @@
 'use client';
+import { NiceSelect, type NiceSelectOption } from '@/components/NiceSelect';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUp,
   Ban,
+  Calendar,
   Car,
   CheckCheck,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Copy,
   Eye,
   FileText,
@@ -106,6 +109,15 @@ interface AuditLogRow {
 // =====================
 // =====================
 // =====================
+
+// =====================
+// =====================
+// =====================
+// =====================
+// =====================
+// =====================
+// =====================
+// =====================
 // =====================
 const TARGET_TABLE_LABELS: Record<string, string> = {
   rides: 'الرحلات',
@@ -192,6 +204,15 @@ function extractReadableMetaEntries(
 }
 
 // =====================
+// =====================
+// =====================
+// =====================
+const PAGE_SIZE_OPTIONS = [
+  { value: 5, label: '5 / صفحة' },
+  { value: 10, label: '10 / صفحة' },
+  { value: 20, label: '20 / صفحة' },
+  { value: 50, label: '50 / صفحة' },
+];
 // =====================
 // =====================
 // =====================
@@ -299,6 +320,31 @@ export default function AdminAuditPage() {
   const logsScrollRef = useRef<HTMLDivElement | null>(null);
   const [showDisputesTopBtn, setShowDisputesTopBtn] = useState(false);
   const [showLogsTopBtn, setShowLogsTopBtn] = useState(false);
+  // ===============
+  // ===============
+  // ===============
+
+const [disputesPageSize, setDisputesPageSize] = useState<number>(5);
+
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+
+
+
+  const handleDisputesPageSizeChange = (nextSize: number) => {
+    setDisputesPageSize(nextSize);
+    goDisputesPage(1);
+    disputesScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
+  // ===============
 
   useEffect(() => {
     if (!statusMsg) return;
@@ -568,24 +614,58 @@ export default function AdminAuditPage() {
       return sortOrder === 'oldest' ? tA - tB : tB - tA;
     });
   }, [logs, statFilter, seenIds, timeFilter, searchQuery, sortOrder]);
+  // =======================
+  // =======================
+  // =======================
+  // =======================
+  // =======================
+  // =======================
+const LOGS_PAGE_SIZE_OPTIONS = [
+  { value: 5, label: '5 / صفحة' },
+  { value: 10, label: '10 / صفحة' },
+  { value: 20, label: '20 / صفحة' },
+  { value: 50, label: '50 / صفحة' },
+];
 
+const [logsPageSize, setLogsPageSize] = useState<number>(10);
+
+const handleLogsPageSizeChange = (nextSize: number) => {
+  setLogsPageSize(nextSize);
+  goLogsPage(1);
+  logsScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+};
+  // =======================
+  // =======================
+  // =======================
+  // =======================
   useEffect(() => {
     setDisputesPage(1);
     setLogsPage(1);
     disputesScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     logsScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [statFilter, timeFilter, searchQuery, sortOrder, sectionFocus]);
+  }, [
+    statFilter,
+    timeFilter,
+    searchQuery,
+    sortOrder,
+    sectionFocus,
+    disputesPageSize,
+    logsPageSize,
+  ]);
 
   // Pagination للبلاغات
   const totalDisputesItems = filteredDisputes.length;
   const totalDisputesPages = Math.max(
     1,
-    Math.ceil(totalDisputesItems / DISPUTES_PAGE_SIZE),
+    Math.ceil(totalDisputesItems / disputesPageSize),
   );
-  const safeDisputesPage = Math.min(disputesPage, totalDisputesPages);
-  const disputesStart = (safeDisputesPage - 1) * DISPUTES_PAGE_SIZE;
+  const safeDisputesPage = Math.min(
+    Math.max(1, disputesPage),
+    totalDisputesPages,
+  );
+  const disputesStart = (safeDisputesPage - 1) * disputesPageSize;
   const disputesEnd = Math.min(
-    disputesStart + DISPUTES_PAGE_SIZE,
+    disputesStart + disputesPageSize,
     totalDisputesItems,
   );
   const paginatedDisputes = useMemo(
@@ -595,18 +675,27 @@ export default function AdminAuditPage() {
 
   // Pagination لسجل العمليات
   const totalLogsItems = filteredLogs.length;
-  const totalLogsPages = Math.max(
-    1,
-    Math.ceil(totalLogsItems / LOGS_PAGE_SIZE),
-  );
-  const safeLogsPage = Math.min(logsPage, totalLogsPages);
-  const logsStart = (safeLogsPage - 1) * LOGS_PAGE_SIZE;
-  const logsEnd = Math.min(logsStart + LOGS_PAGE_SIZE, totalLogsItems);
+  const totalLogsPages = Math.max(1, Math.ceil(totalLogsItems / logsPageSize));
+  const safeLogsPage = Math.min(Math.max(1, logsPage), totalLogsPages);
+  const logsStart = (safeLogsPage - 1) * logsPageSize;
+  const logsEnd = Math.min(logsStart + logsPageSize, totalLogsItems);
   const paginatedLogs = useMemo(
     () => filteredLogs.slice(logsStart, logsEnd),
     [filteredLogs, logsStart, logsEnd],
   );
-
+  // ==================
+  // ==================
+  // ==================
+  // ==================
+  // ==================
+  // ==================
+  // ==================
+  // ==================
+  // ==================
+  // ==================
+  // ==================
+  // ==================
+  // ==================
   async function handleToggleDisputeStatus(dispute: DisputeRow) {
     setBusyId(dispute.id);
     setStatusMsg(null);
@@ -692,65 +781,65 @@ export default function AdminAuditPage() {
     setLogsPage(Math.min(totalLogsPages, Math.max(1, p)));
     logsScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   };
-// ====================
-// ====================
-// ====================
-// ====================
-// ====================
-// ====================
-const EMPTY_AUDIT_MAPS: AuditLookupMaps = {
-  profilesById: {},
-  driversByAnyId: {},
-  ridesById: {},
-  villagesById: {},
-};
+  // ====================
+  // ====================
+  // ====================
+  // ====================
+  // ====================
+  // ====================
+  const EMPTY_AUDIT_MAPS: AuditLookupMaps = {
+    profilesById: {},
+    driversByAnyId: {},
+    ridesById: {},
+    villagesById: {},
+  };
 
-const supabase = useMemo(() => createClient(), []);
-const [fetchedAuditMaps, setFetchedAuditMaps] =
-  useState<AuditLookupMaps>(EMPTY_AUDIT_MAPS);
+  const supabase = useMemo(() => createClient(), []);
+  const [fetchedAuditMaps, setFetchedAuditMaps] =
+    useState<AuditLookupMaps>(EMPTY_AUDIT_MAPS);
 
-useEffect(() => {
-  if (!paginatedLogs || paginatedLogs.length === 0) {
-    return;
-  }
-
-  let active = true;
-
-  const run = async () => {
-    try {
-      const maps = await buildAuditLookupMaps(
-        supabase as never,
-        paginatedLogs as unknown as RawAuditLog[],
-      );
-      if (active) {
-        setFetchedAuditMaps(maps);
-      }
-    } catch {
-      // تجاهل أي خطأ مؤقت
+  useEffect(() => {
+    if (!paginatedLogs || paginatedLogs.length === 0) {
+      return;
     }
-  };
 
-  void run();
+    let active = true;
 
-  return () => {
-    active = false;
-  };
-}, [paginatedLogs, supabase]);
+    const run = async () => {
+      try {
+        const maps = await buildAuditLookupMaps(
+          supabase as never,
+          paginatedLogs as unknown as RawAuditLog[],
+        );
+        if (active) {
+          setFetchedAuditMaps(maps);
+        }
+      } catch {
+        // تجاهل أي خطأ مؤقت
+      }
+    };
 
-const auditMaps =
-  !paginatedLogs || paginatedLogs.length === 0
-    ? EMPTY_AUDIT_MAPS
-    : fetchedAuditMaps;
+    void run();
 
-// ====================
-// ====================
-// ====================
-// ====================
-// ====================
-// ====================
-// ====================
-// ====================
-// ====================
+    return () => {
+      active = false;
+    };
+  }, [paginatedLogs, supabase]);
+
+  const auditMaps =
+    !paginatedLogs || paginatedLogs.length === 0
+      ? EMPTY_AUDIT_MAPS
+      : fetchedAuditMaps;
+
+  // ====================
+  // ====================
+  // ====================
+  // ====================
+  // ====================
+  // ====================
+  // ====================
+  // ====================
+  // ====================
   return (
     <div dir='rtl' className='space-y-4'>
       <style>{`
@@ -1041,7 +1130,12 @@ const auditMaps =
           </div>
         </div>
       </div>
-
+      {/* ===== */}
+      {/* ===== */}
+      {/* ===== */}
+      {/* ===== */}
+      {/* ===== */}
+      {/* ===== */}
       {/* القسم الأول: بلاغات الطوارئ والشكاوى والمفقودات */}
       {sectionFocus !== 'logs' ? (
         <section className='space-y-2.5'>
@@ -1055,7 +1149,27 @@ const auditMaps =
             </div>
 
             <div className='flex flex-wrap items-center gap-1.5 bg-slate-950/80 border border-white/10 rounded-2xl p-1'>
-              <span className='px-2 text-[11px] font-bold text-slate-300 whitespace-nowrap'>
+              <div className='w-[116px] shrink-0'>
+                <NiceSelect<number>
+                  value={disputesPageSize}
+                  onChange={(val) => {
+                    setDisputesPageSize(Number(val));
+                    setDisputesPage(1);
+                    disputesScrollRef.current?.scrollTo({
+                      top: 0,
+                      behavior: 'smooth',
+                    });
+                  }}
+                  options={PAGE_SIZE_OPTIONS}
+                  title='عدد البلاغات في الصفحة'
+                  searchable={false}
+                  className='block w-full'
+                  buttonClassName='w-full px-2.5 py-1 rounded-xl bg-slate-900 border border-white/10 text-[11px] font-extrabold text-slate-200 whitespace-nowrap focus:outline-none focus:border-rose-500/50'
+                  align='right'
+                />
+              </div>
+
+              <span className='px-2 text-[11px] font-bold text-slate-300 whitespace-nowrap tabular-nums'>
                 عرض{' '}
                 <span className='text-rose-300 font-extrabold'>
                   {totalDisputesItems === 0 ? 0 : disputesStart + 1}–
@@ -1077,7 +1191,7 @@ const auditMaps =
                 <span>السابق</span>
               </button>
 
-              <span className='px-2 text-[11px] font-extrabold text-sky-300'>
+              <span className='px-2 text-[11px] font-extrabold text-sky-300 tabular-nums'>
                 {safeDisputesPage} / {totalDisputesPages}
               </span>
 
@@ -1096,7 +1210,7 @@ const auditMaps =
             </div>
           </div>
 
-          {/* حاوية البلاغات بسكرول بار مريح */}
+          {/* حاوية البلاغات بسكرول مخفي ونظيف */}
           {loading ? (
             <div className='rounded-2xl glass-panel border border-white/10 p-6 text-center text-xs text-slate-300'>
               جاري تحميل البلاغات وبيانات الأطراف...
@@ -1106,13 +1220,13 @@ const auditMaps =
               لا توجد بلاغات مطابقة للفلاتر الحالية.
             </div>
           ) : (
-            <div className='relative rounded-2xl glass-panel border border-white/10 p-3 sm:p-4'>
+            <div className='relative rounded-2xl glass-panel border border-white/10 p-2.5 sm:p-4'>
               <div
                 ref={disputesScrollRef}
                 onScroll={(e) =>
                   setShowDisputesTopBtn(e.currentTarget.scrollTop > 140)
                 }
-                className='audit-custom-scroll max-h-[540px] sm:max-h-[600px] overflow-y-auto pl-1.5 space-y-3'
+                className='max-h-[300px] sm:max-h-[360px] lg:max-h-[400px] overflow-y-auto overscroll-contain pl-1 space-y-2 [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-400/35 hover:[&::-webkit-scrollbar-thumb]:bg-slate-300/60'
               >
                 {paginatedDisputes.map((d, idx) => {
                   const phone = d.reporter?.phone || '';
@@ -1149,9 +1263,56 @@ const auditMaps =
                             {isOpen ? 'مفتوح للمتابعة' : 'تم الحل'}
                           </span>
                         </div>
-                        <span className='text-slate-400'>
-                          {new Date(d.created_at).toLocaleString('ar-EG')}
-                        </span>
+                        {(() => {
+                          const dateObj = new Date(d.created_at);
+                          const dateLabel = dateObj.toLocaleDateString(
+                            'ar-EG',
+                            {
+                              weekday: 'short',
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric',
+                            },
+                          );
+                          const timeLabel = dateObj.toLocaleTimeString(
+                            'ar-EG',
+                            {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              second: '2-digit',
+                            },
+                          );
+
+                          return (
+                            <div
+                              className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[10px] sm:text-[11px] tabular-nums whitespace-nowrap ${
+                                isOpen
+                                  ? 'bg-rose-950/35 border-rose-400/35 shadow-sm'
+                                  : 'bg-slate-900/95 border-white/15'
+                              }`}
+                            >
+                              <span className='inline-flex items-center gap-1 font-bold text-sky-300'>
+                                <Calendar className='w-3 h-3 shrink-0 text-sky-400' />
+                                <span>{dateLabel}</span>
+                              </span>
+
+                              <span
+                                className='h-3 w-px bg-white/15'
+                                aria-hidden='true'
+                              />
+
+                              <span
+                                dir='ltr'
+                                className={`inline-flex items-center gap-1 font-extrabold ${
+                                  isOpen ? 'text-rose-200' : 'text-emerald-300'
+                                }`}
+                              >
+                                <Clock className='w-3 h-3 shrink-0 opacity-85' />
+                                <span>{timeLabel}</span>
+                              </span>
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       <p className='text-sm font-bold text-white bg-slate-950/85 border border-white/10 rounded-xl p-3 leading-relaxed'>
@@ -1381,6 +1542,17 @@ const auditMaps =
       {/* =========== */}
       {/* =========== */}
       {/* =========== */}
+      {/* =========== */}
+      {/* =========== */}
+      {/* =========== */}
+      {/* =========== */}
+      {/* =========== */}
+      {/* =========== */}
+      {/* =========== */}
+      {/* =========== */}
+      {/* =========== */}
+      {/* =========== */}
+      {/* =========== */}
 
       {/* القسم الثاني: سجل العمليات والإنذارات التلقائية */}
       {sectionFocus !== 'disputes' ? (
@@ -1405,7 +1577,20 @@ const auditMaps =
             </div>
 
             <div className='flex flex-wrap items-center gap-1 sm:gap-1.5 bg-slate-950/80 border border-white/10 rounded-xl sm:rounded-2xl p-1'>
-              <span className='px-1.5 sm:px-2 text-[10px] sm:text-[11px] font-bold text-slate-300 whitespace-nowrap'>
+              <div className='w-[112px] shrink-0'>
+                <NiceSelect<number>
+                  value={logsPageSize}
+                  onChange={(val) => handleLogsPageSizeChange(Number(val))}
+                  options={LOGS_PAGE_SIZE_OPTIONS}
+                  title='عدد السجلات في الصفحة'
+                  searchable={false}
+                  className='block w-full'
+                  buttonClassName='w-full px-2 py-1 rounded-lg sm:rounded-xl bg-slate-900 border border-white/10 text-[10px] sm:text-[11px] font-extrabold text-slate-200 whitespace-nowrap focus:outline-none focus:border-sky-500/50'
+                  align='right'
+                />
+              </div>
+
+              <span className='px-1.5 sm:px-2 text-[10px] sm:text-[11px] font-bold text-slate-300 whitespace-nowrap tabular-nums'>
                 عرض{' '}
                 <span className='text-sky-300 font-extrabold'>
                   {totalLogsItems === 0 ? 0 : logsStart + 1}–{logsEnd}
@@ -1426,7 +1611,7 @@ const auditMaps =
                 <span>السابق</span>
               </button>
 
-              <span className='px-1.5 sm:px-2 text-[10px] sm:text-[11px] font-extrabold text-sky-300'>
+              <span className='px-1.5 sm:px-2 text-[10px] sm:text-[11px] font-extrabold text-sky-300 tabular-nums'>
                 {safeLogsPage} / {totalLogsPages}
               </span>
 
@@ -1444,7 +1629,7 @@ const auditMaps =
             </div>
           </div>
 
-          {/* حاوية سجل العمليات بسكرول بار مريح */}
+          {/* حاوية سجل العمليات بسكرول بار صغير ورفيع */}
           {loading ? (
             <div className='rounded-2xl glass-panel border border-white/10 p-5 text-center text-xs text-slate-300'>
               جاري تحميل سجل العمليات...
@@ -1460,7 +1645,11 @@ const auditMaps =
                 onScroll={(e) =>
                   setShowLogsTopBtn(e.currentTarget.scrollTop > 140)
                 }
-                className='audit-custom-scroll max-h-[380px] sm:max-h-[480px] overflow-y-auto pl-1 space-y-2'
+                style={{
+                  scrollbarWidth: 'thin',
+                  scrollbarColor: 'rgba(148,163,184,0.35) transparent',
+                }}
+                className='max-h-[300px] sm:max-h-[360px] lg:max-h-[400px] overflow-y-auto overscroll-contain pl-1 space-y-2 [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-400/35 hover:[&::-webkit-scrollbar-thumb]:bg-slate-300/60'
               >
                 {paginatedLogs.map((rawItem, idx) => {
                   const isUnseen = !seenIds[rawItem.id];
@@ -1536,9 +1725,58 @@ const auditMaps =
                         </div>
 
                         <div className='flex items-center gap-1.5 shrink-0'>
-                          <span className='text-[10px] sm:text-[11px] text-slate-400'>
-                            {new Date(item.createdAt).toLocaleString('ar-EG')}
-                          </span>
+                          {(() => {
+                            const dateObj = new Date(item.createdAt);
+                            const dateLabel = dateObj.toLocaleDateString(
+                              'ar-EG',
+                              {
+                                weekday: 'short',
+                                day: 'numeric',
+                                month: 'short',
+                                year: 'numeric',
+                              },
+                            );
+                            const timeLabel = dateObj.toLocaleTimeString(
+                              'ar-EG',
+                              {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                second: '2-digit',
+                              },
+                            );
+
+                            return (
+                              <div
+                                className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[10px] sm:text-[11px] tabular-nums whitespace-nowrap ${
+                                  isUnseen
+                                    ? 'bg-amber-500/15 border-amber-400/40 shadow-sm'
+                                    : 'bg-slate-900/95 border-white/15'
+                                }`}
+                              >
+                                <span className='inline-flex items-center gap-1 font-bold text-sky-300'>
+                                  <Calendar className='w-3 h-3 shrink-0 text-sky-400' />
+                                  <span>{dateLabel}</span>
+                                </span>
+
+                                <span
+                                  className='h-3 w-px bg-white/15'
+                                  aria-hidden='true'
+                                />
+
+                                <span
+                                  dir='ltr'
+                                  className={`inline-flex items-center gap-1 font-extrabold ${
+                                    isUnseen
+                                      ? 'text-amber-200'
+                                      : 'text-emerald-300'
+                                  }`}
+                                >
+                                  <Clock className='w-3 h-3 shrink-0 opacity-85' />
+                                  <span>{timeLabel}</span>
+                                </span>
+                              </div>
+                            );
+                          })()}
                           {isUnseen ? (
                             <button
                               type='button'

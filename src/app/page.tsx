@@ -13,37 +13,60 @@ export default function HomePage() {
       <section className='relative rounded-3xl glass-panel p-6 sm:p-10 overflow-hidden space-y-6'>
         {/* بانر إعلانات ورعاة الصفحة الأساسية */}
         <UnifiedAdBanner placement='home' maxItems={10} />
+        {/* ============== */}
+        {/* ============== */}
+        {/* ============== */}
+        {/* ============== */}
+        {/* ============== */}
+        {/* ============== */}
+        {/* ============== */}
+        {/* ============== */}
+        {/* ============== */}
+        {/* ============== */}
+        <div className='max-w-3xl space-y-3.5 sm:space-y-5 min-w-0'>
+          <span className='inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1 rounded-full bg-blue-500/15 border border-blue-400/30 text-blue-200 text-[11px] sm:text-sm font-semibold max-w-full whitespace-nowrap overflow-hidden'>
+            <Layers className='w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 shrink-0 motion-safe:animate-pulse' />
 
-        <div className='max-w-3xl space-y-5'>
-          <span className='inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-blue-500/15 border border-blue-400/30 text-blue-200 text-xs sm:text-sm font-semibold'>
-            <Layers className='w-4 h-4 text-emerald-400 shrink-0 motion-safe:animate-pulse' />
-
-            <span>توصيل الركاب والأمانات وطلبات البيت داخل القرى والمناطق</span>
+            <span className='truncate'>
+              خدمتك الأولى داخل القرى والمناطق المجاورة
+            </span>
           </span>
-
-          <h1 className='text-3xl sm:text-4xl md:text-5xl font-extrabold leading-tight text-white text-right'>
-            مشوارك أو أمانتك توصل بسرعة وامان مع
-            <span className='block mt-2 mr-4 sm:mr-8 md:mr-12 text-4xl sm:text-5xl md:text-6xl font-black tracking-tight bg-gradient-to-r from-purple-400 via-blue-400 to-emerald-400 bg-clip-text text-transparent'>
+          <h1 className='text-2xl sm:text-3xl md:text-4xl font-extrabold leading-snug text-white text-right'>
+            مشوارك، طلبات بيتك، وأماناتك
+            <span className='block mt-0.5 sm:mt-1 text-lg sm:text-2xl md:text-3xl font-bold text-slate-200'>
+              توصل بسرعة وأمان مع
+            </span>
+            <span className='block mt-1 sm:mt-1.5 mr-2 sm:mr-7 md:mr-11 text-3xl sm:text-4xl md:text-5xl font-black leading-[1.25] bg-gradient-to-r from-purple-400 via-blue-400 to-emerald-400 bg-clip-text text-transparent [-webkit-text-fill-color:transparent] [font-variant-ligatures:none]'>
               وصلني - ناو
             </span>
           </h1>
 
-          <p className='text-sm sm:text-base md:text-lg text-slate-300 leading-relaxed sm:leading-8 max-w-2xl'>
+          <p className='text-[12.5px] sm:text-sm md:text-base text-slate-300/90 leading-relaxed sm:leading-7 max-w-xl text-right'>
             تسعير واضح حسب القرية مع{' '}
-            <span className='text-white font-semibold'>إمكانية التفاوض</span>،
-            متابعة لحظية للطلب، وأمان عالٍ لكلا الطرفين مع إمكانية مشاركة الرحلة
-            مع{' '}
+            <span className='text-sky-200 font-semibold'>إمكانية التفاوض</span>،
+            ومتابعة لحظية للطلب، وأمان كامل للطرفين مع مشاركة الرحلة مع{' '}
             <span className='text-emerald-300 font-semibold'>
               الأهل والطوارئ
             </span>
             .
           </p>
-
+          {/* =============== */}
+          {/* =============== */}
+          {/* =============== */}
+          {/* =============== */}
+          {/* =============== */}
+          {/* =============== */}
+          {/* =============== */}
+          {/* =============== */}
           {/* أزرار اطلب الآن وبوابة السائق مع الحماية الفعلية ضد الحظر */}
           <HomeActionButtons />
         </div>
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
       </section>
-      {/* ================= */}
       {/* ================= */}
       {/* ================= */}
       {/* ================= */}
@@ -61,7 +84,7 @@ export default function HomePage() {
           badgeText='Clients'
           accentColor='blue'
         >
-          <ul className='space-y-2.5 text-sm text-slate-200 leading-relaxed list-disc pr-5'>
+          <ul className='space-y-2.5 list-disc pr-4 sm:pr-5'>
             <li>
               <strong>كود إنهاء الرحلة (4 أرقام):</strong> بعد قبول الطلب — سواء
               كان توصيل ركاب أو طلبات بيت أو أمانة — احفظ كود التحقق وأعطه
@@ -79,7 +102,13 @@ export default function HomePage() {
             </li>
           </ul>
         </CollapsibleSection>
-
+        {/* ============== */}
+        {/* ============== */}
+        {/* ============== */}
+        {/* ============== */}
+        {/* ============== */}
+        {/* ============== */}
+        {/* ============== */}
         {/* 2. دليل السائقين وأصحاب المحلات */}
         <CollapsibleSection
           title='دليل السائقين وأصحاب المحلات'
@@ -87,7 +116,7 @@ export default function HomePage() {
           badgeText='Partners'
           accentColor='emerald'
         >
-          <ul className='space-y-2.5 text-sm text-slate-200 leading-relaxed list-disc pr-5'>
+          <ul className='space-y-2.5 list-disc pr-4 sm:pr-5'>
             <li>
               <strong>التحقق والأمان (للسائقين):</strong> لا يتم تفعيل أي سائق
               إلا بعد مراجعة بياناته ومطابقة صورته من قِبل الإدارة، ولا يمكن

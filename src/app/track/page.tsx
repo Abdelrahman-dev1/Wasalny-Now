@@ -1,4 +1,5 @@
 'use client';
+import { NiceSelect, type NiceSelectOption } from '@/components/NiceSelect';
 import {
   Suspense,
   useSyncExternalStore,
@@ -812,6 +813,47 @@ const effectiveRoleTab: 'driver' | 'customer' =
 
   const [currentPage, setCurrentPage] = useState(1);
 
+
+const PAGE_SIZE_OPTIONS: NiceSelectOption<number>[] = [
+  { value: 5, label: '5 رحلات', hint: 'عرض سريع ومختصر' },
+  { value: 10, label: '10 رحلات', hint: 'العدد المتوازن الافتراضي' },
+  { value: 20, label: '20 رحلة', hint: 'مناسب للشاشات الكبيرة' },
+  { value: 50, label: '50 رحلة', hint: 'عرض مكثف للصفحة' },
+];
+
+const [pageSize, setPageSize] = useState<number>(5);
+
+// استرجاع اختيار المستخدم من localStorage (اختياري ومفيد جدًا)
+useEffect(() => {
+  try {
+    const saved = Number(localStorage.getItem('rides_page_size'));
+    if ([5, 10, 20, 50].includes(saved)) {
+      setPageSize(saved);
+    }
+  } catch {
+    // تجاهل أي خطأ في التخزين المحلي
+  }
+}, []);
+
+const handlePageSizeChange = (newSize: number) => {
+  setPageSize(newSize);
+  setCurrentPage(1); // رجوع لأول صفحة لتجنب صفحة فارغة
+  try {
+    localStorage.setItem('rides_page_size', String(newSize));
+  } catch {
+    // تجاهل
+  }
+};
+
+
+
+
+
+
+
+
+
+
   useEffect(() => {
     setCurrentPage(1);
   }, [listSearch, filteredRides.length]);
@@ -936,7 +978,10 @@ const adminWhatsappSubscriptionUrl = `https://wa.me/201016605189?text=${encodeUR
               )}
 
               {/* شارات الدور والحالة والإنذارات */}
-              {profile?.role || profile || (profile?.strikes_count || 0) > 0 ? (
+                {profile?.role ||
+profile ||
+((profile as { strikes_count?: number | null } | null)?.strikes_count || 0) >
+  0 ? (
                 <div className='flex flex-wrap items-center gap-1'>
                   {profile?.role ? (
                     <span className='px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold bg-blue-500/20 text-blue-200 border border-blue-400/35 leading-tight'>
@@ -1002,7 +1047,7 @@ const adminWhatsappSubscriptionUrl = `https://wa.me/201016605189?text=${encodeUR
 
             {!userId ? (
               <Link
-                href='/auth/login?next=/track'
+                href='/login?next=/track'
                 className='px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] sm:text-xs font-extrabold transition whitespace-nowrap'
               >
                 تسجيل الدخول
@@ -1365,56 +1410,78 @@ const adminWhatsappSubscriptionUrl = `https://wa.me/201016605189?text=${encodeUR
         {/* ================ */}
         {/* ملف السائق المضغوط */}
         {driverInfo ? (
-          <div className='px-3 py-2.5 sm:p-3 rounded-xl bg-emerald-950/30 border border-emerald-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] sm:text-xs min-w-0'>
-            <div className='flex items-start sm:items-center gap-2 min-w-0'>
-              <Truck className='w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5 sm:mt-0' />
+          <div className='px-3 py-2.5 sm:p-3 rounded-xl bg-emerald-950/30 border border-emerald-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-[11px] sm:text-xs min-w-0'>
+            <div className='flex items-start sm:items-center gap-2 min-w-0 flex-1'>
+              <Truck className='w-4 h-4 sm:w-3.5 sm:h-3.5 text-emerald-400 shrink-0 mt-0.5 sm:mt-0' />
 
-              <div className='flex flex-wrap items-center gap-x-2 gap-y-1 leading-snug min-w-0'>
-                <span className='inline-flex items-center gap-1 min-w-0'>
-                  <span className='text-emerald-200/80'>ملف السائق:</span>
-                  <strong className='text-slate-100 font-bold truncate'>
+              <div className='flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-1.5 sm:gap-x-2 sm:gap-y-1 leading-snug min-w-0'>
+                <span className='inline-flex flex-wrap items-center gap-1 min-w-0'>
+                  <span className='text-emerald-200/80 shrink-0'>
+                    ملف السائق:
+                  </span>
+                  <strong className='text-slate-100 font-bold break-words'>
                     {driverInfo.vehicle_type}
-                    {driverInfo.vehicle_plate
-                      ? ` (${driverInfo.vehicle_plate})`
-                      : ''}
                   </strong>
+                  {driverInfo.vehicle_plate ? (
+                    <span
+                      dir='ltr'
+                      className='px-1.5 py-0.5 rounded bg-slate-900/75 border border-emerald-500/20 text-[10px] font-mono text-emerald-200 shrink-0'
+                    >
+                      {driverInfo.vehicle_plate}
+                    </span>
+                  ) : null}
                 </span>
 
                 <span className='hidden sm:inline text-emerald-500/50'>•</span>
 
-                <span className='inline-flex items-center gap-1'>
-                  <span className='text-emerald-200/80'>الاعتماد:</span>
-                  <strong className='text-slate-100 font-bold'>
-                    {driverInfo.approval_status === 'approved'
-                      ? 'معتمد'
-                      : driverInfo.approval_status === 'pending'
-                        ? 'قيد المراجعة'
-                        : driverInfo.approval_status === 'rejected'
-                          ? 'مرفوض'
-                          : driverInfo.approval_status === 'cancelled' ||
-                              driverInfo.approval_status === 'canceled'
-                            ? 'ملغي'
-                            : driverInfo.approval_status === 'suspended'
-                              ? 'موقوف'
-                              : driverInfo.approval_status}
-                  </strong>
-                </span>
+                <div className='flex flex-wrap items-center gap-1.5 sm:gap-2'>
+                  <span className='inline-flex items-center gap-1'>
+                    <span className='text-emerald-200/80'>الاعتماد:</span>
+                    <strong
+                      className={`px-1.5 py-0.5 rounded-md text-[10px] sm:text-[11px] font-bold border ${
+                        driverInfo.approval_status === 'approved'
+                          ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-200'
+                          : driverInfo.approval_status === 'pending'
+                            ? 'bg-amber-500/15 border-amber-400/30 text-amber-200'
+                            : driverInfo.approval_status === 'rejected' ||
+                                driverInfo.approval_status === 'suspended'
+                              ? 'bg-rose-500/15 border-rose-400/30 text-rose-200'
+                              : 'bg-slate-800/80 border-slate-700 text-slate-200'
+                      }`}
+                    >
+                      {driverInfo.approval_status === 'approved'
+                        ? 'معتمد'
+                        : driverInfo.approval_status === 'pending'
+                          ? 'قيد المراجعة'
+                          : driverInfo.approval_status === 'rejected'
+                            ? 'مرفوض'
+                            : driverInfo.approval_status === 'cancelled' ||
+                                driverInfo.approval_status === 'canceled'
+                              ? 'ملغي'
+                              : driverInfo.approval_status === 'suspended'
+                                ? 'موقوف'
+                                : driverInfo.approval_status}
+                    </strong>
+                  </span>
 
-                <span className='hidden sm:inline text-emerald-500/50'>•</span>
+                  <span className='hidden sm:inline text-emerald-500/50'>
+                    •
+                  </span>
 
-                <span className='inline-flex items-center gap-1'>
-                  <span className='text-emerald-200/80'>التقييم:</span>
-                  <strong className='text-slate-100 font-bold'>
-                    {Number(driverInfo.rating_avg || 5).toFixed(1)} ★
-                  </strong>
-                </span>
+                  <span className='inline-flex items-center gap-1'>
+                    <span className='text-emerald-200/80'>التقييم:</span>
+                    <strong className='text-amber-300 font-bold tabular-nums'>
+                      {Number(driverInfo.rating_avg || 5).toFixed(1)} ★
+                    </strong>
+                  </span>
+                </div>
               </div>
             </div>
 
             {!isBanned && !isAdminInspecting ? (
               <Link
                 href='/driver'
-                className='w-full sm:w-auto text-center px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] sm:text-xs font-bold transition shrink-0 whitespace-nowrap'
+                className='w-full sm:w-auto text-center px-3.5 py-2 sm:py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] sm:text-xs font-bold transition shrink-0 whitespace-nowrap'
               >
                 فتح بوابة السائق
               </Link>
@@ -1424,9 +1491,21 @@ const adminWhatsappSubscriptionUrl = `https://wa.me/201016605189?text=${encodeUR
 
         {/* ================== */}
         {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
+        {/* ================== */}
 
-        {/* ================== */}
-        {/* ================== */}
+
+        
         {/* ================== */}
         {/* ================== */}
         {/* ================== */}
@@ -1605,41 +1684,29 @@ const adminWhatsappSubscriptionUrl = `https://wa.me/201016605189?text=${encodeUR
       {/* ================== */}
       {/* ================== */}
       {/* ================== */}
-      {/* ================== */}
-
       {/* قائمة الرحلات */}
       {(() => {
-        const PAGE_SIZE = 5;
         const VISIBLE_PAGE_NUMBERS = 3;
         const totalItems = filteredRides.length;
-        const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+        const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
         const activePage = Math.min(Math.max(1, currentPage), totalPages);
-        const startIndex = (activePage - 1) * PAGE_SIZE;
-        const endIndex = Math.min(startIndex + PAGE_SIZE, totalItems);
-        const paginatedRides = filteredRides.slice(
-          startIndex,
-          startIndex + PAGE_SIZE,
-        );
+        const startIndex = (activePage - 1) * pageSize;
+        const endIndex = Math.min(startIndex + pageSize, totalItems);
+        const paginatedRides = filteredRides.slice(startIndex, endIndex);
 
         const halfWindow = Math.floor(VISIBLE_PAGE_NUMBERS / 2);
         let windowStart = Math.max(1, activePage - halfWindow);
-
         const windowEnd = Math.min(
           totalPages,
           windowStart + VISIBLE_PAGE_NUMBERS - 1,
         );
-
         windowStart = Math.max(1, windowEnd - VISIBLE_PAGE_NUMBERS + 1);
 
         const pageNumbers = Array.from(
           { length: windowEnd - windowStart + 1 },
           (_, idx) => windowStart + idx,
         );
-        // ==============
-        // ==============
-        // ==============
-        // ==============
-        // ==============
+
         return (
           <section className='rounded-3xl glass-panel p-5 sm:p-6 border border-emerald-400/20 bg-gradient-to-b from-slate-950/90 via-slate-950/80 to-slate-900/85 shadow-2xl shadow-cyan-950/20 space-y-4'>
             <div className='flex flex-col gap-3 pb-3.5 border-b border-slate-800/80'>
@@ -1653,16 +1720,13 @@ const adminWhatsappSubscriptionUrl = `https://wa.me/201016605189?text=${encodeUR
                   {!loading && totalItems > 0 ? (
                     <span className='inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-emerald-500/15 via-cyan-500/15 to-fuchsia-500/15 border border-cyan-400/30 text-[11px] font-bold text-cyan-200 tabular-nums'>
                       <span>
-                        Showing {startIndex + 1}–{endIndex} of {totalItems}
+                        عرض {startIndex + 1}–{endIndex} من {totalItems}
                       </span>
                     </span>
                   ) : null}
                 </div>
-                {/* ============== */}
-                {/* ============== */}
-                {/* ============== */}
-                {/* ============== */}
-                {/* ============== */}
+
+                {/* البحث النصي والصوتي */}
                 <div className='relative w-full sm:w-64'>
                   <Search className='w-3.5 h-3.5 text-cyan-300/80 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none' />
 
@@ -1708,62 +1772,80 @@ const adminWhatsappSubscriptionUrl = `https://wa.me/201016605189?text=${encodeUR
                     </button>
                   ) : null}
                 </div>
-
-                {/* ============== */}
-                {/* ============== */}
-                {/* ============== */}
               </div>
 
-              {!loading && totalPages > 1 ? (
-                <div className='flex flex-wrap items-center justify-between gap-2 pt-1 text-xs'>
-                  <span className='text-[11px] text-slate-400 font-semibold tabular-nums'>
-                    Page {activePage} of {totalPages}
-                  </span>
+              {/* شريط التحكم في عدد العناصر والـ Pagination */}
+              {!loading && totalItems > 0 ? (
+                <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1 text-xs'>
+                  <div className='flex flex-wrap items-center justify-between sm:justify-start gap-2.5'>
+                    <NiceSelect<number>
+                      value={pageSize}
+                      onChange={handlePageSizeChange}
+                      options={PAGE_SIZE_OPTIONS}
+                      prefixLabel='لكل صفحة:'
+                      placeholder='اختر العدد'
+                      title='عدد الرحلات في الصفحة'
+                      disabled={PAGE_SIZE_OPTIONS.length === 0}
+                      buttonClassName='px-2.5 py-1 rounded-lg bg-slate-900/95 border-slate-700/90 text-[11px]'
+                      align='right'
+                    />
 
-                  <div className='flex items-center gap-1.5 max-w-full'>
-                    <button
-                      type='button'
-                      disabled={activePage <= 1}
-                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                      className='px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-700/90 text-[11px] font-bold text-slate-200 shrink-0 cursor-pointer transition'
-                    >
-                      السابق
-                    </button>
-
-                    <div
-                      dir='ltr'
-                      className='flex items-center gap-1 max-w-[116px] overflow-x-auto pb-1 [scrollbar-width:thin] [scrollbar-color:#22d3ee_transparent] [&::-webkit-scrollbar]:h-1 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-slate-900/70 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gradient-to-r [&::-webkit-scrollbar-thumb]:from-emerald-400 [&::-webkit-scrollbar-thumb]:via-cyan-400 [&::-webkit-scrollbar-thumb]:to-fuchsia-500'
-                    >
-                      {pageNumbers.map((pageNum) => {
-                        const isCurrent = pageNum === activePage;
-                        return (
-                          <button
-                            key={pageNum}
-                            type='button'
-                            onClick={() => setCurrentPage(pageNum)}
-                            className={
-                              isCurrent
-                                ? 'min-w-[28px] h-7 px-2 rounded-lg bg-gradient-to-r from-emerald-400 via-cyan-400 to-fuchsia-400 text-slate-950 font-extrabold text-[11px] shadow-sm shadow-cyan-400/25 shrink-0 cursor-pointer transition tabular-nums'
-                                : 'min-w-[28px] h-7 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-200 font-bold text-[11px] shrink-0 cursor-pointer transition tabular-nums'
-                            }
-                          >
-                            {pageNum}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <button
-                      type='button'
-                      disabled={activePage >= totalPages}
-                      onClick={() =>
-                        setCurrentPage((p) => Math.min(totalPages, p + 1))
-                      }
-                      className='px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-700/90 text-[11px] font-bold text-slate-200 shrink-0 cursor-pointer transition'
-                    >
-                      التالي
-                    </button>
+                    <span className='text-[11px] text-slate-400 font-semibold tabular-nums'>
+                      صفحة{' '}
+                      <strong className='text-slate-200'>{activePage}</strong>{' '}
+                      من{' '}
+                      <strong className='text-slate-200'>{totalPages}</strong>
+                    </span>
                   </div>
+
+                  {totalPages > 1 ? (
+                    <div className='flex items-center justify-end gap-1.5 max-w-full'>
+                      <button
+                        type='button'
+                        disabled={activePage <= 1}
+                        onClick={() =>
+                          setCurrentPage((p) => Math.max(1, p - 1))
+                        }
+                        className='px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-700/90 text-[11px] font-bold text-slate-200 shrink-0 cursor-pointer transition'
+                      >
+                        السابق
+                      </button>
+
+                      <div
+                        dir='ltr'
+                        className='flex items-center gap-1 max-w-[116px] overflow-x-auto pb-0.5 [scrollbar-width:thin] [scrollbar-color:#22d3ee_transparent] [&::-webkit-scrollbar]:h-1 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-slate-900/70 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gradient-to-r [&::-webkit-scrollbar-thumb]:from-emerald-400 [&::-webkit-scrollbar-thumb]:via-cyan-400 [&::-webkit-scrollbar-thumb]:to-fuchsia-500'
+                      >
+                        {pageNumbers.map((pageNum) => {
+                          const isCurrent = pageNum === activePage;
+                          return (
+                            <button
+                              key={pageNum}
+                              type='button'
+                              onClick={() => setCurrentPage(pageNum)}
+                              className={
+                                isCurrent
+                                  ? 'min-w-[28px] h-7 px-2 rounded-lg bg-gradient-to-r from-emerald-400 via-cyan-400 to-fuchsia-400 text-slate-950 font-extrabold text-[11px] shadow-sm shadow-cyan-400/25 shrink-0 cursor-pointer transition tabular-nums'
+                                  : 'min-w-[28px] h-7 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-200 font-bold text-[11px] shrink-0 cursor-pointer transition tabular-nums'
+                              }
+                            >
+                              {pageNum}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        type='button'
+                        disabled={activePage >= totalPages}
+                        onClick={() =>
+                          setCurrentPage((p) => Math.min(totalPages, p + 1))
+                        }
+                        className='px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-700/90 text-[11px] font-bold text-slate-200 shrink-0 cursor-pointer transition'
+                      >
+                        التالي
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </div>
@@ -1947,17 +2029,14 @@ const adminWhatsappSubscriptionUrl = `https://wa.me/201016605189?text=${encodeUR
             )}
           </section>
         );
-        // ================
-        // ================
-        // ================
-        // ================
-        // ================
-        // ================
-        // ================
-        // ================
-        // ================
-        // ================
       })()}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
+      {/* ============ */}
     </div>
   );
 }
