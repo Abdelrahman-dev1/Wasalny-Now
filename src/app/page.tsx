@@ -36,7 +36,7 @@ export default function HomePage() {
             <span className='block mt-0.5 sm:mt-1 text-lg sm:text-2xl md:text-3xl font-bold text-slate-200'>
               توصل بسرعة وأمان مع
             </span>
-            <span className='block mt-1 sm:mt-1.5 mr-2 sm:mr-7 md:mr-11 text-3xl sm:text-4xl md:text-5xl font-black leading-[1.25] bg-gradient-to-r from-purple-400 via-blue-400 to-emerald-400 bg-clip-text text-transparent [-webkit-text-fill-color:transparent] [font-variant-ligatures:none]'>
+            <span className='inline-block mt-1 sm:mt-1.5 mr-2 sm:mr-7 md:mr-11 py-1.5 text-3xl sm:text-4xl md:text-5xl font-black leading-[1.45] bg-gradient-to-r from-purple-400 via-blue-400 to-emerald-400 bg-clip-text text-transparent [-webkit-box-decoration-break:clone] [box-decoration-break:clone]'>
               وصلني - ناو
             </span>
           </h1>
