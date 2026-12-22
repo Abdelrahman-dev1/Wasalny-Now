@@ -225,7 +225,7 @@ export function HomeActionButtons() {
         className='group flex w-full items-center justify-center gap-1 rounded-lg border border-sky-400/30 bg-sky-500/15 px-2.5 py-1.5 text-[11px] font-bold text-sky-100 transition-all hover:border-sky-300/50 hover:bg-sky-500/25 active:scale-95 sm:gap-2 sm:rounded-2xl sm:px-5 sm:py-3.5 sm:text-base'
       >
         <CircleUserRound className='h-3 w-3 shrink-0 text-sky-300 transition-transform duration-300 group-hover:scale-110 sm:h-5 sm:w-5' />
-        <span className='truncate'>البروفايل</span>
+        <span className='truncate'>ملفك الشخصي</span>
       </Link>
     </div>
   );

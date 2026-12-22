@@ -87,7 +87,21 @@ const DEFAULT_SETTINGS: ReminderSettings = {
   audit_alerts_enabled: true,
   audit_large_payment_egp: 500,
 };
-
+// ========
+// ========
+// ========
+// ========
+// ========
+function formatHour12Cairo(hour24: number): string {
+  const h = ((Number(hour24) % 24) + 24) % 24;
+  const period = h >= 12 ? 'م' : 'ص';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:00 ${period}`;
+}
+// ========
+// ========
+// ========
+// ========
 export default function DriverTgReminderTab({
   driverId,
   driverName,
@@ -388,8 +402,17 @@ export default function DriverTgReminderTab({
               className='w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/15 text-white'
             />
           </label>
+          {/* ==== */}
+          {/* ==== */}
+          {/* ==== */}
+          {/* ==== */}
+          {/* ==== */}
+          {/* ==== */}
           <label className='space-y-1'>
-            <span className='text-slate-400'>ساعة الإرسال (القاهرة)</span>
+            <span className='text-slate-400'>
+              ساعة الإرسال_
+              {formatHour12Cairo(settings.send_hour_local)}
+            </span>
             <input
               type='number'
               min={0}
@@ -404,6 +427,13 @@ export default function DriverTgReminderTab({
               className='w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/15 text-white'
             />
           </label>
+          {/* ==== */}
+          {/* ==== */}
+          {/* ==== */}
+          {/* ==== */}
+          {/* ==== */}
+          {/* ==== */}
+          {/* ==== */}
           <label className='space-y-1'>
             <span className='text-slate-400'>مهلة الإيقاف (أيام)</span>
             <input
@@ -603,35 +633,73 @@ export default function DriverTgReminderTab({
 
       {/* سجل الإشعارات */}
       <div className='p-3.5 rounded-xl bg-white/5 border border-white/10 space-y-2'>
-        <h3 className='font-extrabold text-white'>آخر سجل إشعارات</h3>
+        <div className='flex items-baseline gap-2'>
+          <h3 className='font-extrabold text-white'>آخر سجل إشعارات</h3>
+          <span className='text-[11px] font-medium text-slate-400'>
+            (يعرض آخر 12)
+          </span>
+        </div>{' '}
         {logs.length === 0 ? (
           <p className='text-slate-400'>لا توجد إشعارات مسجلة بعد.</p>
         ) : (
-          <div className='space-y-1.5 max-h-48 overflow-y-auto'>
+          // =======
+          // =======
+          // =======
+          // =======
+          // =======
+          // =======
+          // =======
+          // =======
+          <div className='space-y-1.5 max-h-64 overflow-y-auto pr-0.5'>
             {logs.slice(0, 12).map((log) => (
               <div
                 key={log.id}
-                className='px-2.5 py-1.5 rounded-lg bg-slate-950/60 flex items-center justify-between gap-2 text-[11px]'
+                className='px-2.5 py-2 rounded-lg bg-slate-950/60 border border-slate-800/70 space-y-1'
               >
-                <div className='flex items-center gap-1.5 min-w-0'>
-                  {log.status === 'sent' ? (
-                    <CheckCircle2 className='w-3.5 h-3.5 text-emerald-400 shrink-0' />
-                  ) : (
-                    <XCircle className='w-3.5 h-3.5 text-rose-400 shrink-0' />
-                  )}
-                  <span className='font-bold text-slate-200'>
-                    {log.event_type}
-                  </span>
-                  <span className='text-slate-400 truncate'>
-                    {log.payload_preview || log.chat_id}
+                {/* السطر الأول: الحالة + النوع + التاريخ */}
+                <div className='flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px]'>
+                  <div className='flex items-center gap-1.5 min-w-0'>
+                    {log.status === 'sent' ? (
+                      <CheckCircle2 className='w-3.5 h-3.5 text-emerald-400 shrink-0' />
+                    ) : (
+                      <XCircle className='w-3.5 h-3.5 text-rose-400 shrink-0' />
+                    )}
+                    <span className='font-bold text-slate-200'>
+                      {log.event_type}
+                    </span>
+                  </div>
+
+                  <span className='inline-flex items-center gap-1 text-slate-400'>
+                    <span aria-hidden='true'>🗓</span>
+                    <span>
+                      {new Date(log.created_at).toLocaleString('ar-EG', {
+                        timeZone: 'Africa/Cairo',
+                        weekday: 'short',
+                        day: 'numeric',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
                   </span>
                 </div>
-                <span className='text-slate-500 shrink-0'>
-                  {new Date(log.created_at).toLocaleDateString('ar-EG')}
-                </span>
+
+                {/* السطر الثاني: تفاصيل الرسالة / Chat ID بدون قص */}
+                <p className='text-[10px] leading-relaxed text-slate-400 break-words pr-5'>
+                  {log.payload_preview || log.chat_id}
+                </p>
               </div>
             ))}
           </div>
+          // =========
+          // =========
+          // =========
+          // =========
+          // =========
+          // =========
+          // =========
+          // =========
+          // =========
         )}
       </div>
     </div>

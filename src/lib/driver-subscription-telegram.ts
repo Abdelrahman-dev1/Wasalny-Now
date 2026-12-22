@@ -293,19 +293,39 @@ export async function sendDriverSubAuditAlert(params: {
       .maybeSingle();
 
     if (!settings?.enabled || !settings?.audit_alerts_enabled) return;
-
+// ===
+// ===
+// ===
+// ===
+// ===
+// ===
     const { data: recipients } = await supabase
       .from("driver_tg_recipients")
       .select("*")
       .eq("is_active", true);
 
+    const appBaseUrl = (
+      process.env.NEXT_PUBLIC_APP_URL ||
+      process.env.APP_URL ||
+      "https://wasalny-now.vercel.app"
+    ).replace(/\/$/, "");
+
+    const timeStr = new Date().toLocaleString("ar-EG", {
+      timeZone: "Africa/Cairo",
+      dateStyle: "short",
+      timeStyle: "short",
+    });
+
     const text =
       `🛡️ <b>تنبيه إداري — اشتراكات السائقين</b>\n` +
-      `• الإجراء: <b>${params.actionLabel}</b>\n` +
-      `• السائق: <b>${params.driverName}</b>\n` +
-      `• بواسطة: ${params.actorName || "أدمن"}\n` +
-      `• التفاصيل: ${params.details}`;
-
+      `━━━━━━━━━━━━━━\n` +
+      `⚙️ الإجراء: <b>${params.actionLabel}</b>\n` +
+      `👤 السائق: <b>${params.driverName}</b>\n` +
+      `👮 بواسطة: <b>${params.actorName || "أدمن"}</b>\n` +
+      `🕒 الوقت: ${timeStr}\n` +
+      `━━━━━━━━━━━━━━\n` +
+      `📝 التفاصيل:\n${params.details}\n\n` +
+      `🔗 <a href="${appBaseUrl}/admin">فتح لوحة الأدمن للمراجعة</a>`;
     const stamp = new Date().toISOString().slice(0, 16);
     for (const rec of (recipients ?? []) as DriverTgRecipient[]) {
       if (!recipientAllowsEvent(rec, "audit_alert")) continue;
@@ -323,7 +343,16 @@ export async function sendDriverSubAuditAlert(params: {
     console.error("sendDriverSubAuditAlert error:", err);
   }
 }
-
+// ===
+// ===
+// ===
+// ===
+// ===
+// ===
+// ===
+// ===
+// ===
+// ===
 export async function runDriverSubscriptionRemindersCron(options?: {
   dryRun?: boolean;
   force?: boolean;
@@ -434,10 +463,27 @@ export async function runDriverSubscriptionRemindersCron(options?: {
   }
 
   const previews: Array<{ driverId: string; eventType: DriverTgEventType; message: string }> = [];
-  const digestItems: Array<{ driver: DriverCandidateRow; label: string; daysLeft: number }> = [];
+
+
+  const digestItems: Array<{
+    driver: DriverCandidateRow;
+    driverName: string;
+    villageName: string;
+    phone: string;
+    eventType: DriverTgEventType;
+    fee: number;
+    paid: number;
+    remaining: number;
+    expiresAtStr: string;
+    adminNote: string;
+    daysLeft: number;
+    daysOverdue: number;
+  }> = [];
   let sentCount = 0;
   let skippedCount = 0;
   let failedCount = 0;
+
+
 
   for (const raw of (driversData ?? []) as DriverCandidateRow[]) {
     if (raw.tg_reminder_muted && !options?.dryRun) continue;
@@ -495,6 +541,22 @@ export async function runDriverSubscriptionRemindersCron(options?: {
 
     if (!eventType && !options?.dryRun) continue;
     const activeEvent: DriverTgEventType = eventType ?? "pre_expiry";
+// ================
+// ================
+// ================
+// ================
+// ================
+    const appBaseUrl = (
+      process.env.NEXT_PUBLIC_APP_URL ||
+      process.env.APP_URL ||
+      "https://wasalny-now.vercel.app"
+    ).replace(/\/$/, "");
+
+    const cleanPhone = (phone || "").replace(/[^\d+]/g, "");
+    const waPhone = cleanPhone.startsWith("0") ? `2${cleanPhone}` : cleanPhone;
+    const phoneLine = phone
+      ? `📞 الهاتف: <a href="tel:${cleanPhone}">${phone}</a> | <a href="https://wa.me/${waPhone}">واتساب</a>`
+      : `📞 الهاتف: —`;
 
     const statusBadge =
       activeEvent === "auto_deactivated"
@@ -507,14 +569,29 @@ export async function runDriverSubscriptionRemindersCron(options?: {
               ? `💳 <b>قرب الانتهاء + سداد جزئي (متبقي ${remaining} ج.م)</b>`
               : `🔔 <b>قرب انتهاء الاشتراك (متبقي ${daysLeft} يوم)</b>`;
 
+    const timeNote =
+      daysOverdue > 0
+        ? `متأخر منذ ${daysOverdue} يوم`
+        : daysLeft === 0
+          ? "ينتهي اليوم"
+          : `متبقي ${daysLeft} يوم`;
+
+    const expiresAtStr = expiresAt.toLocaleDateString("ar-EG");
+
     const message =
       `${statusBadge}\n` +
-      `• السائق: <b>${driverName}</b>\n` +
-      `• القرية: ${villageName}\n` +
-      `• الهاتف: ${phone || "—"}\n` +
-      `• قيمة الاشتراك: ${fee} ج.م | المدفوع: ${paid} ج.م | المتبقي: <b>${remaining} ج.م</b>\n` +
-      `• تاريخ الانتهاء: ${expiresAt.toLocaleDateString("ar-EG")}` +
-      (raw.admin_note ? `\n• ملاحظة: ${raw.admin_note}` : "");
+      `━━━━━━━━━━━━━━\n` +
+      `👤 السائق: <b>${driverName}</b>\n` +
+      `📍 القرية: ${villageName}\n` +
+      `⏱ الحالة الزمنية: <b>${timeNote}</b>\n` +
+      `${phoneLine}\n` +
+      `━━━━━━━━━━━━━━\n` +
+      `💰 قيمة الاشتراك: <b>${fee} ج.م</b>\n` +
+      `💵 المدفوع: <b>${paid} ج.م</b>\n` +
+      `🧾 المتبقي: <b>${remaining} ج.م</b>\n` +
+      `📅 تاريخ الانتهاء: <b>${expiresAtStr}</b>` +
+      (raw.admin_note ? `\n📝 ملاحظة: ${raw.admin_note}` : "") +
+      `\n\n🔗 <a href="${appBaseUrl}/admin">فتح لوحة الأدمن للمراجعة</a>`;
 
     if (options?.dryRun) {
       previews.push({ driverId: raw.id, eventType: activeEvent, message });
@@ -523,11 +600,20 @@ export async function runDriverSubscriptionRemindersCron(options?: {
 
     digestItems.push({
       driver: raw,
-      label: `${driverName} (${villageName}) — ${activeEvent}`,
+      driverName,
+      villageName,
+      phone,
+      eventType: activeEvent,
+      fee,
+      paid,
+      remaining,
+      expiresAtStr,
+      adminNote: raw.admin_note || "",
       daysLeft,
+      daysOverdue,
     });
-
-    if (!settings.daily_digest) {
+// ===
+    // if (!settings.daily_digest) {
       const keyboard = buildDriverInlineKeyboard(raw.id, phone, driverName);
       const cycleKey = `${cairo.dateKey}:${raw.subscription_expires_at}`;
       for (const rec of recipients) {
@@ -545,16 +631,72 @@ export async function runDriverSubscriptionRemindersCron(options?: {
         else if (res.ok) sentCount++;
         else failedCount++;
       }
-    }
+    // }
   }
-
+// ===
+// ===
+// ===
+// ===
+// ===
+// ===
+// ===
+// ===
+// ===
+// ===
   // الملخص اليومي (Daily Digest)
   if (!options?.dryRun && settings.daily_digest && digestItems.length > 0) {
-    const lines = digestItems.slice(0, 25).map((item, idx) => `${idx + 1}. ${item.label}`);
+    const appBaseUrl = (
+      process.env.NEXT_PUBLIC_APP_URL ||
+      process.env.APP_URL ||
+      "https://wasalny-now.vercel.app"
+    ).replace(/\/$/, "");
+
+    const eventLabels: Partial<Record<DriverTgEventType, string>> = {
+      pre_expiry: "🔔 قرب الانتهاء",
+      partial_due: "💳 سداد جزئي (متبقي فلوس)",
+      on_expiry: "⏰ ينتهي اليوم",
+      post_expiry: "⚠️ اشتراك منتهي",
+      auto_deactivated: "🛑 تم الإيقاف التلقائي",
+    };
+
+    const totalRemaining = digestItems.reduce((sum, item) => sum + item.remaining, 0);
+
+    const blocks = digestItems.slice(0, 20).map((item, idx) => {
+      const statusText = eventLabels[item.eventType] || item.eventType;
+      const timeText =
+        item.daysOverdue > 0
+          ? `متأخر منذ ${item.daysOverdue} يوم`
+          : item.daysLeft === 0
+            ? "ينتهي اليوم"
+            : `متبقي ${item.daysLeft} يوم`;
+      const cleanPhone = item.phone.replace(/[^\d+]/g, "");
+      const waPhone = cleanPhone.startsWith("0") ? `2${cleanPhone}` : cleanPhone;
+      const phoneLine = item.phone
+        ? `📞 الهاتف: <a href="tel:${cleanPhone}">${item.phone}</a> | <a href="https://wa.me/${waPhone}">واتساب</a>`
+        : `📞 الهاتف: —`;
+
+      return (
+        `<b>${idx + 1}) ${item.driverName}</b>\n` +
+        `📍 القرية: ${item.villageName}\n` +
+        `📌 الحالة: ${statusText} (${timeText})\n` +
+        `${phoneLine}\n` +
+        `💰 الاشتراك: ${item.fee} ج.م | المدفوع: ${item.paid} ج.م | المتبقي: <b>${item.remaining} ج.م</b>\n` +
+        `📅 الانتهاء: ${item.expiresAtStr}` +
+        (item.adminNote ? `\n📝 ملاحظة: ${item.adminNote}` : "")
+      );
+    });
+
+    const moreCount = digestItems.length > 20 ? `\n\n➕ يوجد ${digestItems.length - 20} حالات أخرى في لوحة الأدمن.` : "";
+
     const digestText =
-      `📋 <b>ملخص اشتراكات السائقين اليومي (${cairo.dateKey})</b>\n` +
-      `إجمالي الحالات المستحقة: <b>${digestItems.length}</b>\n\n` +
-      lines.join("\n");
+      `📋 <b>ملخص اشتراكات السائقين اليومي</b>\n` +
+      `🗓 التاريخ: <b>${cairo.dateKey}</b>\n` +
+      `👥 إجمالي الحالات: <b>${digestItems.length}</b>\n` +
+      `💵 إجمالي المتبقي: <b>${totalRemaining} ج.م</b>\n` +
+      `━━━━━━━━━━━━━━\n\n` +
+      blocks.join("\n\n━━━━━━━━━━━━━━\n\n") +
+      moreCount +
+      `\n\n🔗 <a href="${appBaseUrl}/admin">فتح لوحة الأدمن للمراجعة</a>`;
 
     for (const rec of recipients) {
       if (!recipientAllowsEvent(rec, "daily_digest")) continue;
@@ -571,23 +713,48 @@ export async function runDriverSubscriptionRemindersCron(options?: {
       else failedCount++;
     }
   }
-
+// =
+// =
+// =
+// =
+// =
+// =
   // التقرير الأسبوعي (Weekly Digest)
   if (
     !options?.dryRun &&
     settings.weekly_digest &&
     cairo.dayOfWeek === settings.weekly_digest_day
   ) {
-    const totalFee = (driversData ?? []).reduce((s, d) => s + Number(d.subscription_fee || 0), 0);
+    const appBaseUrl = (
+      process.env.NEXT_PUBLIC_APP_URL ||
+      process.env.APP_URL ||
+      "https://wasalny-now.vercel.app"
+    ).replace(/\/$/, "");
+
+    const allDrivers = (driversData ?? []) as DriverCandidateRow[];
+    const totalDrivers = allDrivers.length;
+    const inactiveCount = allDrivers.filter((d) => !d.subscription_active).length;
+    const activeCount = totalDrivers - inactiveCount;
+
+    const totalFee = allDrivers.reduce((s, d) => s + Number(d.subscription_fee || 0), 0);
     const totalPaid = Array.from(paidByDriver.values()).reduce((s, v) => s + v, 0);
-    const inactiveCount = (driversData ?? []).filter((d) => !d.subscription_active).length;
+    const totalRemaining = Math.max(0, totalFee - totalPaid);
+    const collectionRate = totalFee > 0 ? Math.round((totalPaid / totalFee) * 100) : 0;
 
     const weeklyText =
       `📊 <b>التقرير الأسبوعي لاشتراكات السائقين</b>\n` +
-      `• إجمالي السائقين المعتمدين: <b>${(driversData ?? []).length}</b>\n` +
-      `• غير النشطين حاليًا: <b>${inactiveCount}</b>\n` +
-      `• إجمالي قيمة الاشتراكات: ${totalFee} ج.م\n` +
-      `• إجمالي المحصّل: ${totalPaid} ج.م`;
+      `🗓 التاريخ: <b>${cairo.dateKey}</b>\n` +
+      `━━━━━━━━━━━━━━\n` +
+      `👥 إجمالي السائقين المعتمدين: <b>${totalDrivers}</b>\n` +
+      `✅ النشطون حاليًا: <b>${activeCount}</b>\n` +
+      `⛔ غير النشطين: <b>${inactiveCount}</b>\n` +
+      `⚠️ حالات مستحقة للمراجعة اليوم: <b>${digestItems.length}</b>\n` +
+      `━━━━━━━━━━━━━━\n` +
+      `💰 إجمالي قيمة الاشتراكات: <b>${totalFee} ج.م</b>\n` +
+      `💵 إجمالي المحصّل: <b>${totalPaid} ج.م</b>\n` +
+      `🧾 إجمالي المتبقي: <b>${totalRemaining} ج.م</b>\n` +
+      `📈 نسبة التحصيل: <b>${collectionRate}%</b>\n\n` +
+      `🔗 <a href="${appBaseUrl}/admin">فتح لوحة الأدمن للمراجعة</a>`;
 
     for (const rec of recipients) {
       if (!recipientAllowsEvent(rec, "weekly_digest")) continue;
@@ -614,4 +781,15 @@ export async function runDriverSubscriptionRemindersCron(options?: {
     failedCount,
     previews,
   };
+  // ====
+  // ====
+  // ====
+  // ====
+  // ====
+  // ====
+  // ====
+  // ====
+  // ====
+  // ====
+  // ====
 }

@@ -207,17 +207,21 @@ export async function notifyCustomerRideAccepted(
       : "";
 
   const lines: string[] = [
-    "🚖 <b>تم قبول طلبك بنجاح على Wasalny-Now!</b>",
-    "━━━━━━━━━━━━━━━━━━━━",
+    "🚖 <b>تم قبول طلبك بنجاح</b> · <i>Wasalny-Now</i>",
+    "┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄",
     `🆔 <b>كود الرحلة:</b> <code>${escapeHtml(codeClean)}</code>`,
-    ...(rideTypeLabel ? [`📦 <b>نوع الطلب:</b> ${escapeHtml(rideTypeLabel)}`] : []),
+    ...(rideTypeLabel
+      ? [`📦 <b>نوع الطلب:</b> ${escapeHtml(rideTypeLabel)}`]
+      : []),
     ...(priceLabel
-      ? [`💰 <b>السعر المتفق عليه:</b> <b>${escapeHtml(priceLabel)}</b>`]
+      ? [`💵 <b>السعر المتفق عليه:</b> <b>${escapeHtml(priceLabel)}</b>`]
       : []),
     "",
-    "📍 <b>تفاصيل المسار</b>",
-    `🟢 <b>من:</b> ${escapeHtml(pickupClean)}`,
-    `🔴 <b>إلى:</b> ${escapeHtml(dropoffClean)}`,
+    "🗺️ <b>تفاصيل المسار</b>",
+    `  ├ 🟢 <b>من:</b> ${escapeHtml(pickupClean)}`,
+    `  └ 🔴 <b>إلى:</b> ${escapeHtml(dropoffClean)}`,
+    "┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄",
+    "⏳ <i>الكابتن في طريقه إليك الآن، تابع الحالة لحظة بلحظة.</i>",
   ];
 
   if (rideRow.scheduled_for) {
@@ -425,16 +429,16 @@ export async function notifyCustomerRideReminder(
   });
 
   const lines: string[] = [
-    "⏰ <b>تذكير بموعد رحلتك المجدولة على Wasalny-Now</b>",
-    "━━━━━━━━━━━━━━━━━━━━",
-    `🗓️ <b>الموعد:</b> ${escapeHtml(formattedTime)}`,
+    "⏰ <b>تذكير بموعد رحلتك المجدولة</b> · <i>Wasalny-Now</i>",
+    "┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄",
+    `🗓️ <b>الموعد:</b> <b>${escapeHtml(formattedTime)}</b>`,
     `🆔 <b>كود الرحلة:</b> <code>${escapeHtml(codeClean)}</code>`,
     "",
-    "📍 <b>تفاصيل المسار</b>",
-    `🟢 <b>من:</b> ${escapeHtml(pickupClean)}`,
-    `🔴 <b>إلى:</b> ${escapeHtml(dropoffClean)}`,
-    "",
-    `🔗 <a href="${escapeHtml(orderUrl)}">فتح صفحة متابعة الرحلة الآن</a>`,
+    "🗺️ <b>تفاصيل المسار</b>",
+    `  ├ 🟢 <b>من:</b> ${escapeHtml(pickupClean)}`,
+    `  └ 🔴 <b>إلى:</b> ${escapeHtml(dropoffClean)}`,
+    "┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄",
+    `🚀 <a href="${escapeHtml(orderUrl)}">فتح صفحة متابعة الرحلة الآن</a>`,
     // `<code>${escapeHtml(orderUrl)}</code>`,
   ];
 

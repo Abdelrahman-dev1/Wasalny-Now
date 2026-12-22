@@ -163,14 +163,20 @@ export async function POST(request: Request) {
         skipped: "Village telegram_chat_id not configured or invalid",
       });
     }
-
+// =======
+// =======
+// =======
+// =======
+// =======
+// =======
+// =======
     const safeBaseUrl = resolvePublicBaseUrl(request);
     const rideUrl = `${safeBaseUrl}/orders/${ride.id}`;
 
     const isScheduled = Boolean(ride.scheduled_for);
     const headerTitle = isScheduled
-      ? `📅 <b>حجز مسبق جديد — قرية ${escapeHtml(villageName)}</b>`
-      : `🚕 <b>طلب فوري جديد — قرية ${escapeHtml(villageName)}</b>`;
+      ? `📅 <b>حجز مسبق جديد</b> · <i>قرية ${escapeHtml(villageName)}</i>`
+      : `🚕 <b>طلب فوري جديد</b> · <i>قرية ${escapeHtml(villageName)}</i>`;
 
     const typeLabel =
       ride.ride_type === "home_orders"
@@ -182,31 +188,37 @@ export async function POST(request: Request) {
     const waitMins =
       Number(ride.wait_minutes) || (ride.round_trip_wait10 ? 10 : 0);
     const tripModeText = ride.round_trip_wait10
-      ? `🔄 ذهاب وعودة${waitMins > 0 ? ` (انتظار ${waitMins} دقيقة)` : ""}`
+      ? `🔄 ذهاب وعودة${waitMins > 0 ? ` <i>(انتظار ${waitMins} د)</i>` : ""}`
       : "➡️ اتجاه واحد";
-
+// ============
+// ============
+// ============
     const { cleanPickup, mapUrl } = extractPickupTextAndMap(
       ride.pickup_address || "",
     );
 
     const lines: string[] = [
       headerTitle,
-      `🔖 الكود: <code>${escapeHtml(ride.tracking_code)}</code>`,
-      `📋 النوع: ${typeLabel} | ${tripModeText}`,
+      "┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄",
+      `🆔 <b>الكود:</b> <code>${escapeHtml(ride.tracking_code)}</code>`,
+      `📋 <b>النوع:</b> ${typeLabel} · ${tripModeText}`,
     ];
 
     if (ride.scheduled_for) {
       lines.push(
-        `⏰ <b>موعد التحرك:</b> ${escapeHtml(formatScheduledEgyptTime(ride.scheduled_for))}`,
+        `⏰ <b>موعد التحرك:</b> <b>${escapeHtml(formatScheduledEgyptTime(ride.scheduled_for))}</b>`,
       );
     }
 
-    lines.push(`🟢 <b>من:</b> ${escapeHtml(cleanPickup)}`);
-    if (mapUrl) {
-      lines.push(`📍 <b>رابط موقع الانطلاق:</b> ${escapeHtml(mapUrl)}`);
-    }
-
-    lines.push(`🏁 <b>إلى:</b> ${escapeHtml(ride.dropoff_address || "")}`);
+    lines.push(
+      "",
+      "🗺️ <b>تفاصيل المسار</b>",
+      `  ├ 🟢 <b>من:</b> ${escapeHtml(cleanPickup)}`,
+      ...(mapUrl
+        ? [`  │   └ <a href="${escapeHtml(mapUrl)}">📍 فتح موقع الانطلاق على الخريطة</a>`]
+        : []),
+      `  └ 🏁 <b>إلى:</b> ${escapeHtml(ride.dropoff_address || "")}`,
+    );
 
     const cleanOrderDetails = String(ride.home_order_details || "").trim();
     if (
@@ -217,10 +229,15 @@ export async function POST(request: Request) {
         ride.ride_type === "home_orders"
           ? "🛒 <b>تفاصيل طلبات البيت:</b>"
           : "📦 <b>تفاصيل الأمانة:</b>";
-      lines.push(`${detailsHeading}\n${escapeHtml(cleanOrderDetails)}`);
+      lines.push(
+        "",
+        detailsHeading,
+        `<blockquote>${escapeHtml(cleanOrderDetails)}</blockquote>`,
+      );
     }
 
     lines.push(
+      "┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄",
       `💰 <b>السعر المقترح:</b> <b>${ride.offered_price_egp} جنيه</b>`,
     );
 
@@ -255,7 +272,14 @@ export async function POST(request: Request) {
         { text: "📍 فتح موقع العميل على الخريطة", url: mapUrl },
       ]);
     }
-
+// ===========
+// ===========
+// ===========
+// ===========
+// ===========
+// ===========
+// ===========
+// ===========
     const sendPayload = (targetChatId: string) =>
       fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
         method: "POST",

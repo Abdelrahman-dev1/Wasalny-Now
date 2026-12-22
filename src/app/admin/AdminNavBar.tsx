@@ -46,41 +46,42 @@ export default function AdminNavBar({ profile }: AdminNavBarProps) {
       {/* ============= */}
       {/* ============= */}
       {/* ============= */}
-      {/* ============= */}
-
       {/* شريط بيانات الأدمن: الشارة + الاسم + الهاتف + الجيميل بتنسيق مرتب */}
-      <div className='grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center justify-between gap-1.5 sm:gap-2.5 pb-1.5 sm:pb-2.5 border-b border-white/10'>
-        <span className='px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl bg-gradient-to-r from-emerald-500/20 via-teal-500/20 to-sky-500/20 border border-emerald-400/35 text-emerald-200 text-[9px] sm:text-[11px] font-extrabold tracking-wide inline-flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 min-w-0 truncate'>
-          <ShieldCheck className='w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-300 shrink-0' />
-          <span className='truncate'>ADMIN CONTROL</span>
-        </span>
-
-        <span className='px-1.5 py-0.5 sm:px-0 sm:py-0 rounded-lg sm:rounded-none bg-slate-900/50 sm:bg-transparent border border-white/5 sm:border-0 text-[10px] sm:text-sm font-black text-white truncate'>
-          {profile.fullName}
-        </span>
-
-        {profile.phone ? (
-          <span
-            dir='ltr'
-            className='px-1.5 py-0.5 sm:px-2 rounded-md sm:rounded-lg bg-slate-900/80 border border-white/10 text-[9px] sm:text-[11px] font-semibold text-emerald-300 inline-flex items-center justify-center sm:justify-start gap-0.5 sm:gap-1 min-w-0 truncate'
-          >
-            <Phone className='w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-400 shrink-0' />
-            <span className='truncate'>{profile.phone}</span>
+      <div className='flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-1 sm:gap-2 pb-1.5 sm:pb-2 border-b border-white/10'>
+        <div className='flex items-center gap-1.5 min-w-0'>
+          <span className='px-1.5 py-0.5 sm:px-2 rounded-md bg-gradient-to-r from-emerald-500/20 via-teal-500/20 to-sky-500/20 border border-emerald-400/35 text-emerald-200 text-[8px] sm:text-[10px] font-extrabold tracking-wide inline-flex items-center gap-1 shrink-0'>
+            <ShieldCheck className='w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-300 shrink-0' />
+            <span>ADMIN</span>
           </span>
-        ) : null}
 
-        {profile.email ? (
-          <div
-            dir='ltr'
-            className='px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl bg-slate-950/75 border border-white/10 text-[9px] sm:text-[11px] font-medium text-sky-200 inline-flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 min-w-0 sm:max-w-xs truncate'
-            title={profile.email}
-          >
-            <Mail className='w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-sky-400 shrink-0' />
-            <span className='truncate'>{profile.email}</span>
-          </div>
-        ) : null}
+          <span className='text-[9px] sm:text-xs font-extrabold text-white truncate'>
+            {profile.fullName}
+          </span>
+        </div>
+
+        <div className='flex items-center gap-1 sm:gap-1.5 min-w-0 flex-wrap'>
+          {profile.phone ? (
+            <span
+              dir='ltr'
+              className='px-1.5 py-0.5 rounded-md bg-slate-900/80 border border-white/10 text-[8px] sm:text-[10px] font-semibold text-emerald-300 inline-flex items-center gap-0.5 shrink-0'
+            >
+              <Phone className='w-2.5 h-2.5 text-emerald-400 shrink-0' />
+              <span>{profile.phone}</span>
+            </span>
+          ) : null}
+
+          {profile.email ? (
+            <div
+              dir='ltr'
+              className='px-1.5 py-0.5 rounded-md bg-slate-950/75 border border-white/10 text-[8px] sm:text-[10px] font-medium text-sky-200 inline-flex items-center gap-1 min-w-0 max-w-[180px] sm:max-w-xs truncate'
+              title={profile.email}
+            >
+              <Mail className='w-2.5 h-2.5 text-sky-400 shrink-0' />
+              <span className='truncate'>{profile.email}</span>
+            </div>
+          ) : null}
+        </div>
       </div>
-      {/* ============= */}
 
       {/* ============= */}
       {/* ============= */}
