@@ -11,6 +11,7 @@ import {
   Lock,
   AlertCircle,
   Megaphone,
+  CircleUserRound,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 
@@ -181,30 +182,61 @@ export function HomeActionButtons() {
   }
 
   // الوضع الطبيعي للعميل غير المحظور
+  // ==========
+  // ==========
+  // ==========
+  // ==========
+  // ==========
+  // ==========
   return (
-    <div className='flex flex-wrap items-center gap-2.5 sm:gap-3.5 pt-2'>
+    <div className='grid w-[72%] grid-cols-2 gap-1.5 pt-2 sm:w-fit sm:gap-3.5'>
+      {/* === */}
+      {/* === */}
+      {/* === */}
+      {/* === */}
       <Link
         href='/order/new'
-        className='group px-4 py-2.5 sm:px-6 sm:py-3.5 rounded-2xl text-sm sm:text-base font-bold text-white bg-gradient-to-r from-purple-600 via-blue-600 to-emerald-600 hover:opacity-95 transition-all active:scale-95 flex items-center gap-2'
+        className='group flex w-full items-center justify-center gap-1 rounded-lg border border-blue-300/35 bg-[#2563eb] px-2.5 py-1.5 text-[11px] font-bold text-white shadow-sm shadow-black/25 transition-all hover:bg-[#1d4ed8] active:scale-95 sm:gap-2 sm:rounded-2xl sm:px-6 sm:py-3.5 sm:text-base'
       >
-        <ArrowRight className='w-4 h-4 sm:w-5 sm:h-5 transition-transform duration-300 group-hover:translate-x-1.5 animate-[pulse_1s_ease-in-out_infinite]' />
-        <span>اطلب الآن</span>
+        <ArrowRight className='h-3 w-3 shrink-0 transition-transform duration-300 group-hover:translate-x-1 sm:h-5 sm:w-5' />
+        <span className='truncate'>اطلب الآن</span>
       </Link>
 
       <Link
         href='/driver'
-        className='px-4 py-2.5 sm:px-5 sm:py-3.5 rounded-2xl text-sm sm:text-base font-bold text-slate-100 bg-white/10 hover:bg-white/15 border border-white/15 transition-all active:scale-95'
+        className='flex w-full items-center justify-center rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-[11px] font-bold text-slate-100 transition-all hover:bg-white/15 active:scale-95 sm:rounded-2xl sm:px-5 sm:py-3.5 sm:text-base'
       >
-        بوابة السائق
+        <span className='truncate'>بوابة السائق</span>
+      </Link>
+      {/* === */}
+      {/* === */}
+      {/* === */}
+      {/* === */}
+      <Link
+        href='/ads'
+        className='group flex w-full items-center justify-center gap-1 rounded-lg border border-amber-400/35 bg-amber-500/15 px-2.5 py-1.5 text-[11px] font-bold text-amber-100 shadow-sm shadow-black/20 transition-all hover:border-amber-300/60 hover:bg-amber-500/25 active:scale-95 sm:gap-2 sm:rounded-2xl sm:px-5 sm:py-3.5 sm:text-base'
+      >
+        <Megaphone className='h-3 w-3 shrink-0 text-amber-300 transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-110 sm:h-5 sm:w-5' />
+        <span className='truncate'>الإعلانات والعروض</span>
       </Link>
 
       <Link
-        href='/ads'
-        className='group px-4 py-2.5 sm:px-5 sm:py-3.5 rounded-2xl text-sm sm:text-base font-bold text-amber-100 bg-gradient-to-r from-amber-500/20 via-emerald-500/15 to-sky-500/20 hover:from-amber-500/30 hover:via-emerald-500/25 hover:to-sky-500/30 border border-amber-400/35 hover:border-amber-300/60 shadow-md shadow-amber-950/25 transition-all active:scale-95 flex items-center gap-2'
+        href='/track'
+        className='group flex w-full items-center justify-center gap-1 rounded-lg border border-sky-400/30 bg-sky-500/15 px-2.5 py-1.5 text-[11px] font-bold text-sky-100 transition-all hover:border-sky-300/50 hover:bg-sky-500/25 active:scale-95 sm:gap-2 sm:rounded-2xl sm:px-5 sm:py-3.5 sm:text-base'
       >
-        <Megaphone className='w-4 h-4 sm:w-5 sm:h-5 text-amber-300 shrink-0 transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-110 animate-[pulse_2.2s_ease-in-out_infinite]' />
-        <span>الإعلانات والعروض</span>
+        <CircleUserRound className='h-3 w-3 shrink-0 text-sky-300 transition-transform duration-300 group-hover:scale-110 sm:h-5 sm:w-5' />
+        <span className='truncate'>البروفايل</span>
       </Link>
     </div>
   );
+  // ============
+  // ============
+  // ============
+  // ============
+  // ============
+  // ============
+  // ============
+  // ============
+  // ============
+  // ============
 }

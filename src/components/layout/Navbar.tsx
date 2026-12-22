@@ -14,6 +14,9 @@ import {
   ChevronDown,
   Route,
   Megaphone,
+  LogIn,
+  CircleUserRound,
+  ArrowRightToLine,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { SITE_CONFIG } from '@/app/config/site';
@@ -482,7 +485,11 @@ export default function Navbar() {
                   : 'bg-gradient-to-r from-purple-600/90 to-sky-600/90 hover:from-purple-500 hover:to-sky-500 border-transparent'
               }`}
             >
-              <ShieldCheck className='w-4 h-4 shrink-0' />
+              {/* <ShieldCheck className='w-4 h-4 shrink-0' /> */}
+              <LogIn className='w-4 h-4 shrink-0' />
+              {/* <CircleUserRound className='w-4 h-4 shrink-0' /> */}
+              {/* <UserCheck className='w-4 h-4 shrink-0' /> */}
+              {/* <ArrowRightToLine className='w-4 h-4 shrink-0' /> */}
               <span className='hidden sm:inline'>Login</span>
             </Link>
           )}

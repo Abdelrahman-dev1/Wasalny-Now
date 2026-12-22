@@ -1302,7 +1302,7 @@ export default function DriverPortalPage() {
                 htmlFor='vehicle-plate-input'
                 className='text-xs font-bold text-slate-200'
               >
-                رقم اللوحة / كود المركبة (اختياري)
+                رقم اللوحة / كود المركبة
               </label>
               <input
                 id='vehicle-plate-input'

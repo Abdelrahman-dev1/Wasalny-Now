@@ -122,7 +122,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // 3. فحص رقم الفون الإجباري (مؤقتًا لحد ما نربط واجهة الفون الفعلية)
-  if (!hasValidPhone(profile?.phone) && !isTrackRoute) {
+  if (!profile?.is_banned && !hasValidPhone(profile?.phone)) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = PHONE_FALLBACK_PATH;
     redirectUrl.searchParams.set('phone_required', '1');

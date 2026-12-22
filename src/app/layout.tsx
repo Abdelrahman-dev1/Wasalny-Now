@@ -48,7 +48,7 @@ export default function RootLayout({
         <Suspense fallback={null}>
           <Navbar />
         </Suspense>
-        <main className='flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-8'>
+        <main className='flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-3 pb-6 sm:pt-4 sm:pb-8'>
           <GlobalBanGuard>{children}</GlobalBanGuard>
         </main>
         <Footer />
