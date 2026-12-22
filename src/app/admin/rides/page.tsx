@@ -25,6 +25,7 @@ import {
   RefreshCw,
   Copy,
   Check,
+  Calendar,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 
@@ -274,7 +275,34 @@ function getTypeMeta(rideType: string) {
       };
   }
 }
+// ====
+// ====
+// ====
+// ====
+const formatRideTiming = (value?: string | null) => {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
 
+  return {
+    dateLabel: date.toLocaleDateString('ar-EG-u-nu-latn', {
+      weekday: 'short',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric', // <-- أضفنا السنة هنا
+    }),
+    timeLabel: date.toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    }),
+  };
+};
+// ====
+// ====
+// ====
+// ====
+// ====
 function getStatusMeta(status: string) {
   const s = String(status || '').toLowerCase();
   switch (s) {
@@ -347,6 +375,16 @@ export default function AdminRidesLogPage() {
     { value: '20', label: '20 / صفحة' },
     { value: '50', label: '50 / صفحة' },
   ];
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+
+  // ==============
   // ==============
   // ==============
   // ==============
@@ -1185,6 +1223,11 @@ export default function AdminRidesLogPage() {
             </thead>
 
             <tbody className='divide-y divide-slate-800/80'>
+            {/* ==== */}
+            {/* ==== */}
+            {/* ==== */}
+            {/* ==== */}
+            {/* ==== */}
               {paginatedRides.map((ride) => {
                 const typeMeta = getTypeMeta(ride.ride_type);
                 const TypeIcon = typeMeta.Icon;
@@ -1194,7 +1237,17 @@ export default function AdminRidesLogPage() {
                 const effectivePrice = Number(
                   ride.final_price_egp ?? ride.offered_price_egp ?? 0,
                 );
-
+// ===
+// ===
+// ===
+const createdTiming = formatRideTiming(ride.created_at) ?? {
+  dateLabel: '--',
+  timeLabel: '--:--',
+};
+const scheduledTiming = formatRideTiming(ride.scheduled_for);
+// ===
+// ===
+// ===
                 const cust = extractCustomerInfo(ride.customer);
                 const drv = extractDriverInfo(ride.driver);
 
@@ -1461,27 +1514,85 @@ export default function AdminRidesLogPage() {
                         </div>
                       ) : null}
                     </td>
-
+                    {/* ============== */}
+                    {/* ============== */}
+                    {/* ============== */}
+                    {/* ============== */}
+                    {/* ============== */}
+                    {/* ============== */}
+                    {/* ============== */}
+                    {/* ============== */}
+                    {/* ============== */}
+                    {/* ============== */}
                     {/* 7. التوقيت والحجز المسبق */}
-                    <td className='py-2.5 px-3 space-y-1 text-[10px] text-slate-400 whitespace-nowrap'>
-                      <div>
-                        {new Date(ride.created_at).toLocaleString('ar-EG')}
-                      </div>
-                      {ride.scheduled_for ? (
-                        <div className='px-2 py-0.5 rounded-md bg-blue-500/15 border border-blue-500/30 text-blue-200 font-bold inline-flex items-center gap-1'>
-                          <CalendarClock className='w-3 h-3 text-blue-400' />
-                          <span>
-                            مسبق:{' '}
-                            {new Date(ride.scheduled_for).toLocaleString(
-                              'ar-EG',
-                            )}
+                    <td className='py-2.5 px-3 whitespace-nowrap'>
+                      <div className='flex flex-col items-start gap-1.5'>
+                        {/* توقيت الإنشاء */}
+                        <div className='inline-flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[10px] sm:text-[11px] tabular-nums whitespace-nowrap bg-slate-900/95 border-white/15'>
+                          <span className='inline-flex items-center gap-1 font-bold text-sky-300'>
+                            <Calendar className='w-3 h-3 shrink-0 text-sky-400' />
+                            <span>{createdTiming.dateLabel}</span>
+                          </span>
+
+                          <span
+                            className='h-3 w-px bg-white/15'
+                            aria-hidden='true'
+                          />
+
+                          <span
+                            dir='ltr'
+                            className='inline-flex items-center gap-1 font-extrabold text-emerald-300'
+                          >
+                            <Clock className='w-3 h-3 shrink-0 opacity-85' />
+                            <span>{createdTiming.timeLabel}</span>
                           </span>
                         </div>
-                      ) : null}
+
+                        {/* الحجز المسبق */}
+                        {scheduledTiming && (
+                          <div className='inline-flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[10px] sm:text-[11px] tabular-nums whitespace-nowrap bg-rose-950/35 border-rose-400/35 shadow-sm'>
+                            <span className='inline-flex items-center gap-1 font-bold text-sky-300'>
+                              <CalendarClock className='w-3 h-3 shrink-0 text-sky-400' />
+                              <span>مسبق · {scheduledTiming.dateLabel}</span>
+                            </span>
+
+                            <span
+                              className='h-3 w-px bg-white/15'
+                              aria-hidden='true'
+                            />
+
+                            <span
+                              dir='ltr'
+                              className='inline-flex items-center gap-1 font-extrabold text-rose-200'
+                            >
+                              <Clock className='w-3 h-3 shrink-0 opacity-85' />
+                              <span>{scheduledTiming.timeLabel}</span>
+                            </span>
+                          </div>
+                        )}
+                      </div>
                     </td>
+                    {/* =============== */}
+                    {/* =============== */}
+                    {/* =============== */}
+                    {/* =============== */}
+                    {/* =============== */}
+                    {/* =============== */}
+                    {/* =============== */}
+                    {/* =============== */}
+                    {/* =============== */}
                   </tr>
                 );
               })}
+
+              {/* ==== */}
+              {/* ==== */}
+              {/* ==== */}
+              {/* ==== */}
+              {/* ==== */}
+              {/* ==== */}
+              {/* ==== */}
+              {/* ==== */}
             </tbody>
           </table>
         </div>

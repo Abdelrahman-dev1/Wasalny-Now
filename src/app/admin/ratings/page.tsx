@@ -4,9 +4,11 @@ import { NiceSelect, type NiceSelectOption } from '@/components/NiceSelect';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp,
+  Calendar,
   Car,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Copy,
   Eye,
   EyeOff,
@@ -922,11 +924,62 @@ export default function AdminRatingsPage() {
                     <span className='px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-400/25 text-emerald-200 font-bold'>
                       {r.rideTypeLabel}
                     </span>
+                    {/* ============== */}
+                    {/* ============== */}
+                    {/* ============== */}
+                    {/* ============== */}
+                    {/* ============== */}
+                    {(() => {
+                      const createdDate = new Date(r.created_at);
+                      const isValidDate = !Number.isNaN(createdDate.getTime());
 
-                    <span className='text-[11px] text-slate-400'>
-                      {new Date(r.created_at).toLocaleString('ar-EG')}
-                    </span>
+                      const dateLabel = isValidDate
+                        ? createdDate.toLocaleDateString('ar-EG-u-nu-latn', {
+                            weekday: 'short',
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                          })
+                        : '--';
 
+                      const timeLabel = isValidDate
+                        ? createdDate.toLocaleTimeString('en-US', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            hour12: true,
+                          })
+                        : '--:--';
+
+                      return (
+                        <div className='inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border text-[10px] tabular-nums whitespace-nowrap bg-slate-900/90 border-white/15'>
+                          <span className='inline-flex items-center gap-1 font-bold text-sky-300'>
+                            <Calendar className='w-3 h-3 shrink-0 text-sky-400' />
+                            <span>{dateLabel}</span>
+                          </span>
+
+                          <span
+                            className='h-2.5 w-px bg-white/15'
+                            aria-hidden='true'
+                          />
+
+                          <span
+                            dir='ltr'
+                            className='inline-flex items-center gap-1 font-extrabold text-emerald-300'
+                          >
+                            <Clock className='w-3 h-3 shrink-0 opacity-85' />
+                            <span>{timeLabel}</span>
+                          </span>
+                        </div>
+                      );
+                    })()}
+                    {/* =========== */}
+                    {/* =========== */}
+                    {/* =========== */}
+                    {/* =========== */}
+                    {/* =========== */}
+                    {/* =========== */}
+                    {/* =========== */}
+                    {/* =========== */}
                     {r.is_hidden ? (
                       <span className='px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/35 text-rose-200 font-extrabold'>
                         مخفي عن الجمهور

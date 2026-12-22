@@ -1,14 +1,15 @@
 import { ShieldCheck, PhoneCall, Layers } from 'lucide-react';
 import CollapsibleSection from '@/components/ui/CollapsibleSection';
-import { SITE_CONFIG } from './config/site';
 import CustomerPhonePrompt from '@/components/auth/CustomerPhonePrompt';
 import { HomeActionButtons } from '@/components/home/HomeActionButtons';
 import UnifiedAdBanner from '@/components/ads/UnifiedAdBanner';
-
+import { Suspense } from 'react';
 export default function HomePage() {
   return (
     <div className='space-y-6'>
-      <CustomerPhonePrompt />
+      <Suspense fallback={null}>
+        <CustomerPhonePrompt />
+      </Suspense>
       {/* الواجهة الرئيسية المركزة بدون زحمة */}
       <section className='relative rounded-3xl glass-panel p-6 sm:p-10 overflow-hidden space-y-6'>
         {/* بانر إعلانات ورعاة الصفحة الأساسية */}
@@ -74,7 +75,6 @@ export default function HomePage() {
       {/* ================= */}
       {/* ================= */}
       {/* ================= */}
-
       {/* أقسام قابلة للفتح والطي (قسم للعملاء + قسم للسائقين وأصحاب المحلات) */}
       <div className='space-y-2.5'>
         {/* 1. دليل وضوابط العملاء */}
@@ -131,9 +131,7 @@ export default function HomePage() {
           </ul>
         </CollapsibleSection>
       </div>
-
       {/* ================= */}
-
       {/* ================= */}
       {/* ================= */}
       {/* ================= */}

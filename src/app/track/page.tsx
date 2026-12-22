@@ -978,10 +978,10 @@ const adminWhatsappSubscriptionUrl = `https://wa.me/201016605189?text=${encodeUR
               )}
 
               {/* شارات الدور والحالة والإنذارات */}
-                {profile?.role ||
-profile ||
-((profile as { strikes_count?: number | null } | null)?.strikes_count || 0) >
-  0 ? (
+              {profile?.role ||
+              profile ||
+              ((profile as { strikes_count?: number | null } | null)
+                ?.strikes_count || 0) > 0 ? (
                 <div className='flex flex-wrap items-center gap-1'>
                   {profile?.role ? (
                     <span className='px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold bg-blue-500/20 text-blue-200 border border-blue-400/35 leading-tight'>
@@ -1126,7 +1126,17 @@ profile ||
                 <span className='truncate'>الانضمام</span>
               </button>
             </div>
-
+            {/* ===================== */}
+            {/* ===================== */}
+            {/* ===================== */}
+            {/* ===================== */}
+            {/* ===================== */}
+            {/* ===================== */}
+            {/* ===================== */}
+            {/* ===================== */}
+            {/* ===================== */}
+            {/* ===================== */}
+            {/* ===================== */}
             {activeInfoTab === 'phone' ? (
               <div className='px-3 py-2.5 rounded-xl bg-slate-950/85 border border-slate-800/90 flex flex-col gap-2 min-w-0'>
                 <div className='flex items-center justify-between gap-2 min-w-0'>
@@ -1142,23 +1152,31 @@ profile ||
                       >
                         {profile?.phone || 'غير مسجل'}
                       </span>
-                      {!isBanned && !isAdminInspecting ? (
+
+                      {!profile?.phone && !isBanned && !isAdminInspecting ? (
                         <button
                           type='button'
                           onClick={() => {
-                            setPhoneInput(profile?.phone || '');
+                            setPhoneInput('');
                             setIsEditingPhone(true);
                           }}
                           className='px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-emerald-400 text-[10px] font-bold cursor-pointer transition shrink-0 whitespace-nowrap'
                         >
-                          {profile?.phone ? 'تعديل' : '+ إضافة رقم'}
+                          + إضافة رقم
                         </button>
                       ) : null}
                     </div>
                   ) : null}
                 </div>
 
-                {isEditingPhone ? (
+                {profile?.phone ? (
+                  <p className='text-[10px] sm:text-[11px] text-amber-200/85 bg-amber-500/10 border border-amber-500/20 rounded-lg px-2.5 py-1.5 leading-snug'>
+                    الرقم موثق ومقفول لمنع التلاعب؛ لتغييره تواصل مع الدعم الفني
+                    أو الإدارة.
+                  </p>
+                ) : null}
+
+                {!profile?.phone && isEditingPhone ? (
                   <div className='space-y-1.5'>
                     <div className='flex items-center gap-1.5 min-w-0'>
                       <input
@@ -1181,11 +1199,7 @@ profile ||
                           savingPhone ||
                           Boolean(getPhoneValidationError(phoneInput))
                         }
-                        onClick={
-                          handleSaveName === undefined
-                            ? handleSavePhone
-                            : handleSavePhone
-                        }
+                        onClick={handleSavePhone}
                         className='px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 disabled:cursor-not-allowed text-white text-[10px] font-bold cursor-pointer transition shrink-0 whitespace-nowrap'
                       >
                         {savingPhone ? 'حفظ...' : 'حفظ'}
@@ -1210,6 +1224,20 @@ profile ||
                 ) : null}
               </div>
             ) : null}
+            {/* ================== */}
+            {/* ================== */}
+            {/* ================== */}
+            {/* ================== */}
+            {/* ================== */}
+            {/* ================== */}
+            {/* ================== */}
+            {/* ================== */}
+            {/* ================== */}
+            {/* ================== */}
+            {/* ================== */}
+            {/* ================== */}
+            {/* ================== */}
+            {/* ================== */}
 
             {activeInfoTab === 'email' ? (
               <div className='px-3 py-2.5 rounded-xl bg-slate-950/85 border border-slate-800/90 flex items-center justify-between gap-2 min-w-0'>
@@ -1504,8 +1532,6 @@ profile ||
         {/* ================== */}
         {/* ================== */}
 
-
-        
         {/* ================== */}
         {/* ================== */}
         {/* ================== */}

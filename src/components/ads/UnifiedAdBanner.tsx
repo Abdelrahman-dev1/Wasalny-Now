@@ -58,6 +58,63 @@ export default function UnifiedAdBanner({
   maxItems = 12,
   className = '',
 }: UnifiedAdBannerProps) {
+  // ==========
+  // ==========
+  // ==========
+  // ==========
+  const campaignTouchRef = useRef<{
+    id: string;
+    startX: number | null;
+    didSwipe: boolean;
+  } | null>(null);
+  // ==========
+  // ==========
+  // ==========
+  // ==========
+  const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
+  };
+
+  const handleTouchEnd = (
+    e: React.TouchEvent<HTMLDivElement>,
+    total: number,
+    setIdx: React.Dispatch<React.SetStateAction<number>>,
+  ) => {
+    if (
+      touchStartX.current === null ||
+      touchStartY.current === null ||
+      total <= 1
+    )
+      return;
+
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    const dy = e.changedTouches[0].clientY - touchStartY.current;
+
+    touchStartX.current = null;
+    touchStartY.current = null;
+
+    // تجاهل لو السحب رأسي أو مسافة صغيرة
+    if (Math.abs(dx) < 40 || Math.abs(dy) > Math.abs(dx)) return;
+
+    if (dx < 0) {
+      // سحب شمال -> الصورة التالية
+      setIdx((prev) => (prev + 1) % total);
+    } else {
+      // سحب يمين -> الصورة السابقة
+      setIdx((prev) => (prev - 1 + total) % total);
+    }
+  };
+  // ==========
+  // ==========
+  // ==========
+  // ==========
+  // ==========
+  // ==========
+  // ==========
   const [items, setItems] = useState<FeedAdItem[]>([]);
   const [hiddenCampaignIds, setHiddenCampaignIds] = useState<string[]>([]);
   const [hideAllAds, setHideAllAds] = useState<boolean>(false);
@@ -647,10 +704,62 @@ const previewSrc = images[previewIdx]?.url || activeImage?.url || '';
             {/* ============= */}
             {/* ============= */}
             {/* ============= */}
+            {/* ============= */}
+            {/* ============= */}
+            {/* ============= */}
+            {/* ============= */}
+            {/* ============= */}
             {/* مساحة الصورة بدون قص */}
-            <div className='relative flex-1 w-full min-h-[98px] sm:min-h-[114px] my-1 overflow-hidden rounded-xl bg-slate-900/55 border border-white/[0.05]'>
+            <div
+              onTouchStart={(e) => {
+                e.stopPropagation();
+                setIsTouchingImg(true);
+                campaignTouchRef.current = {
+                  id: campaign.id,
+                  startX: e.touches[0]?.clientX ?? null,
+                  didSwipe: false,
+                };
+              }}
+              onTouchMove={(e) => {
+                const state = campaignTouchRef.current;
+                if (!state || state.id !== campaign.id || state.startX === null)
+                  return;
+                const currentX = e.touches[0]?.clientX ?? state.startX;
+                if (Math.abs(currentX - state.startX) > 12) {
+                  state.didSwipe = true;
+                }
+              }}
+              onTouchEnd={(e) => {
+                e.stopPropagation();
+                setIsTouchingImg(false);
+                const state = campaignTouchRef.current;
+                if (!state || state.id !== campaign.id || state.startX === null)
+                  return;
+                const endX = e.changedTouches[0]?.clientX ?? state.startX;
+                const diff = endX - state.startX;
+                const imgsTotal =
+                  (campaign as { images?: unknown[] }).images?.length ?? 0;
+
+                if (Math.abs(diff) > 30 && imgsTotal > 1) {
+                  state.didSwipe = true;
+                  setImgIdx((prev) =>
+                    diff > 0
+                      ? (prev - 1 + imgsTotal) % imgsTotal
+                      : (prev + 1) % imgsTotal,
+                  );
+                }
+                state.startX = null;
+              }}
+              onTouchCancel={() => {
+                setIsTouchingImg(false);
+                if (campaignTouchRef.current) {
+                  campaignTouchRef.current.startX = null;
+                }
+              }}
+              className='relative flex-1 w-full min-h-[98px] sm:min-h-[114px] my-1 overflow-hidden rounded-xl bg-slate-900/55 border border-white/[0.05] touch-pan-y select-none'
+            >
               <Image
-                key={campaign.id}
+                key={`${campaign.id}-${imgIdx}`}
                 src={activeImage.url}
                 alt={campaign.title}
                 fill
@@ -659,7 +768,10 @@ const previewSrc = images[previewIdx]?.url || activeImage?.url || '';
                 draggable={false}
                 className='object-contain p-1 motion-reduce:transition-none select-none'
               />
-
+              {/* === */}
+              {/* === */}
+              {/* === */}
+              {/* === */}
               {/* طبقة فتح الموديل تغطي المساحة بالكامل (بما فيها المنتصف) */}
               <button
                 type='button'
@@ -671,7 +783,12 @@ const previewSrc = images[previewIdx]?.url || activeImage?.url || '';
                 aria-label='تكبير الصورة'
                 className='absolute inset-0 z-10 w-full h-full cursor-zoom-in bg-transparent focus:outline-none'
               />
-
+{/* === */}
+{/* === */}
+{/* === */}
+{/* === */}
+{/* === */}
+{/* === */}
               {imagesCount > 1 ? (
                 <div className='pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 flex items-center justify-between z-20 px-1'>
                   <button
@@ -699,6 +816,14 @@ const previewSrc = images[previewIdx]?.url || activeImage?.url || '';
                   </button>
                 </div>
               ) : null}
+              {/* ==== */}
+              {/* ==== */}
+              {/* ==== */}
+              {/* ==== */}
+              {/* ==== */}
+              {/* ==== */}
+              {/* ==== */}
+              {/* ==== */}
             </div>
             {/* ============= */}
             {/* ============= */}
@@ -1187,7 +1312,13 @@ const previewSrc = images[previewIdx]?.url || activeImage?.url || '';
                 </div>
 
                 {/* مساحة الصورة بحجم ثابت مريح بدون قص */}
-                <div className='relative w-full h-[260px] sm:h-[300px] rounded-xl bg-slate-950 border border-white/10 overflow-hidden flex items-center justify-center'>
+                <div
+                  onTouchStart={handleTouchStart}
+                  onTouchEnd={(e) =>
+                    handleTouchEnd(e, imagesCount, setPreviewIdx)
+                  }
+                  className='relative w-full h-[260px] sm:h-[300px] rounded-xl bg-slate-950 border border-white/10 overflow-hidden flex items-center justify-center touch-pan-y select-none'
+                >
                   {previewSrc ? (
                     <Image
                       key={`${previewIdx}-${previewSrc}`}
@@ -1196,7 +1327,7 @@ const previewSrc = images[previewIdx]?.url || activeImage?.url || '';
                       fill
                       sizes='(max-width: 640px) 340px, 400px'
                       draggable={false}
-                      className='object-contain p-1.5 select-none'
+                      className='object-contain p-1.5 select-none pointer-events-none'
                     />
                   ) : null}
 

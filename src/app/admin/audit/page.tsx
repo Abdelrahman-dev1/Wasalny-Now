@@ -1284,6 +1284,12 @@ const handleLogsPageSizeChange = (nextSize: number) => {
                           );
 
                           return (
+                            // =======
+                            // =======
+                            // =======
+                            // =======
+                            // =======
+                            // =======
                             <div
                               className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[10px] sm:text-[11px] tabular-nums whitespace-nowrap ${
                                 isOpen
@@ -1311,6 +1317,13 @@ const handleLogsPageSizeChange = (nextSize: number) => {
                                 <span>{timeLabel}</span>
                               </span>
                             </div>
+                            // ======
+                            // ======
+                            // ======
+                            // ======
+                            // ======
+                            // ======
+                            // ======
                           );
                         })()}
                       </div>

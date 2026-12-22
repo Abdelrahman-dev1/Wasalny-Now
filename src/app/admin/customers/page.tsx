@@ -20,6 +20,7 @@ import {
   MessageCircle,
   Calendar,
   Hash,
+  Clock,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 
@@ -632,22 +633,75 @@ export default function AdminCustomersPage() {
                             </strong>
                           </span>
                         ) : null}
+                        {/* ================== */}
+                        {/* ================== */}
+                        {/* ================== */}
+                        {/* ================== */}
+                        {/* ================== */}
+                        {/* ================== */}
+                        {/* ================== */}
+                        {/* ================== */}
+                        {/* ================== */}
+                        {/* ================== */}
+                        {(() => {
+                          const joinedDate = new Date(p.created_at);
+                          const isValidDate = !Number.isNaN(
+                            joinedDate.getTime(),
+                          );
 
-                        <span className='inline-flex items-center gap-1'>
-                          <Calendar className='w-3 h-3 text-blue-400' />
-                          انضم:{' '}
-                          <strong className='text-slate-200'>
-                            {new Date(p.created_at).toLocaleDateString(
-                              'ar-EG',
-                              {
-                                year: 'numeric',
+                          const dateLabel = isValidDate
+                            ? joinedDate.toLocaleDateString('ar-EG-u-nu-latn', {
+                                weekday: 'short',
+                                day: '2-digit',
                                 month: 'short',
-                                day: 'numeric',
-                              },
-                            )}
-                          </strong>
-                        </span>
+                                year: 'numeric',
+                              })
+                            : '--';
 
+                          const timeLabel = isValidDate
+                            ? joinedDate.toLocaleTimeString('en-US', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                hour12: true,
+                              })
+                            : '--:--';
+
+                          return (
+                            <div className='inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border text-[10px] tabular-nums whitespace-nowrap bg-slate-900/90 border-white/15'>
+                              <span className='inline-flex items-center gap-1 font-bold text-sky-300'>
+                                <Calendar className='w-3 h-3 shrink-0 text-sky-400' />
+                                <span>انضم · {dateLabel}</span>
+                              </span>
+
+                              <span
+                                className='h-2.5 w-px bg-white/15'
+                                aria-hidden='true'
+                              />
+
+                              <span
+                                dir='ltr'
+                                className='inline-flex items-center gap-1 font-extrabold text-emerald-300'
+                              >
+                                <Clock className='w-3 h-3 shrink-0 opacity-85' />
+                                <span>{timeLabel}</span>
+                              </span>
+                            </div>
+                          );
+                        })()}
+                        {/* ============= */}
+                        {/* ============= */}
+                        {/* ============= */}
+                        {/* ============= */}
+                        {/* ============= */}
+                        {/* ============= */}
+                        {/* ============= */}
+                        {/* ============= */}
+                        {/* ============= */}
+                        {/* ============= */}
+                        {/* ============= */}
+                        {/* ============= */}
+                        {/* ============= */}
+                        {/* ============= */}
                         <span
                           dir='ltr'
                           className='inline-flex items-center gap-1 text-[11px] text-slate-400 font-mono'

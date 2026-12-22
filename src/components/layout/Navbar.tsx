@@ -79,18 +79,34 @@ export default function Navbar() {
           .eq('id', user.id)
           .maybeSingle();
 
+        const hasValidPhone = (val: string | null | undefined) =>
+          (val || '').replace(/\D/g, '').length >= 8;
+
+        const normalizedPhone = hasValidPhone(profileRow?.phone)
+          ? profileRow!.phone!.trim()
+          : null;
+
         if (!mounted) return;
 
         const resolvedName: string =
           profileRow?.full_name ||
           (user.user_metadata?.full_name as string | undefined) ||
           email.split('@')[0];
-
-        if (email === SITE_CONFIG.adminEmail.toLowerCase()) {
+        // ====
+        // ====
+        // ====
+        // ====
+        // ====
+        // ====
+        // ====
+        // ====
+        // ====
+        if (profileRow?.role === 'admin') {
+          if (!mounted) return;
           setNavUser({
             email,
             fullName: resolvedName,
-            phone: profileRow?.phone || null,
+            phone: normalizedPhone,
             role: 'admin',
           });
           return;
@@ -104,11 +120,14 @@ export default function Navbar() {
 
         if (!mounted) return;
 
+        const resolvedRole =
+          driverRow || profileRow?.role === 'driver' ? 'driver' : 'customer';
+
         setNavUser({
           email,
           fullName: resolvedName,
-          phone: profileRow?.phone || null,
-          role: driverRow ? 'driver' : 'customer',
+          phone: normalizedPhone,
+          role: resolvedRole,
         });
       } finally {
         if (mounted) {
@@ -118,7 +137,16 @@ export default function Navbar() {
     }
 
     void syncUser();
-
+// ===
+// ===
+// ===
+// ===
+// ===
+// ===
+// ===
+// ===
+// ===
+// ===
     const {
       data: { subscription },
     } = client.auth.onAuthStateChange(() => {
@@ -275,32 +303,46 @@ export default function Navbar() {
             <span className='hidden md:inline whitespace-nowrap'>Drivers</span>
           </Link>
         </nav>
-
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
         {/* 3. الجزء المتغير (Admin Dev + بروفايل المستخدم / دخول) */}
         <div
           ref={menuContainerRef}
           className='flex items-center gap-1 sm:gap-2 relative shrink-0'
         >
-          <Link
-            href='/admin'
-            title='Admin Dev'
-            aria-label='Admin Dev'
-            aria-current={isAdminActive ? 'page' : undefined}
-            className={`p-2 sm:px-3 sm:py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border ${
-              isAdminActive
-                ? 'bg-purple-500/28 text-purple-100 border-purple-300/60 ring-1 ring-purple-300/40 shadow-sm shadow-purple-950/50'
-                : 'text-purple-200/90 hover:text-purple-100 bg-purple-500/12 hover:bg-purple-500/22 border-purple-400/25'
-            }`}
-          >
-            <SlidersHorizontal
-              className={`w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0 ${
-                isAdminActive ? 'text-purple-200 scale-110' : ''
+          {!loadingAuth && navUser?.role === 'admin' && (
+            <Link
+              href='/admin'
+              title='Admin Dev'
+              aria-label='Admin Dev'
+              aria-current={isAdminActive ? 'page' : undefined}
+              className={`p-2 sm:px-3 sm:py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border ${
+                isAdminActive
+                  ? 'bg-purple-500/28 text-purple-100 border-purple-300/60 ring-1 ring-purple-300/40 shadow-sm shadow-purple-950/50'
+                  : 'text-purple-200/90 hover:text-purple-100 bg-purple-500/12 hover:bg-purple-500/22 border-purple-400/25'
               }`}
-            />
-            <span className='hidden lg:inline whitespace-nowrap'>
-              Admin Dev
-            </span>
-          </Link>
+            >
+              <SlidersHorizontal
+                className={`w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0 ${
+                  isAdminActive ? 'text-purple-200 scale-110' : ''
+                }`}
+              />
+              <span className='hidden lg:inline whitespace-nowrap'>
+                Admin Dev
+              </span>
+            </Link>
+          )}
 
           {loadingAuth ? (
             <div className='w-8 h-8 sm:w-28 sm:h-9 rounded-xl bg-white/10 animate-pulse border border-white/10' />
@@ -367,15 +409,42 @@ export default function Navbar() {
                         {navUser.role}
                       </span>
                     </div>
-
+                    {/* ======= */}
+                    {/* ======= */}
+                    {/* ======= */}
+                    {/* ======= */}
+                    {/* ======= */}
+                    {/* ======= */}
+                    {/* ======= */}
+                    {/* ======= */}
                     <div className='flex items-center justify-between gap-2 rounded-lg bg-slate-900/90 px-2.5 py-1.5 border border-slate-800'>
                       <span className='text-slate-400 text-[10px] sm:text-xs'>
                         Phone
                       </span>
-                      <span className='font-medium text-slate-200 truncate text-[10px] sm:text-[11px]'>
-                        {navUser.phone || 'Not registered'}
-                      </span>
+                      {navUser.phone ? (
+                        <span className='font-medium text-slate-200 truncate text-[10px] sm:text-[11px]'>
+                          {navUser.phone}
+                        </span>
+                      ) : navUser.role === 'admin' ? (
+                        <span className='font-medium text-slate-400 truncate text-[10px] sm:text-[11px]'>
+                          Admin
+                        </span>
+                      ) : (
+                        <a
+                          href='/login?step=complete-phone&phone_required=1'
+                          className='font-medium text-amber-400 hover:underline truncate text-[10px] sm:text-[11px]'
+                        >
+                          Required — Complete now
+                        </a>
+                      )}
                     </div>
+                    {/* ======= */}
+                    {/* ======= */}
+                    {/* ======= */}
+                    {/* ======= */}
+                    {/* ======= */}
+                    {/* ======= */}
+                    {/* ======= */}
                   </div>
 
                   {/* Actions: Profile & Logout */}
@@ -418,6 +487,21 @@ export default function Navbar() {
             </Link>
           )}
         </div>
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
+        {/* ================ */}
       </div>
     </header>
   );

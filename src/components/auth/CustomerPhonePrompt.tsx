@@ -1,22 +1,26 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { PhoneCall, CheckCircle2 } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { PhoneCall, CheckCircle2, LogOut } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { validateEgyptianPhone } from '@/lib/validators';
-import { SITE_CONFIG } from '@/app/config/site';
 
 export default function CustomerPhonePrompt() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
   const [userId, setUserId] = useState<string | null>(null);
   const [needsPhone, setNeedsPhone] = useState(false);
   const [phone, setPhone] = useState('');
   const [saving, setSaving] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
 
   useEffect(() => {
     let mounted = true;
-    let supabase;
+    let supabase: ReturnType<typeof createClient>;
     try {
       supabase = createClient();
     } catch {
@@ -28,39 +32,64 @@ export default function CustomerPhonePrompt() {
         data: { user },
       } = await supabase.auth.getUser();
 
-      if (!mounted || !user || !user.email) return;
-      if (user.email.toLowerCase() === SITE_CONFIG.adminEmail.toLowerCase()) {
+      if (!mounted || !user) {
+        if (mounted) {
+          setUserId(null);
+          setNeedsPhone(false);
+        }
         return;
       }
 
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('phone, role')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (!mounted) return;
+
+      // استثناء السائق لو له سجل في drivers (أو حسب سياستك)
       const { data: driverRow } = await supabase
         .from('drivers')
         .select('id')
         .eq('user_id', user.id)
         .maybeSingle();
 
-      if (!mounted || driverRow) return;
-
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('phone')
-        .eq('id', user.id)
-        .maybeSingle();
-
       if (!mounted) return;
 
       setUserId(user.id);
-      if (!profile?.phone) {
+
+      const hasDigits = (profile?.phone || '').replace(/\D/g, '').length >= 8;
+      if (!driverRow && !hasDigits) {
         setNeedsPhone(true);
+      } else {
+        setNeedsPhone(false);
       }
     }
 
     checkProfilePhone();
 
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(() => {
+      checkProfilePhone();
+    });
+
     return () => {
       mounted = false;
+      subscription.unsubscribe();
     };
   }, []);
+
+  // قفل التمرير الخلفي أثناء القفل الإجباري
+  useEffect(() => {
+    if (!needsPhone) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [needsPhone]);
 
   async function handleSavePhone(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -82,17 +111,43 @@ export default function CustomerPhonePrompt() {
 
       if (error) {
         setErrorMsg('تعذر حفظ رقم الهاتف حالياً.');
-        setSaving(false);
         return;
       }
 
       setNeedsPhone(false);
       setSavedNotice(true);
-      setTimeout(() => setSavedNotice(false), 3500);
+      router.refresh();
+
+      const nextPath = searchParams.get('next');
+      if (nextPath && nextPath.startsWith('/')) {
+        router.replace(nextPath);
+      }
+
+      setTimeout(() => {
+        if (mountedRefSafe()) setSavedNotice(false);
+      }, 3000);
     } catch {
       setErrorMsg('حدث خطأ أثناء حفظ رقم الهاتف.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  function mountedRefSafe() {
+    return typeof window !== 'undefined';
+  }
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    try {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+      setNeedsPhone(false);
+      setUserId(null);
+      router.replace('/login');
+      router.refresh();
+    } finally {
+      setSigningOut(false);
     }
   }
 
@@ -111,45 +166,68 @@ export default function CustomerPhonePrompt() {
   if (!needsPhone) return null;
 
   return (
-    <form
+    <div
       dir='rtl'
-      onSubmit={handleSavePhone}
-      className='rounded-2xl glass-panel border border-blue-400/30 p-4 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4 shadow-lg'
+      role='dialog'
+      aria-modal='true'
+      aria-labelledby='phone-gate-title'
+      className='fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4'
     >
-      <div className='space-y-1 min-w-0'>
-        <div className='flex items-center gap-2 text-sm font-extrabold text-white'>
-          <PhoneCall className='w-4 h-4 text-blue-400 shrink-0' />
-          <span>أكمل رقم الموبايل لتأكيد الطلبات والتواصل السريع</span>
+      <form
+        onSubmit={handleSavePhone}
+        className='w-full max-w-md rounded-2xl glass-panel border border-emerald-400/35 p-5 sm:p-6 space-y-4 shadow-2xl'
+      >
+        <div className='space-y-1.5'>
+          <div className='flex items-center gap-2 text-base font-extrabold text-white'>
+            <PhoneCall className='w-5 h-5 text-emerald-400 shrink-0' />
+            <h2 id='phone-gate-title'>إكمال رقم الموبايل مطلوب</h2>
+          </div>
+          {errorMsg ? (
+            <p className='text-xs font-medium text-rose-300'>{errorMsg}</p>
+          ) : (
+            <p className='text-xs text-slate-300 leading-relaxed'>
+              لا يمكنك متابعة استخدام الحساب قبل تسجيل رقم موبايل مصري صحيح
+              للتواصل وتأكيد الطلبات.
+            </p>
+          )}
         </div>
-        {errorMsg ? (
-          <p className='text-xs font-medium text-rose-300'>{errorMsg}</p>
-        ) : (
-          <p className='text-xs text-slate-300'>
-            يُطلب مرة واحدة فقط بعد الدخول بحساب Google.
-          </p>
-        )}
-      </div>
 
-      <div className='flex items-center gap-2 w-full sm:w-auto shrink-0'>
-        <input
-          type='tel'
-          inputMode='numeric'
-          dir='ltr'
-          maxLength={11}
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          placeholder='010xxxxxxxx'
-          aria-label='رقم الموبايل المصري'
-          className='flex-1 sm:w-44 px-3.5 py-2 rounded-xl bg-slate-900/75 border border-slate-400/25 focus:border-blue-400/60 focus:outline-none text-white text-sm text-left tracking-wider transition-colors'
-        />
-        <button
-          type='submit'
-          disabled={saving}
-          className='px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-xs sm:text-sm font-bold whitespace-nowrap transition-all active:scale-95 cursor-pointer'
-        >
-          {saving ? 'Saving...' : 'Save'}
-        </button>
-      </div>
-    </form>
+        <div className='space-y-3'>
+          <input
+            type='tel'
+            inputMode='numeric'
+            dir='ltr'
+            maxLength={11}
+            required
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder='010xxxxxxxx'
+            aria-label='رقم الموبايل المصري'
+            className='w-full px-3.5 py-2.5 rounded-xl bg-slate-900/85 border border-slate-400/30 focus:border-emerald-400/70 focus:outline-none text-white text-sm text-left tracking-wider transition-colors'
+          />
+
+          <button
+            type='submit'
+            disabled={saving || signingOut}
+            className='w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-bold transition-all active:scale-[0.99] cursor-pointer'
+          >
+            {saving ? 'جاري الحفظ...' : 'حفظ والمتابعة'}
+          </button>
+        </div>
+
+        <div className='pt-2 border-t border-white/10 flex items-center justify-between text-xs text-slate-400'>
+          <span>إجباري لمرة واحدة</span>
+          <button
+            type='button'
+            onClick={handleSignOut}
+            disabled={signingOut || saving}
+            className='inline-flex items-center gap-1.5 text-rose-300 hover:text-rose-200 cursor-pointer disabled:opacity-50'
+          >
+            <LogOut className='w-3.5 h-3.5' />
+            {signingOut ? 'جاري الخروج...' : 'تسجيل الخروج'}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }

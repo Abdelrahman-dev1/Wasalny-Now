@@ -5,6 +5,7 @@ import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import { SITE_CONFIG } from './config/site';
 import { GlobalBanGuard } from '@/components/auth/GlobalBanGuard';
+import { Suspense } from 'react';
 
 const cairo = Cairo({
   subsets: ['arabic'],
@@ -44,7 +45,9 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className='antialiased flex flex-col min-h-screen selection:bg-purple-500/30 selection:text-white'>
-        <Navbar />
+        <Suspense fallback={null}>
+          <Navbar />
+        </Suspense>
         <main className='flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-8'>
           <GlobalBanGuard>{children}</GlobalBanGuard>
         </main>

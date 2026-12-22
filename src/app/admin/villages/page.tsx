@@ -367,82 +367,93 @@ const filteredVillages = villages.filter((v) => {
       {/* ========= */}
       {/* ========= */}
       {/* ========= */}
-      {/* قائمة القرى في بطاقات منظمة */}
+      {/* ========= */}
+      {/* ========= */}
+      {/* ========= */}
+      {/* ========= */}
+      {/* ========= */}
+      {/* ========= */}
+      {/* ========= */}
+      {/* قائمة القرى في بطاقات منظمة ومضغوطة */}
       {loading ? (
-        <div className='rounded-2xl glass-panel p-8 text-center text-slate-300 text-sm'>
+        <div className='rounded-xl glass-panel p-6 text-center text-slate-300 text-xs sm:text-sm'>
           جاري تحميل بيانات القرى...
         </div>
       ) : villages.length === 0 ? (
-        <div className='rounded-2xl glass-panel p-8 text-center text-slate-300 text-sm'>
+        <div className='rounded-xl glass-panel p-6 text-center text-slate-300 text-xs sm:text-sm'>
           لا توجد قرى مضافة حتى الآن. اضغط على زر <strong>Add Village</strong>{' '}
           لإضافة أول قرية.
         </div>
       ) : filteredVillages.length === 0 ? (
-        <div className='rounded-2xl glass-panel p-8 text-center text-slate-300 text-sm space-y-2'>
+        <div className='rounded-xl glass-panel p-6 text-center text-slate-300 text-xs sm:text-sm space-y-2'>
           <p>لا توجد قرى مطابقة لبحثك الحالي.</p>
           <button
             type='button'
             onClick={() => setVillageSearch('')}
-            className='px-3 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-purple-200 font-bold cursor-pointer transition-colors'
+            className='px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-purple-200 font-bold cursor-pointer transition-colors'
           >
             إعادة عرض كل القرى
           </button>
         </div>
       ) : (
-        <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
+        <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3'>
           {filteredVillages.map((v) => (
             <div
               key={v.id}
-              className={`rounded-2xl glass-panel p-5 space-y-4 border transition-all ${
+              className={`rounded-xl glass-panel p-3 sm:p-3.5 space-y-2.5 border transition-all ${
                 v.is_active
                   ? 'border-slate-400/20 hover:border-purple-400/35'
                   : 'border-rose-500/25 bg-rose-950/10 hover:border-rose-400/40'
               }`}
             >
-              <div className='flex items-start justify-between gap-3'>
-                <div className='space-y-1.5 min-w-0'>
-                  <div className='flex flex-wrap items-center gap-2'>
-                    <MapPin className='w-4 h-4 text-purple-400 shrink-0' />
-                    <h3 className='text-lg font-extrabold text-white truncate'>
-                      {v.name}
-                    </h3>
-                    <span
-                      dir='ltr'
-                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                        v.is_active
-                          ? 'bg-emerald-500/15 text-emerald-200 border-emerald-500/30'
-                          : 'bg-rose-500/15 text-rose-200 border-rose-500/30'
-                      }`}
-                    >
-                      {v.is_active ? 'ACTIVE' : 'PAUSED'}
-                    </span>
-                  </div>
-
-                  <p className='text-xs text-slate-300'>
-                    الأجرة:{' '}
-                    <span className='font-mono text-white'>
-                      {v.min_fare_egp} - {v.max_fare_egp}
-                    </span>{' '}
-                    ج • التسعير:{' '}
-                    <strong className='text-purple-200'>
-                      {v.pricing_mode === 'auto'
-                        ? 'Auto Avg'
-                        : `Manual (${v.manual_base_fare_egp} ج)`}
-                    </strong>
-                  </p>
+              {/* الصف العلوي: الاسم + الحالة + زر التعديل */}
+              <div className='flex items-center justify-between gap-2'>
+                <div className='flex items-center gap-1.5 min-w-0'>
+                  <MapPin className='w-3.5 h-3.5 text-purple-400 shrink-0' />
+                  <h3 className='text-sm sm:text-[15px] font-extrabold text-white truncate'>
+                    {v.name}
+                  </h3>
+                  <span
+                    dir='ltr'
+                    className={`shrink-0 px-1.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold border leading-none ${
+                      v.is_active
+                        ? 'bg-emerald-500/15 text-emerald-200 border-emerald-500/30'
+                        : 'bg-rose-500/15 text-rose-200 border-rose-500/30'
+                    }`}
+                  >
+                    {v.is_active ? 'ACTIVE' : 'PAUSED'}
+                  </span>
                 </div>
 
                 <button
                   type='button'
                   onClick={() => setEditingVillage(v)}
-                  className='shrink-0 px-3.5 py-1.5 rounded-xl bg-blue-600/25 hover:bg-blue-600/40 border border-blue-400/35 text-blue-200 text-xs font-bold cursor-pointer transition-colors'
+                  className='shrink-0 px-2.5 py-1 rounded-lg bg-blue-600/25 hover:bg-blue-600/40 border border-blue-400/35 text-blue-200 text-[11px] font-bold cursor-pointer transition-colors'
                 >
                   Edit
                 </button>
               </div>
 
-              <div className='grid grid-cols-2 gap-2.5 text-xs text-slate-300 bg-slate-900/50 border border-slate-400/10 p-3 rounded-xl'>
-                <div>
+              {/* التفاصيل في شبكة مدمجة من صفين */}
+              <div className='grid grid-cols-2 gap-x-2 gap-y-1.5 text-[11px] text-slate-300 bg-slate-900/50 border border-slate-400/10 px-2.5 py-2 rounded-lg'>
+                <div className='truncate'>
+                  الأجرة:{' '}
+                  <span className='font-mono text-white font-bold tabular-nums'>
+                    {v.min_fare_egp}-{v.max_fare_egp}
+                  </span>{' '}
+                  ج
+                </div>
+
+                <div className='truncate'>
+                  التسعير:{' '}
+                  <strong className='text-purple-200'>
+                    {v.pricing_mode === 'auto'
+                      ? 'Auto Avg'
+                      : `${v.manual_base_fare_egp} ج`}
+                  </strong>
+                </div>
+
+                <div className='truncate'>
                   الاشتراك:{' '}
                   <strong
                     className={
@@ -456,7 +467,8 @@ const filteredVillages = villages.filter((v) => {
                       : 'Free Trial'}
                   </strong>
                 </div>
-                <div>
+
+                <div className='truncate'>
                   تيليجرام:{' '}
                   <strong
                     className={
@@ -471,7 +483,6 @@ const filteredVillages = villages.filter((v) => {
           ))}
         </div>
       )}
-
       {/* =========== */}
       {/* =========== */}
       {/* =========== */}
@@ -484,255 +495,276 @@ const filteredVillages = villages.filter((v) => {
       {/* =========== */}
       {/* نافذة تعديل القرية (Modal) */}
       {editingVillage ? (
-        <div className='fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4'>
+        <div
+          className='fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4'
+          onClick={() => setEditingVillage(null)}
+        >
           <form
             onSubmit={handleUpdateVillage}
-            className='w-full max-w-xl rounded-3xl glass-panel p-6 space-y-4 max-h-[90vh] overflow-y-auto'
+            onClick={(e) => e.stopPropagation()}
+            className='w-full sm:max-w-xl rounded-t-3xl sm:rounded-3xl glass-panel border border-white/15 shadow-2xl flex flex-col max-h-[92vh] sm:max-h-[88vh] overflow-hidden'
           >
-            <h2 className='text-lg font-extrabold text-white'>
-              تعديل إعدادات: {editingVillage.name}
-            </h2>
-
-            <div className='grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs'>
-              <div className='space-y-1'>
-                <label className='text-slate-300 font-bold'>اسم القرية</label>
-                <input
-                  type='text'
-                  value={editingVillage.name}
-                  onChange={(e) =>
-                    setEditingVillage({
-                      ...editingVillage,
-                      name: e.target.value,
-                    })
-                  }
-                  className='w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-400/20 text-white text-sm'
-                />
+            {/* Header ثابت */}
+            <div className='flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-white/10 bg-slate-900/60 shrink-0'>
+              <div className='min-w-0'>
+                <h2 className='text-sm sm:text-base font-extrabold text-white truncate'>
+                  تعديل إعدادات: {editingVillage.name}
+                </h2>
+                <p className='text-[11px] text-slate-400'>
+                  التسعير والاشتراك وربط الإشعارات
+                </p>
               </div>
-
-              <div className='space-y-1'>
-                <label className='text-slate-300 font-bold'>حالة التشغيل</label>
-                <select
-                  value={editingVillage.is_active ? '1' : '0'}
-                  onChange={(e) =>
-                    setEditingVillage({
-                      ...editingVillage,
-                      is_active: e.target.value === '1',
-                    })
-                  }
-                  className='w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-400/20 text-white text-sm'
-                >
-                  <option value='1'>مفعّلة (Active)</option>
-                  <option value='0'>متوقفة مؤقتاً (Paused)</option>
-                </select>
-              </div>
-
-              <div className='space-y-1'>
-                <label className='text-slate-300 font-bold'>
-                  الحد الأدنى للأجرة (ج)
-                </label>
-                <input
-                  type='number'
-                  value={editingVillage.min_fare_egp}
-                  onChange={(e) =>
-                    setEditingVillage({
-                      ...editingVillage,
-                      min_fare_egp: Number(e.target.value),
-                    })
-                  }
-                  className='w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-400/20 text-white text-sm'
-                />
-              </div>
-
-              <div className='space-y-1'>
-                <label className='text-slate-300 font-bold'>
-                  الحد الأقصى للأجرة (ج)
-                </label>
-                <input
-                  type='number'
-                  value={editingVillage.max_fare_egp}
-                  onChange={(e) =>
-                    setEditingVillage({
-                      ...editingVillage,
-                      max_fare_egp: Number(e.target.value),
-                    })
-                  }
-                  className='w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-400/20 text-white text-sm'
-                />
-              </div>
-
-              <div className='space-y-1'>
-                <label className='text-slate-300 font-bold'>نظام التسعير</label>
-                <select
-                  value={editingVillage.pricing_mode}
-                  onChange={(e) =>
-                    setEditingVillage({
-                      ...editingVillage,
-                      pricing_mode: e.target.value as 'auto' | 'manual',
-                    })
-                  }
-                  className='w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-400/20 text-white text-sm'
-                >
-                  <option value='auto'>تلقائي (متوسط آخر 20 رحلة)</option>
-                  <option value='manual'>يدوي (سعر يحدده الأدمن)</option>
-                </select>
-              </div>
-
-              <div className='space-y-1'>
-                <label className='text-slate-300 font-bold'>
-                  السعر اليدوي الاسترشادي (ج)
-                </label>
-                <input
-                  type='number'
-                  value={editingVillage.manual_base_fare_egp}
-                  onChange={(e) =>
-                    setEditingVillage({
-                      ...editingVillage,
-                      manual_base_fare_egp: Number(e.target.value),
-                    })
-                  }
-                  className='w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-400/20 text-white text-sm'
-                />
-              </div>
-
-              <div className='space-y-1'>
-                <label className='text-slate-300 font-bold'>
-                  وضع الاشتراك للسائقين
-                </label>
-                <select
-                  value={editingVillage.subscription_enforced ? '1' : '0'}
-                  onChange={(e) =>
-                    setEditingVillage({
-                      ...editingVillage,
-                      subscription_enforced: e.target.value === '1',
-                    })
-                  }
-                  className='w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-400/20 text-white text-sm'
-                >
-                  <option value='0'>فترة إطلاق مجانية (Free Launch)</option>
-                  <option value='1'>تفعيل الاشتراك المدفوع</option>
-                </select>
-              </div>
-
-              <div className='space-y-1'>
-                <label className='text-slate-300 font-bold'>
-                  قيمة اشتراك السائق (ج)
-                </label>
-                <input
-                  type='number'
-                  value={editingVillage.monthly_driver_fee_egp}
-                  onChange={(e) =>
-                    setEditingVillage({
-                      ...editingVillage,
-                      monthly_driver_fee_egp: Number(e.target.value),
-                    })
-                  }
-                  className='w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-400/20 text-white text-sm'
-                />
-              </div>
-              {/* ==================================== */}
-              {/* ==================================== */}
-              {/* ==================================== */}
-              {/* ==================================== */}
-              {/* ==================================== */}
-              {/* ==================================== */}
-
-              <div className='space-y-1'>
-                <label className='text-slate-300 font-bold'>
-                  Telegram Chat ID
-                </label>
-                <input
-                  type='text'
-                  dir='ltr'
-                  value={editingVillage.telegram_chat_id || ''}
-                  onChange={(e) =>
-                    setEditingVillage({
-                      ...editingVillage,
-                      telegram_chat_id: e.target.value,
-                    })
-                  }
-                  className='w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-400/20 text-white text-sm text-right'
-                />
-              </div>
-              {/* ==================================== */}
-              {/* ==================================== */}
-              {/* ==================================== */}
-              <div className='space-y-1'>
-                <label className='text-slate-300 font-bold'>
-                  Telegram Group Link
-                </label>
-                <input
-                  type='url'
-                  dir='ltr'
-                  placeholder='https://t.me/+...'
-                  value={editingVillage.telegram_group_url || ''}
-                  onChange={(e) =>
-                    setEditingVillage({
-                      ...editingVillage,
-                      telegram_group_url: e.target.value,
-                    })
-                  }
-                  className='w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-400/20 text-white text-sm text-right'
-                />
-              </div>
-              {/* ==================================== */}
-              {/* ==================================== */}
-              {/* ==================================== */}
-              {/* ==================================== */}
-              {/* ==================================== */}
-              {/* ==================================== */}
-              {/* ==================================== */}
-              {/* ==================================== */}
-              {/* <div className='space-y-1'>
-                <label className='text-slate-300 font-bold'>
-                  WhatsApp Group URL (احتياطي للمستقبل)
-                </label>
-                <input
-                  type='url'
-                  dir='ltr'
-                  value={editingVillage.whatsapp_group_url || ''}
-                  onChange={(e) =>
-                    setEditingVillage({
-                      ...editingVillage,
-                      whatsapp_group_url: e.target.value,
-                    })
-                  }
-                  placeholder='https://chat.whatsapp.com/...'
-                  className='w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-400/20 text-white text-sm text-right'
-                />
-              </div> */}
-
-              <div className='space-y-1 sm:col-span-2'>
-                <label className='text-slate-300 font-bold'>
-                  معالم القرية السريعة
-                </label>
-                <input
-                  type='text'
-                  defaultValue={formatLandmarksForInput(
-                    editingVillage.landmarks_json,
-                  )}
-                  onChange={(e) =>
-                    setEditingVillage({
-                      ...editingVillage,
-                      landmarks_json: parseLandmarksInput(e.target.value),
-                    })
-                  }
-                  className='w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-400/20 text-white text-sm'
-                />
-              </div>
-            </div>
-
-            <div className='flex justify-end gap-2 pt-2'>
               <button
                 type='button'
                 onClick={() => setEditingVillage(null)}
-                className='px-4 py-2 rounded-xl bg-white/10 text-slate-200 text-xs font-bold cursor-pointer'
+                aria-label='إغلاق'
+                className='w-8 h-8 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300 hover:text-white text-sm font-bold flex items-center justify-center shrink-0 cursor-pointer transition-colors'
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Body قابل للتمرير */}
+            <div className='p-4 sm:p-6 space-y-4 overflow-y-auto text-xs'>
+              {/* القسم 1: الأساسية والتسعير */}
+              <div className='space-y-3'>
+                <div className='text-[11px] font-bold text-sky-300/90'>
+                  البيانات الأساسية والتسعير
+                </div>
+
+                <div className='grid grid-cols-1 sm:grid-cols-2 gap-3'>
+                  <div className='space-y-1'>
+                    <label className='text-slate-300 font-bold'>
+                      اسم القرية
+                    </label>
+                    <input
+                      type='text'
+                      value={editingVillage.name}
+                      onChange={(e) =>
+                        setEditingVillage({
+                          ...editingVillage,
+                          name: e.target.value,
+                        })
+                      }
+                      className='w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-400/20 focus:border-sky-400/60 focus:outline-none text-white text-sm transition-colors'
+                    />
+                  </div>
+
+                  <div className='space-y-1'>
+                    <label className='text-slate-300 font-bold'>
+                      حالة التشغيل
+                    </label>
+                    <select
+                      value={editingVillage.is_active ? '1' : '0'}
+                      onChange={(e) =>
+                        setEditingVillage({
+                          ...editingVillage,
+                          is_active: e.target.value === '1',
+                        })
+                      }
+                      className='w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-400/20 focus:border-sky-400/60 focus:outline-none text-white text-sm transition-colors'
+                    >
+                      <option value='1'>مفعّلة (Active)</option>
+                      <option value='0'>متوقفة مؤقتاً (Paused)</option>
+                    </select>
+                  </div>
+
+                  <div className='space-y-1'>
+                    <label className='text-slate-300 font-bold'>
+                      الحد الأدنى للأجرة (ج)
+                    </label>
+                    <input
+                      type='number'
+                      value={editingVillage.min_fare_egp}
+                      onChange={(e) =>
+                        setEditingVillage({
+                          ...editingVillage,
+                          min_fare_egp: Number(e.target.value),
+                        })
+                      }
+                      className='w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-400/20 focus:border-sky-400/60 focus:outline-none text-white text-sm tabular-nums transition-colors'
+                    />
+                  </div>
+
+                  <div className='space-y-1'>
+                    <label className='text-slate-300 font-bold'>
+                      الحد الأقصى للأجرة (ج)
+                    </label>
+                    <input
+                      type='number'
+                      value={editingVillage.max_fare_egp}
+                      onChange={(e) =>
+                        setEditingVillage({
+                          ...editingVillage,
+                          max_fare_egp: Number(e.target.value),
+                        })
+                      }
+                      className='w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-400/20 focus:border-sky-400/60 focus:outline-none text-white text-sm tabular-nums transition-colors'
+                    />
+                  </div>
+
+                  <div className='space-y-1'>
+                    <label className='text-slate-300 font-bold'>
+                      نظام التسعير
+                    </label>
+                    <select
+                      value={editingVillage.pricing_mode}
+                      onChange={(e) =>
+                        setEditingVillage({
+                          ...editingVillage,
+                          pricing_mode: e.target.value as 'auto' | 'manual',
+                        })
+                      }
+                      className='w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-400/20 focus:border-sky-400/60 focus:outline-none text-white text-sm transition-colors'
+                    >
+                      <option value='auto'>تلقائي (متوسط آخر 20 رحلة)</option>
+                      <option value='manual'>يدوي (سعر يحدده الأدمن)</option>
+                    </select>
+                  </div>
+
+                  <div className='space-y-1'>
+                    <label className='text-slate-300 font-bold'>
+                      السعر اليدوي الاسترشادي (ج)
+                    </label>
+                    <input
+                      type='number'
+                      value={editingVillage.manual_base_fare_egp}
+                      onChange={(e) =>
+                        setEditingVillage({
+                          ...editingVillage,
+                          manual_base_fare_egp: Number(e.target.value),
+                        })
+                      }
+                      className='w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-400/20 focus:border-sky-400/60 focus:outline-none text-white text-sm tabular-nums transition-colors'
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* القسم 2: الاشتراك */}
+              <div className='space-y-3 pt-3 border-t border-white/10'>
+                <div className='text-[11px] font-bold text-amber-300/90'>
+                  اشتراك السائقين
+                </div>
+
+                <div className='grid grid-cols-1 sm:grid-cols-2 gap-3'>
+                  <div className='space-y-1'>
+                    <label className='text-slate-300 font-bold'>
+                      وضع الاشتراك للسائقين
+                    </label>
+                    <select
+                      value={editingVillage.subscription_enforced ? '1' : '0'}
+                      onChange={(e) =>
+                        setEditingVillage({
+                          ...editingVillage,
+                          subscription_enforced: e.target.value === '1',
+                        })
+                      }
+                      className='w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-400/20 focus:border-sky-400/60 focus:outline-none text-white text-sm transition-colors'
+                    >
+                      <option value='0'>فترة إطلاق مجانية (Free Launch)</option>
+                      <option value='1'>تفعيل الاشتراك المدفوع</option>
+                    </select>
+                  </div>
+
+                  <div className='space-y-1'>
+                    <label className='text-slate-300 font-bold'>
+                      قيمة اشتراك السائق (ج)
+                    </label>
+                    <input
+                      type='number'
+                      value={editingVillage.monthly_driver_fee_egp}
+                      onChange={(e) =>
+                        setEditingVillage({
+                          ...editingVillage,
+                          monthly_driver_fee_egp: Number(e.target.value),
+                        })
+                      }
+                      className='w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-400/20 focus:border-sky-400/60 focus:outline-none text-white text-sm tabular-nums transition-colors'
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* القسم 3: تيليجرام والمعالم */}
+              <div className='space-y-3 pt-3 border-t border-white/10'>
+                <div className='text-[11px] font-bold text-purple-300/90'>
+                  ربط تيليجرام والمعالم
+                </div>
+
+                <div className='grid grid-cols-1 sm:grid-cols-2 gap-3'>
+                  <div className='space-y-1'>
+                    <label className='text-slate-300 font-bold'>
+                      Telegram Chat ID
+                    </label>
+                    <input
+                      type='text'
+                      dir='ltr'
+                      value={editingVillage.telegram_chat_id || ''}
+                      onChange={(e) =>
+                        setEditingVillage({
+                          ...editingVillage,
+                          telegram_chat_id: e.target.value,
+                        })
+                      }
+                      className='w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-400/20 focus:border-sky-400/60 focus:outline-none text-white text-sm text-left font-mono transition-colors'
+                    />
+                  </div>
+
+                  <div className='space-y-1'>
+                    <label className='text-slate-300 font-bold'>
+                      Telegram Group Link
+                    </label>
+                    <input
+                      type='url'
+                      dir='ltr'
+                      placeholder='https://t.me/+...'
+                      value={editingVillage.telegram_group_url || ''}
+                      onChange={(e) =>
+                        setEditingVillage({
+                          ...editingVillage,
+                          telegram_group_url: e.target.value,
+                        })
+                      }
+                      className='w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-400/20 focus:border-sky-400/60 focus:outline-none text-white text-sm text-left transition-colors'
+                    />
+                  </div>
+
+                  <div className='space-y-1 sm:col-span-2'>
+                    <label className='text-slate-300 font-bold'>
+                      معالم القرية السريعة
+                    </label>
+                    <input
+                      type='text'
+                      defaultValue={formatLandmarksForInput(
+                        editingVillage.landmarks_json,
+                      )}
+                      onChange={(e) =>
+                        setEditingVillage({
+                          ...editingVillage,
+                          landmarks_json: parseLandmarksInput(e.target.value),
+                        })
+                      }
+                      className='w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-400/20 focus:border-sky-400/60 focus:outline-none text-white text-sm transition-colors'
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer ثابت */}
+            <div className='flex items-center justify-end gap-2 px-4 sm:px-6 py-3.5 border-t border-white/10 bg-slate-900/60 shrink-0'>
+              <button
+                type='button'
+                onClick={() => setEditingVillage(null)}
+                className='px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 text-xs font-bold cursor-pointer transition-colors'
               >
                 Cancel
               </button>
               <button
                 type='submit'
                 disabled={saving}
-                className='px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold cursor-pointer'
+                className='px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-xs font-bold cursor-pointer transition-colors'
               >
                 {saving ? 'Saving...' : 'Save Changes'}
               </button>
@@ -740,6 +772,15 @@ const filteredVillages = villages.filter((v) => {
           </form>
         </div>
       ) : null}
+      {/* ============= */}
+      {/* ============= */}
+      {/* ============= */}
+      {/* ============= */}
+      {/* ============= */}
+      {/* ============= */}
+      {/* ============= */}
+      {/* ============= */}
+      {/* ============= */}
     </div>
   );
 }

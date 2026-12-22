@@ -377,6 +377,70 @@ export default function AdsDirectoryBoard({
   defaultPlacementFilter = 'all',
   pageSize = 6,
 }: AdsDirectoryBoardProps) {
+  // ================
+  // ================
+  // ================
+  const peekTouchStartXRef = useRef<number | null>(null);
+  const peekDidSwipeRef = useRef<boolean>(false);
+  // ================
+  // ================
+  // ================
+  const cardTouchRef = useRef<{
+    id: string;
+    startX: number | null;
+    didSwipe: boolean;
+  } | null>(null);
+  // ================
+  const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
+  const didSwipeRef = useRef(false);
+const [adImgIdxMap, setAdImgIdxMap] = useState<Record<string, number>>({});
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
+    didSwipeRef.current = false;
+  };
+
+  const handleTouchEnd = (
+    e: React.TouchEvent<HTMLDivElement>,
+    total: number,
+    setIdx: React.Dispatch<React.SetStateAction<number>>,
+  ) => {
+    if (
+      touchStartX.current === null ||
+      touchStartY.current === null ||
+      total <= 1 ||
+      typeof setIdx !== 'function'
+    ) {
+      touchStartX.current = null;
+      touchStartY.current = null;
+      return;
+    }
+
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    const dy = e.changedTouches[0].clientY - touchStartY.current;
+
+    touchStartX.current = null;
+    touchStartY.current = null;
+
+    if (Math.abs(dx) < 40 || Math.abs(dy) > Math.abs(dx)) return;
+
+    didSwipeRef.current = true;
+
+    if (dx < 0) {
+      setIdx((prev) => (prev + 1) % total);
+    } else {
+      setIdx((prev) => (prev - 1 + total) % total);
+    }
+  };
+  // ================
+  // ================
+  // ================
+  // ================
+  // ================
+  // ================
+  // ================
+  // ================
   const [ads, setAds] = useState<DirectoryAdItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -2707,30 +2771,39 @@ const handleContainerScroll = useCallback(() => {
 
             {/* تبديل نمط العرض */}
             <div className='flex items-center gap-0.5 sm:gap-1 bg-slate-950/80 border border-white/10 rounded-lg sm:rounded-xl p-0.5 shrink-0'>
+              {/* ==== */}
+              {/* ==== */}
+              {/* ==== */}
+              {/* ==== */}
               <button
                 type='button'
                 onClick={() => setViewMode('showcase')}
                 title='عرض حيوي متكامل'
-                className={`p-1 sm:p-1.5 rounded-md sm:rounded-lg transition cursor-pointer ${
+                className={`p-1.5 sm:p-2 rounded-lg transition cursor-pointer ${
                   viewMode === 'showcase'
                     ? 'bg-emerald-600 text-white'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                <Layers className='w-3 h-3 sm:w-3.5 sm:h-3.5' />
+                <Layers className='w-3.5 h-3.5 sm:w-4 sm:h-4' />
               </button>
               <button
                 type='button'
                 onClick={() => setViewMode('compact')}
                 title='عرض عروض مضغوط سريع'
-                className={`p-1 sm:p-1.5 rounded-md sm:rounded-lg transition cursor-pointer ${
+                className={`p-1.5 sm:p-2 rounded-lg transition cursor-pointer ${
                   viewMode === 'compact'
                     ? 'bg-emerald-600 text-white'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                <Compass className='w-3 h-3 sm:w-3.5 sm:h-3.5' />
+                <Compass className='w-3.5 h-3.5 sm:w-4 sm:h-4' />
               </button>
+              {/* ===== */}
+              {/* ===== */}
+              {/* ===== */}
+              {/* ===== */}
+              {/* ===== */}
               {/* <button
                 type='button'
                 onClick={() => setViewMode('grid')}
@@ -2961,6 +3034,11 @@ const handleContainerScroll = useCallback(() => {
                           : 'flex-col md:flex-row items-stretch md:items-center'
                       }`}
                     >
+                      {/* =========== */}
+                      {/* =========== */}
+                      {/* =========== */}
+                      {/* =========== */}
+                      {/* =========== */}
                       {/* معرض صور ثابت الأبعاد يعرض الصورة كاملة بدون قص */}
                       <div
                         className={`shrink-0 space-y-2 ${
@@ -2971,12 +3049,75 @@ const handleContainerScroll = useCallback(() => {
                               : 'w-full md:w-60'
                         }`}
                       >
+                        {/* === */}
+                        {/* === */}
+                        {/* === */}
+                        {/* === */}
                         <div
-                          onClick={() => setQuickPeekAdId(ad.id)}
-                          className={`relative w-full rounded-2xl bg-slate-950/95 border border-white/10 flex items-center justify-center p-2 overflow-hidden cursor-pointer group ${
+                          onTouchStart={(e) => {
+                            e.stopPropagation();
+                            triggerTouchCalmPause?.();
+                            cardTouchRef.current = {
+                              id: ad.id,
+                              startX: e.touches[0]?.clientX ?? null,
+                              didSwipe: false,
+                            };
+                          }}
+                          onTouchMove={(e) => {
+                            triggerTouchCalmPause?.();
+                            const state = cardTouchRef.current;
+                            if (
+                              !state ||
+                              state.id !== ad.id ||
+                              state.startX === null
+                            )
+                              return;
+                            const currentX =
+                              e.touches[0]?.clientX ?? state.startX;
+                            if (Math.abs(currentX - state.startX) > 12) {
+                              state.didSwipe = true;
+                            }
+                          }}
+                          onTouchEnd={(e) => {
+                            e.stopPropagation();
+                            triggerTouchCalmPause?.();
+                            const state = cardTouchRef.current;
+                            if (
+                              !state ||
+                              state.id !== ad.id ||
+                              state.startX === null
+                            )
+                              return;
+                            const endX =
+                              e.changedTouches[0]?.clientX ?? state.startX;
+                            const diff = endX - state.startX;
+                            if (Math.abs(diff) > 30 && imgs.length > 1) {
+                              state.didSwipe = true;
+                              setAdImg(
+                                ad.id,
+                                diff > 0 ? activeImgIdx - 1 : activeImgIdx + 1,
+                                imgs.length,
+                              );
+                            }
+                            state.startX = null;
+                          }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const state = cardTouchRef.current;
+                            if (state?.id === ad.id && state.didSwipe) {
+                              state.didSwipe = false;
+                              return;
+                            }
+                            setQuickPeekAdId(ad.id);
+                          }}
+                          className={`relative w-full rounded-2xl bg-slate-950/95 border border-white/10 flex items-center justify-center p-2 overflow-hidden cursor-pointer group touch-pan-y select-none ${
                             viewMode === 'compact' ? 'h-32' : 'h-44 sm:h-48'
                           }`}
                         >
+                          {/* === */}
+                          {/* === */}
+                          {/* === */}
+                          {/* === */}
                           {currentImg ? (
                             <Image
                               src={currentImg}
@@ -2997,7 +3138,15 @@ const handleContainerScroll = useCallback(() => {
                               </span>
                             </div>
                           )}
-
+                          {/* ================ */}
+                          {/* ================ */}
+                          {/* ================ */}
+                          {/* ================ */}
+                          {/* ================ */}
+                          {/* ================ */}
+                          {/* ================ */}
+                          {/* ================ */}
+                          {/* ================ */}
                           {imgs.length > 1 ? (
                             <>
                               <button
@@ -3067,6 +3216,16 @@ const handleContainerScroll = useCallback(() => {
                           </div>
                         ) : null}
                       </div>
+                      {/* =========== */}
+                      {/* =========== */}
+                      {/* =========== */}
+                      {/* =========== */}
+                      {/* =========== */}
+                      {/* =========== */}
+                      {/* =========== */}
+                      {/* =========== */}
+                      {/* =========== */}
+                      {/* =========== */}
 
                       {/* تفاصيل الإعلان وأزرار التفاعل والتواصل */}
                       <div className='flex-1 min-w-0 space-y-2.5'>
@@ -3493,52 +3652,107 @@ const handleContainerScroll = useCallback(() => {
                   );
                   const currentSrc = normalizedList[safeIdx];
 
+                  // ======
+                  // ======
+                  // ======
+                  // ======
+                  // ======
+                  // ======
+                  // ======
+                  // ======
+                  // ====== معرض صور QuickPeek مع Next Image + سحب التاتش ======
                   return (
                     <div className='space-y-2 shrink-0'>
-                      <div className='relative w-full h-[210px] sm:h-[250px] rounded-xl bg-slate-950 border border-white/10 overflow-hidden flex items-center justify-center'>
-                        <img
+                      <div
+                        onTouchStart={(e) => {
+                          e.stopPropagation();
+                          triggerTouchCalmPause?.();
+                          peekDidSwipeRef.current = false;
+                          peekTouchStartXRef.current =
+                            e.touches[0]?.clientX ?? null;
+                        }}
+                        onTouchMove={(e) => {
+                          triggerTouchCalmPause?.();
+                          if (peekTouchStartXRef.current === null) return;
+                          const currentX =
+                            e.touches[0]?.clientX ?? peekTouchStartXRef.current;
+                          if (
+                            Math.abs(currentX - peekTouchStartXRef.current) > 12
+                          ) {
+                            peekDidSwipeRef.current = true;
+                          }
+                        }}
+                        onTouchEnd={(e) => {
+                          e.stopPropagation();
+                          triggerTouchCalmPause?.();
+                          if (peekTouchStartXRef.current === null) return;
+                          const endX =
+                            e.changedTouches[0]?.clientX ??
+                            peekTouchStartXRef.current;
+                          const diff = endX - peekTouchStartXRef.current;
+                          if (
+                            Math.abs(diff) > 30 &&
+                            normalizedList.length > 1
+                          ) {
+                            peekDidSwipeRef.current = true;
+                            setPeekImgIdx((prev) =>
+                              diff > 0
+                                ? (prev - 1 + normalizedList.length) %
+                                  normalizedList.length
+                                : (prev + 1) % normalizedList.length,
+                            );
+                          }
+                          peekTouchStartXRef.current = null;
+                        }}
+                        className='relative w-full h-[210px] sm:h-[250px] rounded-xl bg-slate-950 border border-white/10 overflow-hidden flex items-center justify-center touch-pan-y select-none'
+                      >
+                        <Image
                           key={`${currentSrc}-${safeIdx}`}
                           src={currentSrc}
                           alt={quickPeekAd.title || 'صورة العرض'}
-                          loading='eager'
+                          fill
+                          sizes='(max-width: 640px) 100vw, 640px'
+                          priority
                           decoding='async'
                           draggable={false}
-                          className='max-w-full max-h-full w-auto h-auto object-contain p-1.5 select-none'
+                          className='object-contain p-1.5 select-none'
                         />
 
                         {normalizedList.length > 1 ? (
                           <>
                             <button
                               type='button'
-                              onClick={() =>
+                              onClick={(e) => {
+                                e.stopPropagation();
                                 setPeekImgIdx(
                                   (prev) =>
                                     (prev - 1 + normalizedList.length) %
                                     normalizedList.length,
-                                )
-                              }
+                                );
+                              }}
                               aria-label='الصورة السابقة'
-                              className='absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-sky-300/30 text-sky-200 cursor-pointer shadow-md transition'
+                              className='absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-sky-300/30 text-sky-200 cursor-pointer shadow-md transition z-10'
                             >
                               <ChevronRight className='w-4 h-4' />
                             </button>
 
                             <button
                               type='button'
-                              onClick={() =>
+                              onClick={(e) => {
+                                e.stopPropagation();
                                 setPeekImgIdx(
                                   (prev) => (prev + 1) % normalizedList.length,
-                                )
-                              }
+                                );
+                              }}
                               aria-label='الصورة التالية'
-                              className='absolute left-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-sky-300/30 text-sky-200 cursor-pointer shadow-md transition'
+                              className='absolute left-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-sky-300/30 text-sky-200 cursor-pointer shadow-md transition z-10'
                             >
                               <ChevronLeft className='w-4 h-4' />
                             </button>
                           </>
                         ) : null}
 
-                        <span className='absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-slate-950/85 border border-white/10 text-cyan-200 text-[10px] font-bold tabular-nums'>
+                        <span className='absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-slate-950/85 border border-white/10 text-cyan-200 text-[10px] font-bold tabular-nums z-10'>
                           {safeIdx + 1} / {normalizedList.length}
                         </span>
                       </div>
@@ -3556,13 +3770,15 @@ const handleContainerScroll = useCallback(() => {
                                   : 'border-white/15 opacity-60 hover:opacity-100'
                               }`}
                             >
-                              <img
+                              <Image
                                 src={src}
                                 alt={`صورة ${idx + 1}`}
+                                fill
+                                sizes='40px'
                                 loading='lazy'
                                 decoding='async'
                                 draggable={false}
-                                className='max-w-full max-h-full w-auto h-auto object-contain p-0.5 select-none'
+                                className='object-contain p-0.5 select-none'
                               />
                             </button>
                           ))}
@@ -3571,7 +3787,12 @@ const handleContainerScroll = useCallback(() => {
                     </div>
                   );
                 })()}
-
+                {/* =========== */}
+                {/* =========== */}
+                {/* =========== */}
+                {/* =========== */}
+                {/* =========== */}
+                {/* =========== */}
                 {/* بيانات العرض والوصف */}
                 <div className='rounded-xl bg-slate-950/75 border border-white/[0.07] p-3 space-y-1.5'>
                   <div className='flex flex-wrap items-center justify-between gap-2 text-[11px]'>

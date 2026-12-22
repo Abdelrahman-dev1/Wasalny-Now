@@ -1,25 +1,9 @@
 'use client';
-
 import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import {
-  Lock,
-  Unlock,
-  Mail,
-  User,
-  Phone,
-  ShieldAlert,
-  CheckCircle2,
-  LogIn,
-  UserPlus,
-  ArrowRight,
-  Eye,
-  EyeOff,
-  LogOut,
-} from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { validateEgyptianPhone } from '@/lib/validators';
-import { SITE_CONFIG } from '../config/site';
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, Lock, LogIn, LogOut, Mail, Phone, ShieldAlert, Unlock, User, UserPlus } from 'lucide-react';
 
 interface FieldErrors {
   fullName?: string;
@@ -28,14 +12,31 @@ interface FieldErrors {
   password?: string;
 }
 
-function getSafeNextPath(rawNext: string | null): string | null {
-  if (!rawNext) return null;
-  if (!rawNext.startsWith('/') || rawNext.startsWith('//')) return null;
-  return rawNext;
-}
-
 function isValidEmailFormat(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+function getSafeNextPath(
+  raw: string | null | undefined,
+  fallback = '/',
+): string {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) {
+    return fallback;
+  }
+  return raw;
+}
+
+function getNullableSafeNextPath(
+  raw: string | null | undefined,
+): string | null {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) {
+    return null;
+  }
+  return raw;
+}
+
+function hasValidPhone(phone: string | null | undefined): boolean {
+  return (phone || '').replace(/\D/g, '').length >= 8;
 }
 
 function LoginContent() {
@@ -43,10 +44,13 @@ function LoginContent() {
   const searchParams = useSearchParams();
   const isUnauthorized = searchParams.get('unauthorized') === '1';
   const stepParam = searchParams.get('step');
-  const nextPath = getSafeNextPath(searchParams.get('next'));
+  const phoneRequiredParam = searchParams.get('phone_required');
+  const nextPath = getNullableSafeNextPath(searchParams.get('next'));
 
   const [mode, setMode] = useState<'signin' | 'signup' | 'complete-phone'>(
-    stepParam === 'complete-phone' ? 'complete-phone' : 'signin',
+    stepParam === 'complete-phone' || phoneRequiredParam === '1'
+      ? 'complete-phone'
+      : 'signin',
   );
   const [userId, setUserId] = useState<string | null>(null);
   const [userFirstName, setUserFirstName] = useState<string>('');
@@ -63,11 +67,18 @@ function LoginContent() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
-  // فحص ذكي عند فتح الصفحة: لو اليوزر داخل بـ Google ومفيش رقم موبايل مسجل
+  // فحص ذكي عند فتح الصفحة: لو اليوزر داخل ومفيش رقم موبايل صالح مسجل
   useEffect(() => {
     let active = true;
+
     async function checkSessionPhone() {
-      const supabase = createClient();
+      let supabase: ReturnType<typeof createClient>;
+      try {
+        supabase = createClient();
+      } catch {
+        return;
+      }
+
       const {
         data: { user },
       } = await supabase.auth.getUser();
@@ -76,11 +87,32 @@ function LoginContent() {
 
       const { data: profile } = await supabase
         .from('profiles')
-        .select('phone, full_name, role')
+        .select('phone, full_name, role, is_banned')
         .eq('id', user.id)
         .maybeSingle();
 
       if (!active) return;
+
+      if (profile?.is_banned) {
+        router.replace('/track?banned=1');
+        return;
+      }
+
+      if (profile?.role === 'admin') {
+        router.replace('/admin');
+        return;
+      }
+
+      let storedNext: string | null = null;
+      try {
+        storedNext = window.sessionStorage.getItem('post_auth_next');
+      } catch {
+        storedNext = null;
+      }
+
+      const safeDestination = getSafeNextPath(nextPath || storedNext, '/');
+      const cameForPhoneStep =
+        stepParam === 'complete-phone' || phoneRequiredParam === '1';
 
       const rawName =
         profile?.full_name ||
@@ -89,13 +121,18 @@ function LoginContent() {
         '';
       const firstName = rawName.trim().split(/\s+/)[0] || '';
 
-      if (!profile?.phone) {
+      if (!hasValidPhone(profile?.phone)) {
         setUserId(user.id);
         setUserFirstName(firstName);
         setFullName(rawName);
         setMode('complete-phone');
-      } else if (stepParam === 'complete-phone') {
-        router.replace(nextPath || '/');
+      } else if (cameForPhoneStep) {
+        try {
+          window.sessionStorage.removeItem('post_auth_next');
+        } catch {
+          // تجاهل
+        }
+        router.replace(safeDestination);
       }
     }
 
@@ -103,7 +140,7 @@ function LoginContent() {
     return () => {
       active = false;
     };
-  }, [stepParam, nextPath, router]);
+  }, [stepParam, phoneRequiredParam, nextPath, router]);
 
   function validateFields(
     currentMode: 'signin' | 'signup' | 'complete-phone',
@@ -208,9 +245,16 @@ function LoginContent() {
     setGoogleLoading(true);
     try {
       const supabase = createClient();
+      const safeNext = getNullableSafeNextPath(nextPath);
       const callbackUrl = new URL(`${window.location.origin}/auth/callback`);
-      if (nextPath) {
-        callbackUrl.searchParams.set('next', nextPath);
+
+      if (safeNext) {
+        callbackUrl.searchParams.set('next', safeNext);
+        try {
+          window.sessionStorage.setItem('post_auth_next', safeNext);
+        } catch {
+          // تجاهل في حال منع التخزين
+        }
       }
 
       const { error } = await supabase.auth.signInWithOAuth({
@@ -236,6 +280,7 @@ function LoginContent() {
       const supabase = createClient();
       await supabase.auth.signOut();
       setUserId(null);
+      setUserFirstName('');
       setPhone('');
       switchMode('signin');
       router.refresh();
@@ -273,10 +318,16 @@ function LoginContent() {
 
     try {
       const supabase = createClient();
+      const safeNext = getSafeNextPath(nextPath, '/');
 
-      // حفظ رقم الموبايل الإجباري بعد الدخول بـ Google
+      // 1) حفظ رقم الموبايل الإجباري (بعد Google أو لحساب ناقص رقمه)
       if (mode === 'complete-phone') {
         const phoneCheck = validateEgyptianPhone(phone);
+        if (!phoneCheck.isValid || !phoneCheck.normalized) {
+          setErrorMsg(phoneCheck.error || 'أدخل رقم موبايل مصري صحيح.');
+          return;
+        }
+
         const {
           data: { user },
         } = await supabase.auth.getUser();
@@ -285,7 +336,6 @@ function LoginContent() {
         if (!targetUserId) {
           setErrorMsg('انتهت الجلسة، سجل الدخول مرة أخرى.');
           switchMode('signin');
-          setLoading(false);
           return;
         }
 
@@ -318,7 +368,6 @@ function LoginContent() {
 
         if (upsertError) {
           setErrorMsg('تعذر حفظ رقم الموبايل حالياً. حاول مرة أخرى.');
-          setLoading(false);
           return;
         }
 
@@ -326,122 +375,128 @@ function LoginContent() {
           data: { phone: phoneCheck.normalized },
         });
 
+        try {
+          window.sessionStorage.removeItem('post_auth_next');
+        } catch {
+          // تجاهل
+        }
+
         router.refresh();
-        router.push(nextPath || '/');
+        router.replace(preservedRole === 'admin' ? '/admin' : safeNext);
         return;
       }
 
       const cleanEmail = email.trim().toLowerCase();
 
+      // 2) تسجيل الدخول
       if (mode === 'signin') {
         const { data, error } = await supabase.auth.signInWithPassword({
           email: cleanEmail,
           password,
         });
 
-        if (error) {
+        if (error || !data.user) {
           setErrorMsg('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
-          setLoading(false);
           return;
         }
 
-        const loggedEmail = (data.user?.email || '').toLowerCase();
-        const isAdminEmail =
-          loggedEmail === SITE_CONFIG.adminEmail.toLowerCase();
+        const loggedEmail = (data.user.email || '').toLowerCase();
+        const { data: existingProfile } = await supabase
+          .from('profiles')
+          .select('role, full_name, phone')
+          .eq('id', data.user.id)
+          .maybeSingle();
 
-        if (data.user) {
-          const { data: existingProfile } = await supabase
-            .from('profiles')
-            .select('role, full_name, phone')
-            .eq('id', data.user.id)
-            .maybeSingle();
+        const preservedRole =
+          existingProfile?.role === 'admin' ||
+          existingProfile?.role === 'driver'
+            ? existingProfile.role
+            : 'customer';
 
-          const preservedRole =
-            existingProfile?.role === 'admin' ||
-            existingProfile?.role === 'driver'
-              ? existingProfile.role
-              : 'customer';
+        const { error: upsertError } = await supabase.from('profiles').upsert(
+          {
+            id: data.user.id,
+            email: loggedEmail,
+            full_name:
+              existingProfile?.full_name ||
+              (data.user.user_metadata?.full_name as string | undefined) ||
+              loggedEmail.split('@')[0],
+            role: preservedRole,
+          },
+          { onConflict: 'id' },
+        );
 
-          await supabase.from('profiles').upsert(
-            {
-              id: data.user.id,
-              email: loggedEmail,
-              full_name:
-                existingProfile?.full_name ||
-                (data.user.user_metadata?.full_name as string | undefined) ||
-                loggedEmail.split('@')[0],
-              role: preservedRole,
-            },
-            { onConflict: 'id' },
+        if (upsertError) {
+          setErrorMsg('تعذر تحديث بيانات الحساب حالياً.');
+          return;
+        }
+
+        const isAdminRole = preservedRole === 'admin';
+        if (!hasValidPhone(existingProfile?.phone) && !isAdminRole) {
+          setUserId(data.user.id);
+          setUserFirstName(
+            (existingProfile?.full_name || '').trim().split(/\s+/)[0] || '',
           );
-
-          // لو حساب قديم بدون رقم موبايل ومش أدمن، نطلب رقمه فوراً
-          if (!existingProfile?.phone && !isAdminEmail) {
-            setUserId(data.user.id);
-            setUserFirstName(
-              (existingProfile?.full_name || '').trim().split(/\s+/)[0] || '',
-            );
-            setMode('complete-phone');
-            setLoading(false);
-            return;
-          }
+          setMode('complete-phone');
+          return;
         }
 
         router.refresh();
-        if (isAdminEmail) {
-          router.push('/admin');
-        } else if (nextPath) {
-          router.push(nextPath);
-        } else {
-          router.push('/');
-        }
-      } else {
-        const phoneCheck = validateEgyptianPhone(phone);
-        const { data, error } = await supabase.auth.signUp({
-          email: cleanEmail,
-          password,
-          options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback${
-              nextPath ? `?next=${encodeURIComponent(nextPath)}` : ''
-            }`,
-            data: {
-              full_name: fullName.trim(),
-              phone: phoneCheck.normalized,
-            },
-          },
-        });
+        router.replace(isAdminRole ? '/admin' : safeNext);
+        return;
+      }
 
-        if (error) {
-          setErrorMsg(
-            'تعذر إنشاء الحساب حالياً. قد يكون البريد مسجلاً مسبقاً أو البيانات غير مكتملة.',
-          );
-          setLoading(false);
+      // 3) إنشاء حساب جديد (رقم الموبايل إجباري)
+      const phoneCheck = validateEgyptianPhone(phone);
+      if (!phoneCheck.isValid || !phoneCheck.normalized) {
+        setErrorMsg(phoneCheck.error || 'رقم الموبايل المصري مطلوب.');
+        return;
+      }
+
+      const { data, error } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback${
+            nextPath ? `?next=${encodeURIComponent(safeNext)}` : ''
+          }`,
+          data: {
+            full_name: fullName.trim(),
+            phone: phoneCheck.normalized,
+          },
+        },
+      });
+
+      if (error) {
+        setErrorMsg(
+          'تعذر إنشاء الحساب حالياً. قد يكون البريد مسجلاً مسبقاً أو البيانات غير مكتملة.',
+        );
+        return;
+      }
+
+      if (data.session && data.user) {
+        const { error: upsertError } = await supabase.from('profiles').upsert(
+          {
+            id: data.user.id,
+            email: cleanEmail,
+            full_name: fullName.trim(),
+            phone: phoneCheck.normalized,
+            role: 'customer',
+          },
+          { onConflict: 'id' },
+        );
+
+        if (upsertError) {
+          setErrorMsg('تم إنشاء الحساب لكن تعذر حفظ رقم الموبايل.');
           return;
         }
 
-        if (data.session && data.user) {
-          await supabase.from('profiles').upsert(
-            {
-              id: data.user.id,
-              email: cleanEmail,
-              full_name: fullName.trim(),
-              phone: phoneCheck.normalized,
-              role: 'customer',
-            },
-            { onConflict: 'id' },
-          );
-
-          router.refresh();
-          if (nextPath) {
-            router.push(nextPath);
-          } else {
-            router.push('/');
-          }
-        } else {
-          setInfoMsg(
-            'تم إرسال رابط تأكيد إلى بريدك الإلكتروني. فعّل الحساب أولاً ثم سجل دخولك.',
-          );
-        }
+        router.refresh();
+        router.replace(safeNext);
+      } else {
+        setInfoMsg(
+          'تم إرسال رابط تأكيد إلى بريدك الإلكتروني. فعّل الحساب أولاً ثم سجل دخولك.',
+        );
       }
     } catch {
       setErrorMsg('حدث خطأ غير متوقع أثناء الاتصال. حاول مرة أخرى.');
@@ -454,7 +509,16 @@ function LoginContent() {
     mode === 'complete-phone'
       ? validateEgyptianPhone(phone).isValid
       : password.length >= 6;
-
+  // ===================
+  // ===================
+  // ===================
+  // ===================
+  // ===================
+  // ===================
+  // ===================
+  // ===================
+  // ===================
+  // ===================
   return (
     <div className='relative w-full max-w-[370px] sm:max-w-[420px] mx-auto px-2.5 sm:px-0 py-3 sm:py-6'>
       {/* Soft Blue & Emerald Aura behind Card */}
@@ -529,21 +593,30 @@ function LoginContent() {
 
         {/* Alerts */}
         {isUnauthorized ? (
-          <div className='p-2.5 rounded-xl bg-rose-950/85 border border-rose-500/35 text-rose-200 text-[11px] sm:text-xs flex items-center gap-2'>
+          <div
+            dir='rtl'
+            className='p-2.5 rounded-xl bg-rose-950/85 border border-rose-500/35 text-rose-200 text-[11px] sm:text-xs flex items-center gap-2'
+          >
             <ShieldAlert className='w-4 h-4 text-rose-400 shrink-0' />
             <span>هذه الصفحة مخصصة لحساب الإدارة المعتمد فقط.</span>
           </div>
         ) : null}
 
         {errorMsg ? (
-          <div className='p-2.5 rounded-xl bg-rose-950/85 border border-rose-500/35 text-rose-200 text-[11px] sm:text-xs flex items-center gap-2'>
+          <div
+            dir='rtl'
+            className='p-2.5 rounded-xl bg-rose-950/85 border border-rose-500/35 text-rose-200 text-[11px] sm:text-xs flex items-center gap-2'
+          >
             <ShieldAlert className='w-4 h-4 text-rose-400 shrink-0' />
             <span>{errorMsg}</span>
           </div>
         ) : null}
 
         {infoMsg ? (
-          <div className='p-2.5 rounded-xl bg-emerald-950/85 border border-emerald-500/35 text-emerald-200 text-[11px] sm:text-xs flex items-center gap-2'>
+          <div
+            dir='rtl'
+            className='p-2.5 rounded-xl bg-emerald-950/85 border border-emerald-500/35 text-emerald-200 text-[11px] sm:text-xs flex items-center gap-2'
+          >
             <CheckCircle2 className='w-4 h-4 text-emerald-400 shrink-0' />
             <span>{infoMsg}</span>
           </div>
@@ -566,6 +639,7 @@ function LoginContent() {
                   maxLength={11}
                   dir='ltr'
                   autoFocus
+                  autoComplete='tel-national'
                   value={phone}
                   onChange={(e) => handleFieldChange('phone', e.target.value)}
                   onBlur={() => handleFieldBlur('phone')}
@@ -587,7 +661,7 @@ function LoginContent() {
 
             <button
               type='submit'
-              disabled={loading}
+              disabled={loading || googleLoading}
               className='w-full py-2 sm:py-2.5 px-4 rounded-xl font-extrabold text-xs sm:text-sm text-white disabled:opacity-50 transition-all duration-200 active:scale-[0.98] cursor-pointer shadow-md bg-gradient-to-r from-emerald-600 to-blue-600 hover:from-emerald-500 hover:to-blue-500'
             >
               {loading ? 'جاري الحفظ...' : 'حفظ الرقم والمتابعة'}
@@ -605,33 +679,90 @@ function LoginContent() {
           </form>
         ) : (
           <>
+            {/* ============================ */}
+            {/* ============================ */}
+            {/* ============================ */}
+            {/* ============================ */}
+            {/* ============================ */}
+            {/* ============================ */}
+            {/* ============================ */}
+            {/* ============================ */}
+            {/* ============================ */}
+            {/* ============================ */}
+            {/* ============================ */}
+            {/* ============================ */}
+            {/* ============================ */}
+            {/* ============================ */}
             {/* Google Quick Sign-In */}
             <button
               type='button'
-              dir='ltr'
+              dir='rtl'
               onClick={handleGoogleLogin}
               disabled={googleLoading || loading}
-              className='group relative overflow-hidden w-full py-2 sm:py-2.5 px-3 sm:px-3.5 rounded-xl bg-gradient-to-r from-blue-600/30 via-slate-800/95 to-emerald-600/30 hover:from-blue-600/35 hover:via-slate-800 hover:to-emerald-600/35 border border-emerald-400/50 hover:border-emerald-400/75 text-white disabled:opacity-50 font-bold text-xs sm:text-[13px] flex items-center justify-between gap-2 transition-all duration-300 active:scale-[0.98] cursor-pointer shadow-[0_6px_20px_rgba(16,185,129,0.14)]'
+              className='group relative overflow-hidden w-full py-3 px-4 rounded-2xl bg-[#07262b]/90 hover:bg-[#093238] border border-emerald-400/35 hover:border-teal-300/75 text-white disabled:opacity-50 font-bold text-xs sm:text-[13px] flex items-center justify-between gap-3 transition-all duration-300 active:scale-[0.985] cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_10px_28px_-8px_rgba(16,185,129,0.28)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_14px_34px_-6px_rgba(20,184,166,0.42)]'
             >
+              {/* توهج خلفي متماشي مع الكارت */}
               <span
                 aria-hidden='true'
-                className='pointer-events-none absolute -inset-x-6 inset-y-0 bg-gradient-to-r from-blue-400/10 via-emerald-400/15 to-blue-400/10'
+                className='pointer-events-none absolute -inset-x-10 -top-10 h-24 bg-[radial-gradient(ellipse_at_center,rgba(52,211,153,0.26),rgba(56,189,248,0.12)_55%,transparent_75%)] opacity-85 group-hover:opacity-100 transition-opacity duration-300'
               />
 
-              <span className='relative flex items-center gap-2 min-w-0 text-left'>
-                <span className='w-5 h-5 sm:w-[22px] sm:h-[22px] rounded-md bg-gradient-to-tr from-blue-500 via-cyan-400 to-emerald-400 text-slate-950 text-[11px] font-black flex items-center justify-center shrink-0 shadow-sm ring-1 ring-white/25 scale-105 transition-transform duration-300 group-hover:scale-110'>
-                  G
+              {/* ومضة مسح خفيفة تشتغل على الفون والكمبيوتر (دورية + عند الهوفر) */}
+              <span
+                aria-hidden='true'
+                className='pointer-events-none absolute inset-y-0 -right-1/2 w-1/2 -skew-x-12 bg-gradient-to-l from-transparent via-emerald-200/20 to-transparent animate-[googleSweep_4.2s_ease-in-out_infinite] motion-reduce:animate-none'
+              />
+
+              <span className='relative flex items-center gap-3 min-w-0'>
+                <span className='w-7 h-7 rounded-xl bg-slate-950/75 border border-emerald-300/30 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(16,185,129,0.22)] group-hover:scale-105 transition-transform duration-300'>
+                  <svg
+                    viewBox='0 0 24 24'
+                    className='w-4 h-4'
+                    aria-hidden='true'
+                  >
+                    <path
+                      fill='#4285F4'
+                      d='M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.5-1.14 2.77-2.4 3.62v3.01h3.88c2.27-2.09 3.54-5.17 3.54-8.87z'
+                    />
+                    <path
+                      fill='#34A853'
+                      d='M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.01c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.26v3.11C3.23 21.3 7.31 24 12 24z'
+                    />
+                    <path
+                      fill='#FBBC05'
+                      d='M5.28 14.28c-.24-.72-.38-1.49-.38-2.28s.14-1.56.38-2.28V6.61H1.26A11.97 11.97 0 0 0 0 12c0 1.93.46 3.75 1.26 5.39l4.02-3.11z'
+                    />
+                    <path
+                      fill='#EA4335'
+                      d='M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.23 2.7 1.26 6.61l4.02 3.11c.95-2.85 3.6-4.96 6.72-4.96z'
+                    />
+                  </svg>
                 </span>
-                <span className='truncate text-white tracking-wide'>
-                  {googleLoading ? 'Connecting...' : 'Continue with Google'}
+
+                <span className='truncate text-emerald-50 tracking-wide'>
+                  {googleLoading
+                    ? 'جاري الاتصال بـ Google...'
+                    : 'المتابعة باستخدام حساب Google'}
                 </span>
               </span>
 
-              <span className='relative flex items-center justify-center w-5 h-5 sm:w-[22px] sm:h-[22px] rounded-md bg-emerald-400/15 border border-emerald-400/35 shrink-0'>
-                <ArrowRight className='w-3.5 h-3.5 text-emerald-300 animate-pulse' />
+              {/* سهم متابعة للشمال بحركة خفيفة تظهر على الفون */}
+              <span className='relative flex items-center justify-center w-7 h-7 rounded-xl bg-emerald-400/15 border border-emerald-300/30 text-emerald-200 shrink-0'>
+                <ArrowLeft className='w-4 h-4 animate-[nudgeLeft_4.2s_ease-in-out_infinite] motion-reduce:animate-none' />
               </span>
             </button>
-
+            {/* =================== */}
+            {/* =================== */}
+            {/* =================== */}
+            {/* =================== */}
+            {/* =================== */}
+            {/* =================== */}
+            {/* =================== */}
+            {/* =================== */}
+            {/* =================== */}
+            {/* =================== */}
+            {/* =================== */}
+            {/* =================== */}
             {/* Divider */}
             <div className='relative flex items-center justify-center text-[10px] sm:text-[11px] font-semibold text-slate-400'>
               <span className='w-full border-t border-slate-700/70' />
@@ -837,6 +968,23 @@ function LoginContent() {
       </div>
     </div>
   );
+  // ============
+  // ============
+  // ============
+  // ============
+  // ============
+  // ============
+  // ============
+  // ============
+  // ============
+  // ============
+  // ============
+  // ============
+  // ============
+  // ============
+  // ============
+  // ============
+  // ============
 }
 
 export default function LoginPage() {

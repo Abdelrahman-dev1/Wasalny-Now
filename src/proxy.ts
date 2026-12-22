@@ -1,6 +1,36 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import { SITE_CONFIG } from './app/config/site';
+
+const BANNED_REDIRECT_PATH = '/track';
+// مؤقت لحد ما نحدد مسار/واجهة إكمال الفون من الجزء القادم
+const PHONE_FALLBACK_PATH = '/login';
+
+function hasValidPhone(phone: unknown): boolean {
+  if (typeof phone !== 'string') return false;
+  const digitsOnly = phone.replace(/\D/g, '');
+  return digitsOnly.length >= 8;
+}
+
+function copyCookies(source: NextResponse, target: NextResponse) {
+  source.cookies.getAll().forEach((cookie) => {
+    target.cookies.set(cookie);
+  });
+}
+
+function isPublicPath(pathname: string): boolean {
+  return (
+    pathname === '/' ||
+    pathname === '/manifest.json' ||
+    pathname === '/favicon.ico' ||
+    pathname === '/robots.txt' ||
+    pathname === '/sitemap.xml' ||
+    pathname.startsWith('/icons/') ||
+    pathname.startsWith('/ads') ||
+    pathname.startsWith('/login') ||
+    pathname.startsWith('/auth/callback') ||
+    pathname.startsWith('/api')
+  );
+}
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({
@@ -41,63 +71,65 @@ export async function proxy(request: NextRequest) {
 
   const pathname = request.nextUrl.pathname;
 
-  // 1. حماية مسارات الأدمن (/admin/...)
-  if (pathname.startsWith('/admin')) {
-    if (!user) {
-      const redirectUrl = request.nextUrl.clone();
-      redirectUrl.pathname = '/login';
-      redirectUrl.searchParams.set('next', pathname);
-      return NextResponse.redirect(redirectUrl);
-    }
-
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role, is_banned')
-      .eq('id', user.id)
-      .maybeSingle();
-
-    const emailMatch =
-      (user.email || '').toLowerCase() ===
-      SITE_CONFIG.adminEmail.toLowerCase();
-    const isAdminRole = profile?.role === 'admin' || emailMatch;
-
-    if (!isAdminRole || profile?.is_banned) {
-      const redirectUrl = request.nextUrl.clone();
-      redirectUrl.pathname = '/login';
-      redirectUrl.searchParams.set('unauthorized', '1');
-      return NextResponse.redirect(redirectUrl);
-    }
-
+  // السماح بالمسارات العامة (بما فيها /ads و /login و /auth/callback و /api)
+  if (isPublicPath(pathname)) {
     return response;
   }
 
-  // 2. حماية مسارات الطلبات والسائق ولوحة الشرف (/order, /driver, /leaderboard)
-  const isProtectedCustomerRoute =
-    pathname.startsWith('/order') ||
-    pathname.startsWith('/driver') ||
-    pathname.startsWith('/leaderboard');
+  // أي مسار تاني يتطلب تسجيل دخول
+  if (!user) {
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.pathname = '/login';
+    redirectUrl.searchParams.set('next', pathname);
+    const redirectResponse = NextResponse.redirect(redirectUrl);
+    copyCookies(response, redirectResponse);
+    return redirectResponse;
+  }
 
-  if (isProtectedCustomerRoute) {
-    if (!user) {
+  const { data: profile, error: profileError } = await supabase
+    .from('profiles')
+    .select('role, is_banned, phone')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  if (profileError) {
+    return response;
+  }
+
+  const isTrackRoute = pathname.startsWith(BANNED_REDIRECT_PATH);
+  const isAdminRoute = pathname.startsWith('/admin');
+
+  // 1. لو المستخدم محظور: يروح على /track فقط (لمنع loop)
+  if (profile?.is_banned && !isTrackRoute) {
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.pathname = BANNED_REDIRECT_PATH;
+    redirectUrl.searchParams.set('banned', '1');
+    const redirectResponse = NextResponse.redirect(redirectUrl);
+    copyCookies(response, redirectResponse);
+    return redirectResponse;
+  }
+
+  // 2. حماية /admin بصلاحية الدور فقط
+  if (isAdminRoute) {
+    if (profile?.role !== 'admin' || profile?.is_banned) {
       const redirectUrl = request.nextUrl.clone();
       redirectUrl.pathname = '/login';
-      redirectUrl.searchParams.set('next', pathname);
-      return NextResponse.redirect(redirectUrl);
+      redirectUrl.searchParams.set('unauthorized', '1');
+      const redirectResponse = NextResponse.redirect(redirectUrl);
+      copyCookies(response, redirectResponse);
+      return redirectResponse;
     }
+  }
 
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('is_banned')
-      .eq('id', user.id)
-      .maybeSingle();
-
-    // إذا كان العميل محظوراً: نحوّله فوراً إلى بروفايله (/track) حيث يظهر له سبب الحظر وزر واتساب الإدارة
-    if (profile?.is_banned) {
-      const redirectUrl = request.nextUrl.clone();
-      redirectUrl.pathname = '/track';
-      redirectUrl.searchParams.set('banned', '1');
-      return NextResponse.redirect(redirectUrl);
-    }
+  // 3. فحص رقم الفون الإجباري (مؤقتًا لحد ما نربط واجهة الفون الفعلية)
+  if (!hasValidPhone(profile?.phone) && !isTrackRoute) {
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.pathname = PHONE_FALLBACK_PATH;
+    redirectUrl.searchParams.set('phone_required', '1');
+    redirectUrl.searchParams.set('next', pathname);
+    const redirectResponse = NextResponse.redirect(redirectUrl);
+    copyCookies(response, redirectResponse);
+    return redirectResponse;
   }
 
   return response;
@@ -105,9 +137,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/admin/:path*',
-    '/driver/:path*',
-    '/order/:path*',
-    '/leaderboard/:path*',
+    '/((?!_next/static|_next/image|favicon.ico|manifest.json|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|css|js|map|json|webmanifest)$).*)',
   ],
 };
