@@ -34,11 +34,13 @@ import {
   ChevronLeft,
   Calendar,
   Clock,
+  Bell,
 } from 'lucide-react';
 
 
 import { createClient } from '@/lib/supabase/client';
 import { generateDriverArchivePdf } from '@/lib/driver-docs';
+import DriverTgReminderTab from '@/components/admin/DriverTgReminderTab';
 
 
 // ============
@@ -167,6 +169,9 @@ export default function AdminDriversPage() {
   // ==============================
   // ==============================
   // ==============================
+
+
+
   // ==============================
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(5);
@@ -191,7 +196,6 @@ export default function AdminDriversPage() {
   >('newest');
 
   // تبويب داخل نافذة المراجعة ('overview' | 'finance')
-  const [modalTab, setModalTab] = useState<'overview' | 'finance'>('overview');
 
   // فورم إضافة / تعديل دفعة
   const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null);
@@ -377,6 +381,9 @@ export default function AdminDriversPage() {
   // ==============================
   // ==============================
   // ==============================
+  const [modalTab, setModalTab] = useState<'overview' | 'finance' | 'telegram'>(
+    'overview',
+  );
   // ==============================
   // ==============================
   // ==============================
@@ -2302,13 +2309,22 @@ const driverTiming = formatRideTiming(d.created_at) ?? {
                     {/* === */}
                     {/* === */}
                     {/* === */}
+                    {/* === */}
+                    {/* === */}
+                    {/* === */}
+                    {/* === */}
+                    {/* === */}
+                    {/* === */}
+                    {/* === */}
+                    {/* === */}
+                    {/* === */}
 
                     <div className='space-y-1'>
                       <h2 className='text-lg font-extrabold text-white'>
                         مراجعة ملف السائق:{' '}
                         {selectedDriver.profiles?.full_name || 'سائق'}
                       </h2>
-                      <div className='flex items-center gap-2'>
+                      <div className='flex flex-wrap items-center gap-2'>
                         <button
                           type='button'
                           onClick={() => setModalTab('overview')}
@@ -2332,9 +2348,38 @@ const driverTiming = formatRideTiming(d.created_at) ?? {
                           <Wallet className='w-3.5 h-3.5' />
                           <span>الاشتراك وسجل الفلوس</span>
                         </button>
+                        <button
+                          type='button'
+                          onClick={() => setModalTab('telegram')}
+                          className={`px-3 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                            modalTab === 'telegram'
+                              ? 'bg-sky-600 text-white'
+                              : 'bg-white/5 text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          <Bell className='w-3.5 h-3.5' />
+                          <span>تذكير تيليجرام</span>
+                        </button>
                       </div>
                     </div>
-
+                    {/* ================= */}
+                    {/* ================= */}
+                    {/* ================= */}
+                    {/* ================= */}
+                    {/* ================= */}
+                    {/* ================= */}
+                    {/* ================= */}
+                    {/* ================= */}
+                    {/* ================= */}
+                    {/* ================= */}
+                    {/* ================= */}
+                    {/* ================= */}
+                    {/* ================= */}
+                    {/* ================= */}
+                    {/* ================= */}
+                    {/* ================= */}
+                    {/* ================= */}
+                    {/* ================= */}
                     <button
                       type='button'
                       onClick={() => setSelectedDriver(null)}
@@ -2343,8 +2388,27 @@ const driverTiming = formatRideTiming(d.created_at) ?? {
                       Close
                     </button>
                   </div>
-
-                  {modalTab === 'overview' ? (
+                  {/* =========== */}
+                  {/* =========== */}
+                  {/* =========== */}
+                  {/* =========== */}
+                  {/* =========== */}
+                  {/* =========== */}
+                  {/* =========== */}
+                  {/* {modalTab === 'overview' ? ( */}
+                  {modalTab === 'overview' && (
+                    // =====
+                    // =====
+                    // =====
+                    // =====
+                    // =====
+                    // =====
+                    // =====
+                    // =====
+                    // =====
+                    // =====
+                    // =====
+                    // =====
                     <>
                       <div className='grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-200 bg-slate-900/50 p-4 rounded-2xl'>
                         <div>
@@ -2487,7 +2551,29 @@ const driverTiming = formatRideTiming(d.created_at) ?? {
                         </div>
                       </div>
                     </>
-                  ) : (
+                    // ==========
+                    // ==========
+                    // ==========
+                    // ==========
+                    // ==========
+                    // ==========
+                    // ==========
+                    // ==========
+                    // ==========
+                    // ==========
+                    // ==========
+                  )}
+                  {/* // == // == // == // == */}
+                  {/* : ( */}
+                  {/* // ============ // ============ */}
+                  {modalTab === 'finance' && (
+                    // ============
+                    // ============
+                    // ============
+                    // ============
+                    // ============
+                    // ============
+                    // ============
                     <div className='space-y-5 text-xs'>
                       {/* ملخص مالي سريع */}
                       <div className='grid grid-cols-2 sm:grid-cols-4 gap-3'>
@@ -2895,7 +2981,36 @@ const driverTiming = formatRideTiming(d.created_at) ?? {
                         )}
                       </div>
                     </div>
+                    // =================
+                    // =================
+                    // =================
+                    // =================
+                    // =================
+                    // =================
+                    // =================
+                    // =================
+                    // =================
+                    // =================
                   )}
+                  {/* ============= */}
+                  {/* ============= */}
+                  {/* ============= */}
+                  {/* ============= */}
+                  {/* ============= */}
+                  {modalTab === 'telegram' && (
+                    <DriverTgReminderTab
+                      driverId={selectedDriver.id}
+                      driverName={selectedDriver.profiles?.full_name || 'سائق'}
+                    />
+                  )}
+                  {/* ============= */}
+                  {/* ============= */}
+                  {/* ============= */}
+                  {/* ============= */}
+                  {/* ============= */}
+                  {/* ============= */}
+                  {/* ============= */}
+                  {/* ============= */}
                 </div>
               </div>
             );
