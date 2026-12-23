@@ -53,9 +53,9 @@ function formatCurrencyEgp(value: unknown): string {
 
 function formatRideType(value: unknown): string {
   const raw = String(value || "").trim().toLowerCase();
-  if (raw === "parcel") return "توصيل طرد";
-  if (raw === "ride") return "مشوار";
-  if (raw === "errand") return "مهمة / مشوار خاص";
+  if (raw === "passenger") return "ركاب";
+  if (raw === "parcel") return "أمانات";
+  if (raw === "home_orders") return "طلبات البيت";
   return raw ? cleanText(raw, "") : "";
 }
 

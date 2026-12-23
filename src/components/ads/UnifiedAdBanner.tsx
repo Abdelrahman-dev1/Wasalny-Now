@@ -583,15 +583,21 @@ const previewSrc = images[previewIdx]?.url || activeImage?.url || '';
           </span>
 
           {itemsCount > 1 ? (
-            <div className='flex items-center gap-0.5 shrink-0'>
+            // ====
+            // ====
+            // ====
+            // ====
+            // ====
+            // ====
+            <div className='flex items-center gap-1 sm:gap-0.5 shrink-0'>
               <button
                 type='button'
                 onClick={goPrevAd}
                 title='الإعلان السابق'
                 aria-label='الإعلان السابق'
-                className='p-1 rounded-md bg-white/[0.05] hover:bg-white/[0.12] text-slate-200 cursor-pointer active:scale-95 transition shrink-0'
+                className='p-1.5 sm:p-1 rounded-md bg-white/[0.05] hover:bg-white/[0.12] text-slate-200 cursor-pointer active:scale-95 transition shrink-0'
               >
-                <ChevronRight className='w-3 h-3' />
+                <ChevronRight className='w-3.5 h-3.5 sm:w-3 sm:h-3' />
               </button>
 
               <button
@@ -607,12 +613,12 @@ const previewSrc = images[previewIdx]?.url || activeImage?.url || '';
                     ? 'تشغيل التبديل التلقائي'
                     : 'إيقاف التبديل التلقائي'
                 }
-                className='p-1 rounded-md bg-white/[0.05] hover:bg-white/[0.12] text-emerald-300/90 cursor-pointer active:scale-95 transition shrink-0'
+                className='p-1.5 sm:p-1 rounded-md bg-white/[0.05] hover:bg-white/[0.12] text-emerald-300/90 cursor-pointer active:scale-95 transition shrink-0'
               >
                 {pausedImages ? (
-                  <Play className='w-3 h-3' />
+                  <Play className='w-3.5 h-3.5 sm:w-3 sm:h-3' />
                 ) : (
-                  <Pause className='w-3 h-3' />
+                  <Pause className='w-3.5 h-3.5 sm:w-3 sm:h-3' />
                 )}
               </button>
 
@@ -621,12 +627,20 @@ const previewSrc = images[previewIdx]?.url || activeImage?.url || '';
                 onClick={goNextAd}
                 title='الإعلان التالي'
                 aria-label='الإعلان التالي'
-                className='p-1 rounded-md bg-white/[0.05] hover:bg-white/[0.12] text-slate-200 cursor-pointer active:scale-95 transition shrink-0'
+                className='p-1.5 sm:p-1 rounded-md bg-white/[0.05] hover:bg-white/[0.12] text-slate-200 cursor-pointer active:scale-95 transition shrink-0'
               >
-                <ChevronLeft className='w-3 h-3' />
+                <ChevronLeft className='w-3.5 h-3.5 sm:w-3 sm:h-3' />
               </button>
             </div>
-          ) : null}
+          ) : // ====
+          // ====
+          // ====
+          // ====
+          // ====
+          // ====
+          // ====
+          // ====
+          null}
         </div>
 
         <div className='flex items-center gap-1 shrink-0'>
@@ -783,12 +797,12 @@ const previewSrc = images[previewIdx]?.url || activeImage?.url || '';
                 aria-label='تكبير الصورة'
                 className='absolute inset-0 z-10 w-full h-full cursor-zoom-in bg-transparent focus:outline-none'
               />
-{/* === */}
-{/* === */}
-{/* === */}
-{/* === */}
-{/* === */}
-{/* === */}
+              {/* === */}
+              {/* === */}
+              {/* === */}
+              {/* === */}
+              {/* === */}
+              {/* === */}
               {imagesCount > 1 ? (
                 <div className='pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 flex items-center justify-between z-20 px-1'>
                   <button

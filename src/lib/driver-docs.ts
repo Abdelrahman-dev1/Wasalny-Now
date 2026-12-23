@@ -79,7 +79,6 @@ export async function mergeAndCompressIdCard(
 // ========
 // ========
 // ========
-// ========
 export async function generatePrintableQrCardPdf(
   payload: DriverCardPayload
 ): Promise<void> {
@@ -96,13 +95,13 @@ export async function generatePrintableQrCardPdf(
   });
   const qrImg = await loadImageFromSrc(qrDataUrl);
 
-  // كارت مضغوط أقصر من A7 عشان مفيش فراغ تحت الاسم (74mm x 90mm)
-  const pdfW = 74;
-  const pdfH = 90;
+  // كارت أصغر وأكثر إحكامًا مع الحفاظ على نفس النسب والهوية
+  const pdfW = 68;
+  const pdfH = 84;
 
   const canvas = document.createElement("canvas");
-  canvas.width = 740;
-  canvas.height = 900;
+  canvas.width = 680;
+  canvas.height = 840;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
@@ -118,8 +117,8 @@ export async function generatePrintableQrCardPdf(
 
   // إطار بنفسجي قريب
   ctx.strokeStyle = "#8b5cf6";
-  ctx.lineWidth = 7;
-  roundRect(ctx, 18, 18, w - 36, h - 36, 26);
+  ctx.lineWidth = 6;
+  roundRect(ctx, 16, 16, w - 32, h - 32, 24);
   ctx.stroke();
 
   // شريط علوي بالهوية الرباعية
@@ -128,38 +127,57 @@ export async function generatePrintableQrCardPdf(
   grad.addColorStop(0.5, "#2563eb");
   grad.addColorStop(1, "#10b981");
   ctx.fillStyle = grad;
-  ctx.fillRect(42, 42, w - 84, 9);
+  ctx.fillRect(38, 38, w - 76, 8);
 
-  // العنوان والوصف متقاربين
+  // العنوان منفصل بوضوح عن الوصف
   ctx.fillStyle = "#ffffff";
-  ctx.font = "800 52px 'Plus Jakarta Sans', 'Cairo', sans-serif";
-  ctx.fillText("وصلني ناو", w / 2, 110);
+  ctx.font = "800 44px 'Plus Jakarta Sans', 'Cairo', sans-serif";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillText("وصلني ناو", w / 2, 102);
 
-  ctx.fillStyle = "#cbd5e1";
-  ctx.font = "700 26px 'Cairo', sans-serif";
-  ctx.fillText("سائق معتمد • خدمة توصيل القرية", w / 2, 152);
+  // شارة/ميدالية اعتماد + علامة صح + وصف هادي بلون مميز
+  const badgeText = "سائق معتمد • خدمة توصيل القرية";
+  ctx.font = "600 21px 'Cairo', sans-serif";
+  const textWidth = ctx.measureText(badgeText).width;
+  const badgeY = 144;
+
+  // ميدالية صغيرة يسار النص (في اتجاه RTL) ومؤشر صح يمين النص
+  const medalX = w / 2 - textWidth / 2 - 22;
+  const checkX = w / 2 + textWidth / 2 + 18;
+  drawMiniMedal(ctx, medalX, badgeY - 7);
+  drawMiniCheckBadge(ctx, checkX, badgeY - 7);
+
+  ctx.fillStyle = "#93c5fd";
+  ctx.fillText(badgeText, w / 2, badgeY);
 
   // مربع QR
-  const qrSize = 460;
-  const qrPad = 16;
+  const qrSize = 420;
+  const qrPad = 14;
   const qrX = (w - qrSize) / 2;
-  const qrY = 182;
+  const qrY = 174;
 
   ctx.fillStyle = "#ffffff";
-  roundRect(ctx, qrX - qrPad, qrY - qrPad, qrSize + qrPad * 2, qrSize + qrPad * 2, 22);
+  roundRect(
+    ctx,
+    qrX - qrPad,
+    qrY - qrPad,
+    qrSize + qrPad * 2,
+    qrSize + qrPad * 2,
+    20
+  );
   ctx.fill();
   ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
 
-  // اسم السائق قريب من الـ QR
-  const nameY = qrY + qrSize + 76;
+  // اسم السائق بمسافة مريحة تحت الـ QR
+  const nameY = qrY + qrSize + 68;
   ctx.fillStyle = "#ffffff";
-  ctx.font = "800 44px 'Cairo', 'Plus Jakarta Sans', sans-serif";
+  ctx.font = "800 38px 'Cairo', 'Plus Jakarta Sans', sans-serif";
   ctx.fillText(payload.fullName, w / 2, nameY);
 
-  // سطر المسح لازق بمقاس منطقي تحت الاسم
+  // سطر المسح أسفل الاسم مباشرة
   ctx.fillStyle = "#6ee7b7";
-  ctx.font = "700 24px 'Cairo', sans-serif";
-  ctx.fillText("امسح الكود لفتح الصفحة", w / 2, nameY + 46);
+  ctx.font = "700 21px 'Cairo', sans-serif";
+  ctx.fillText("امسح الكود لفتح الصفحة", w / 2, nameY + 40);
 
   const imgData = canvas.toDataURL("image/jpeg", 0.92);
   const pdf = new jsPDF({
@@ -170,7 +188,70 @@ export async function generatePrintableQrCardPdf(
   pdf.addImage(imgData, "JPEG", 0, 0, pdfW, pdfH);
   pdf.save(`وصلني_ناو-QR-${payload.fullName.replace(/\s+/g, "-")}.pdf`);
 }
-// ========
+
+function drawMiniCheckBadge(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number
+) {
+  ctx.save();
+  ctx.direction = "ltr";
+  ctx.fillStyle = "rgba(16, 185, 129, 0.18)";
+  ctx.strokeStyle = "#34d399";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = "#a7f3d0";
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(cx - 4.5, cy + 0.5);
+  ctx.lineTo(cx - 1.2, cy + 4);
+  ctx.lineTo(cx + 5, cy - 3.5);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawMiniMedal(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number
+) {
+  ctx.save();
+  ctx.direction = "ltr";
+
+  // شريطان صغيرات للميدالية
+  ctx.fillStyle = "#60a5fa";
+  ctx.beginPath();
+  ctx.moveTo(cx - 5, cy + 4);
+  ctx.lineTo(cx - 1, cy + 4);
+  ctx.lineTo(cx - 3.5, cy + 12);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#fbbf24";
+  ctx.beginPath();
+  ctx.moveTo(cx + 1, cy + 4);
+  ctx.lineTo(cx + 5, cy + 4);
+  ctx.lineTo(cx + 3.5, cy + 12);
+  ctx.closePath();
+  ctx.fill();
+
+  // قرص الميدالية
+  ctx.fillStyle = "#f59e0b";
+  ctx.strokeStyle = "#fde68a";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.arc(cx, cy - 1, 7.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+}
 // ========
 // ========
 // ========

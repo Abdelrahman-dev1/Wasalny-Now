@@ -253,7 +253,7 @@ export default function Navbar() {
             className={`group p-2 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 border ${
               isAdsActive
                 ? 'bg-amber-500/25 text-amber-100 border-amber-300/60 ring-1 ring-amber-300/40 shadow-sm shadow-amber-950/50'
-                : 'text-amber-200/85 hover:text-amber-100 bg-amber-500/10 hover:bg-amber-500/18 border-amber-400/20 hover:border-amber-400/40'
+                : 'text-slate-300 hover:text-amber-100 bg-transparent hover:bg-amber-500/10 border-transparent hover:border-amber-400/20'
             }`}
           >
             <Megaphone

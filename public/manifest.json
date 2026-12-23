@@ -1,18 +1,32 @@
 {
-  "name": "Wasalny-Now",
-  "short_name": "Wasalny-Now",
-  "description": "منصة التوصيل المحلية السريعة للقرى والمناطق",
-  "start_url": "/",
+  "name": "وصلني ناو | للتوصيل والنقل الذكي",
+  "short_name": "وصلني ناو",
+  "description": "عروض وخصومات محلات القرية والمناطق المجاورة بسرعة وأمان وتنظيم فوري.",
+  "id": "/",
+  "start_url": "/?source=pwa",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#1c2135",
   "theme_color": "#1c2135",
   "dir": "rtl",
-  "lang": "ar",
+  "lang": "ar-EG",
+  "categories": [
+    "shopping",
+    "lifestyle",
+    "travel"
+  ],
   "icons": [
     {
       "src": "/ICON-WASALNY.ico",
       "sizes": "any",
       "type": "image/x-icon"
+    },
+    {
+      "src": "/ICON-WASALNY-2.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
     }
   ]
 }

@@ -1438,80 +1438,72 @@ const adminWhatsappSubscriptionUrl = `https://wa.me/201016605189?text=${encodeUR
         {/* ================ */}
         {/* ملف السائق المضغوط */}
         {driverInfo ? (
-          <div className='px-3 py-2.5 sm:p-3 rounded-xl bg-emerald-950/30 border border-emerald-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-[11px] sm:text-xs min-w-0'>
-            <div className='flex items-start sm:items-center gap-2 min-w-0 flex-1'>
-              <Truck className='w-4 h-4 sm:w-3.5 sm:h-3.5 text-emerald-400 shrink-0 mt-0.5 sm:mt-0' />
+          <div className='px-2.5 py-2 sm:px-3 sm:py-2 rounded-xl bg-slate-900/75 border border-sky-400/20 flex items-center justify-between gap-2 text-[10px] sm:text-[11px] min-w-0'>
+            <div className='flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto no-scrollbar'>
+              <Truck className='w-3.5 h-3.5 text-sky-300/80 shrink-0' />
 
-              <div className='flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-1.5 sm:gap-x-2 sm:gap-y-1 leading-snug min-w-0'>
-                <span className='inline-flex flex-wrap items-center gap-1 min-w-0'>
-                  <span className='text-emerald-200/80 shrink-0'>
-                    ملف السائق:
+              <span className='inline-flex items-center gap-1 shrink-0 whitespace-nowrap'>
+                <span className='text-slate-400'>المركبة:</span>
+                <strong className='text-sky-100 font-semibold'>
+                  {driverInfo.vehicle_type}
+                </strong>
+                {driverInfo.vehicle_plate ? (
+                  <span
+                    dir='ltr'
+                    className='px-1 py-0.5 rounded bg-slate-950/80 border border-white/10 text-[9.5px] font-mono text-indigo-200 shrink-0'
+                  >
+                    {driverInfo.vehicle_plate}
                   </span>
-                  <strong className='text-slate-100 font-bold break-words'>
-                    {driverInfo.vehicle_type}
-                  </strong>
-                  {driverInfo.vehicle_plate ? (
-                    <span
-                      dir='ltr'
-                      className='px-1.5 py-0.5 rounded bg-slate-900/75 border border-emerald-500/20 text-[10px] font-mono text-emerald-200 shrink-0'
-                    >
-                      {driverInfo.vehicle_plate}
-                    </span>
-                  ) : null}
-                </span>
+                ) : null}
+              </span>
 
-                <span className='hidden sm:inline text-emerald-500/50'>•</span>
+              <span className='text-slate-600 shrink-0'>•</span>
 
-                <div className='flex flex-wrap items-center gap-1.5 sm:gap-2'>
-                  <span className='inline-flex items-center gap-1'>
-                    <span className='text-emerald-200/80'>الاعتماد:</span>
-                    <strong
-                      className={`px-1.5 py-0.5 rounded-md text-[10px] sm:text-[11px] font-bold border ${
-                        driverInfo.approval_status === 'approved'
-                          ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-200'
-                          : driverInfo.approval_status === 'pending'
-                            ? 'bg-amber-500/15 border-amber-400/30 text-amber-200'
-                            : driverInfo.approval_status === 'rejected' ||
-                                driverInfo.approval_status === 'suspended'
-                              ? 'bg-rose-500/15 border-rose-400/30 text-rose-200'
-                              : 'bg-slate-800/80 border-slate-700 text-slate-200'
-                      }`}
-                    >
-                      {driverInfo.approval_status === 'approved'
-                        ? 'معتمد'
-                        : driverInfo.approval_status === 'pending'
-                          ? 'قيد المراجعة'
-                          : driverInfo.approval_status === 'rejected'
-                            ? 'مرفوض'
-                            : driverInfo.approval_status === 'cancelled' ||
-                                driverInfo.approval_status === 'canceled'
-                              ? 'ملغي'
-                              : driverInfo.approval_status === 'suspended'
-                                ? 'موقوف'
-                                : driverInfo.approval_status}
-                    </strong>
-                  </span>
+              <span className='inline-flex items-center gap-1 shrink-0 whitespace-nowrap'>
+                <span className='text-slate-400'>الحالة:</span>
+                <strong
+                  className={`px-1.5 py-0.5 rounded text-[9.5px] sm:text-[10px] font-semibold border ${
+                    driverInfo.approval_status === 'approved'
+                      ? 'bg-sky-500/10 border-sky-400/25 text-sky-200'
+                      : driverInfo.approval_status === 'pending'
+                        ? 'bg-amber-500/10 border-amber-400/25 text-amber-200'
+                        : driverInfo.approval_status === 'rejected' ||
+                            driverInfo.approval_status === 'suspended'
+                          ? 'bg-rose-500/10 border-rose-400/25 text-rose-200'
+                          : 'bg-slate-800/80 border-slate-700 text-slate-300'
+                  }`}
+                >
+                  {driverInfo.approval_status === 'approved'
+                    ? 'معتمد'
+                    : driverInfo.approval_status === 'pending'
+                      ? 'قيد المراجعة'
+                      : driverInfo.approval_status === 'rejected'
+                        ? 'مرفوض'
+                        : driverInfo.approval_status === 'cancelled' ||
+                            driverInfo.approval_status === 'canceled'
+                          ? 'ملغي'
+                          : driverInfo.approval_status === 'suspended'
+                            ? 'موقوف'
+                            : driverInfo.approval_status}
+                </strong>
+              </span>
 
-                  <span className='hidden sm:inline text-emerald-500/50'>
-                    •
-                  </span>
+              <span className='text-slate-600 shrink-0'>•</span>
 
-                  <span className='inline-flex items-center gap-1'>
-                    <span className='text-emerald-200/80'>التقييم:</span>
-                    <strong className='text-amber-300 font-bold tabular-nums'>
-                      {Number(driverInfo.rating_avg || 5).toFixed(1)} ★
-                    </strong>
-                  </span>
-                </div>
-              </div>
+              <span className='inline-flex items-center gap-1 shrink-0 whitespace-nowrap'>
+                <span className='text-slate-400'>التقييم:</span>
+                <strong className='text-amber-200 font-semibold tabular-nums'>
+                  {Number(driverInfo.rating_avg || 5).toFixed(1)} ★
+                </strong>
+              </span>
             </div>
 
             {!isBanned && !isAdminInspecting ? (
               <Link
                 href='/driver'
-                className='w-full sm:w-auto text-center px-3.5 py-2 sm:py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] sm:text-xs font-bold transition shrink-0 whitespace-nowrap'
+                className='px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-100 text-[10px] sm:text-[11px] font-semibold transition shrink-0 whitespace-nowrap leading-none'
               >
-                فتح بوابة السائق
+                بوابة السائق
               </Link>
             ) : null}
           </div>

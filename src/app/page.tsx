@@ -40,8 +40,8 @@ export default function HomePage() {
             {/* === */}
             {/* === */}
             {/* === */}
-            <span className='inline-block mt-1 sm:mt-1.5 mr-2 sm:mr-7 md:mr-11 py-1.5 text-3xl sm:text-4xl md:text-5xl font-black leading-[1.45] text-sky-400'>
-              وصلني - ناو
+            <span className='inline-block mt-1 sm:mt-1.5 mr-2 sm:mr-7 md:mr-11 py-1.5 text-3xl sm:text-4xl md:text-5xl font-black leading-[1.45] text-[#FBBF24]'>
+              وصلني ناو
             </span>
             {/* === */}
             {/* === */}

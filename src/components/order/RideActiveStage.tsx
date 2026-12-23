@@ -162,6 +162,20 @@ export function RideActiveStage({
   const customerWa = formatEgyptPhone(customerPhone);
   // ===========================
   // ===========================
+
+const [copiedCode, setCopiedCode] = useState(false);
+
+const handleCopyCode = async () => {
+  if (!completionCode) return;
+  try {
+    await navigator.clipboard.writeText(String(completionCode));
+    setCopiedCode(true);
+    setTimeout(() => setCopiedCode(false), 1800);
+  } catch {
+    // تجاهل بصمت لو المتصفح منع الحافظة
+  }
+};
+
   // ===========================
   // ===========================
   // ===========================
@@ -553,22 +567,40 @@ export function RideActiveStage({
         // ==
         // ==
         // ==
-     ['accepted', 'arrived', 'in_progress'].includes(ride?.status || '') && (
+        ['accepted', 'arrived', 'in_progress'].includes(ride?.status || '') && (
           <div className='px-3.5 py-3 sm:p-4 rounded-2xl bg-emerald-950/45 border border-emerald-400/35 flex items-center justify-between gap-2.5 sm:gap-4'>
             <div className='min-w-0 flex-1 space-y-0.5'>
               <span className='text-[10px] sm:text-[11px] font-bold text-emerald-300 block leading-tight'>
                 كود إنهاء الرحلة / التسليم
               </span>
               <p className='text-[11px] sm:text-xs text-slate-200 leading-snug'>
-                أعطه للسائق <strong className='text-emerald-200'>عند الوصول فقط</strong>؛ لا ينهي الرحلة بدونه.
+                أعطه للسائق{' '}
+                <strong className='text-emerald-200'>عند الوصول فقط</strong>؛ لا
+                ينهي الرحلة بدونه.
               </p>
             </div>
 
             <div
               dir='ltr'
-              className='shrink-0 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-slate-950/90 border border-emerald-400/50 text-emerald-300 font-black text-base sm:text-xl tracking-[0.25em] sm:tracking-[0.35em] tabular-nums select-all'
+              className='shrink-0 flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-slate-950/90 border border-emerald-400/50'
             >
-              {completionCode}
+              <span className='text-emerald-300 font-black text-base sm:text-xl tracking-[0.25em] sm:tracking-[0.35em] tabular-nums select-all'>
+                {completionCode}
+              </span>
+
+              <button
+                type='button'
+                onClick={() => void handleCopyCode()}
+                aria-label='نسخ الكود'
+                title='نسخ الكود'
+                className='p-1 -mr-1 rounded-lg text-slate-400 hover:text-emerald-300 hover:bg-slate-800/80 active:scale-90 transition cursor-pointer'
+              >
+                {copiedCode ? (
+                  <Check className='w-3.5 h-3.5 text-emerald-400' />
+                ) : (
+                  <Copy className='w-3.5 h-3.5' />
+                )}
+              </button>
             </div>
           </div>
         )}
@@ -1059,37 +1091,71 @@ export function RideActiveStage({
       {/* =================== */}
       {/* =================== */}
       {/* =================== */}
-      {/* مشاركة مع الأهل + طوارئ SOS */}
-      <div className='rounded-2xl glass-panel p-3.5 sm:p-4 border border-slate-700/70 bg-slate-900/85 space-y-2'>
-        <div className='flex items-center gap-2'>
-          <button
-            type='button'
-            disabled={sharingFamily}
-            onClick={handleShareWithFamily}
-            className='flex-1 min-w-0 justify-center px-3 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/35 disabled:opacity-50 border border-blue-400/30 text-blue-200 font-extrabold inline-flex items-center gap-1.5 text-xs cursor-pointer transition'
-          >
-            <Share2 className='w-3.5 h-3.5 shrink-0' />
-            <span className='truncate'>
-              {sharingFamily ? 'جاري الموقع...' : 'مشاركة مع الأهل'}
-            </span>
-          </button>
+      {/* مشاركة مع الأهل + طوارئ SOS + الإبلاغ والإلغاء */}
+      <div className='rounded-2xl glass-panel p-3 sm:p-4 border border-slate-700/70 bg-slate-900/85 space-y-2.5'>
+        {/* الصف 1: المشاركة + الطوارئ */}
+        <div className='space-y-1.5'>
+          <div className='flex items-center gap-2'>
+            <button
+              type='button'
+              disabled={sharingFamily}
+              onClick={handleShareWithFamily}
+              className='flex-1 min-w-0 justify-center px-2.5 py-2 rounded-xl bg-sky-600/15 hover:bg-sky-600/25 disabled:opacity-50 border border-sky-400/25 text-sky-200 font-bold inline-flex items-center gap-1.5 text-[11px] sm:text-xs cursor-pointer transition'
+            >
+              <Share2 className='w-3.5 h-3.5 shrink-0' />
+              <span className='truncate'>
+                {sharingFamily ? 'جاري الموقع...' : 'مشاركة مع الأهل'}
+              </span>
+            </button>
 
-          <button
-            type='button'
-            disabled={sendingSos}
-            onClick={handleSosClick}
-            className='shrink-0 justify-center px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-black inline-flex items-center gap-1.5 text-xs cursor-pointer transition'
-          >
-            <ShieldAlert className='w-3.5 h-3.5 shrink-0' />
-            <span>{sendingSos ? 'جاري الإرسال...' : 'طوارئ SOS'}</span>
-          </button>
+            <button
+              type='button'
+              disabled={sendingSos}
+              onClick={handleSosClick}
+              className='shrink-0 justify-center px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-black inline-flex items-center gap-1.5 text-[11px] sm:text-xs cursor-pointer transition'
+            >
+              <ShieldAlert className='w-3.5 h-3.5 shrink-0' />
+              <span>{sendingSos ? 'جاري الإرسال...' : 'طوارئ SOS'}</span>
+            </button>
+          </div>
+
+          <p className='text-[10px] sm:text-[11px] text-slate-400 leading-snug'>
+            يرسل بيانات الرحلة ({ride?.tracking_code || '—'})
+            {ride?.village_name ? ` · ${ride.village_name}` : ''} وموقعك الحالي
+            عند الطلب أو الطوارئ.
+          </p>
         </div>
 
-        <p className='text-[10px] sm:text-[11px] text-slate-400 leading-snug'>
-          يرسل بيانات الرحلة ({ride?.tracking_code || '—'})
-          {ride?.village_name ? ` · ${ride.village_name}` : ''} وموقعك الحالي
-          عند الطلب أو الطوارئ.
-        </p>
+        {/* الصف 2: الإبلاغ عن مشكلة + الإلغاء/الاعتذار */}
+        <div className='flex flex-wrap items-center gap-2 pt-2 border-t border-slate-700/50'>
+          <button
+            type='button'
+            onClick={onOpenReportModal}
+            className='px-3 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/25 text-amber-200 font-bold inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs cursor-pointer transition'
+          >
+            <Flag className='w-3.5 h-3.5 shrink-0' />
+            <span>إبلاغ عن مشكلة</span>
+          </button>
+
+          <button
+            type='button'
+            disabled={busyAction}
+            onClick={onRequestCancelOrApologize}
+            className='flex-1 min-w-[165px] px-3 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 disabled:opacity-50 border border-rose-400/25 text-rose-200 font-extrabold inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs cursor-pointer transition'
+          >
+            {viewerRole === 'driver' ? (
+              <>
+                <AlertTriangle className='w-3.5 h-3.5 shrink-0' />
+                <span>اعتذار / إلغاء بعد القبول</span>
+              </>
+            ) : (
+              <>
+                <Ban className='w-3.5 h-3.5 shrink-0' />
+                <span>إلغاء الطلب بعد القبول</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
       {/* ====== */}
       {/* ====== */}
@@ -1192,9 +1258,13 @@ export function RideActiveStage({
           </div>
         </div>
       ) : null}
-
+      {/* ====== */}
+      {/* ====== */}
+      {/* ====== */}
+      {/* ====== */}
+      {/* ====== */}
       {/* أزرار الإلغاء / الاعتذار بعد القبول + الإبلاغ */}
-      <div className='flex flex-wrap items-center justify-between gap-2.5 pt-2'>
+      {/* <div className='flex flex-wrap items-center justify-between gap-2.5 pt-2'>
         <button
           type='button'
           onClick={onOpenReportModal}
@@ -1203,7 +1273,6 @@ export function RideActiveStage({
           <Flag className='w-3.5 h-3.5' />
           <span>إبلاغ عن مشكلة</span>
         </button>
-
         <button
           type='button'
           disabled={busyAction}
@@ -1222,10 +1291,7 @@ export function RideActiveStage({
             </>
           )}
         </button>
-        {/* ======================= */}
-        {/* ======================= */}
-        {/* ======================= */}
-      </div>
+      </div> */}
       {/* ======== */}
       {/* ======== */}
       {/* ======== */}

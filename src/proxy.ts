@@ -11,10 +11,35 @@ function hasValidPhone(phone: unknown): boolean {
   return digitsOnly.length >= 8;
 }
 
-function copyCookies(source: NextResponse, target: NextResponse) {
-  source.cookies.getAll().forEach((cookie) => {
-    target.cookies.set(cookie);
+function getSafeNextPath(request: NextRequest): string {
+  const raw = `${request.nextUrl.pathname}${request.nextUrl.search}`;
+  if (!raw.startsWith('/') || raw.startsWith('//')) {
+    return '/';
+  }
+  // منع أي محاولة لحقن بروتوكول أو مسارات خارجية
+  if (raw.includes('://') || raw.includes('\\')) {
+    return '/';
+  }
+  return raw;
+}
+
+function buildRedirect(
+  request: NextRequest,
+  sourceResponse: NextResponse,
+  targetPathname: string,
+  params?: Record<string, string>,
+): NextResponse {
+  const redirectUrl = new URL(targetPathname, request.url);
+  if (params) {
+    for (const [key, value] of Object.entries(params)) {
+      redirectUrl.searchParams.set(key, value);
+    }
+  }
+  const redirectResponse = NextResponse.redirect(redirectUrl);
+  sourceResponse.cookies.getAll().forEach((cookie) => {
+    redirectResponse.cookies.set(cookie);
   });
+  return redirectResponse;
 }
 
 function isPublicPath(pathname: string): boolean {
@@ -76,14 +101,13 @@ export async function proxy(request: NextRequest) {
     return response;
   }
 
+  const safeNext = getSafeNextPath(request);
+
   // أي مسار تاني يتطلب تسجيل دخول
   if (!user) {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = '/login';
-    redirectUrl.searchParams.set('next', pathname);
-    const redirectResponse = NextResponse.redirect(redirectUrl);
-    copyCookies(response, redirectResponse);
-    return redirectResponse;
+    return buildRedirect(request, response, '/login', {
+      next: safeNext,
+    });
   }
 
   const { data: profile, error: profileError } = await supabase
@@ -92,44 +116,40 @@ export async function proxy(request: NextRequest) {
     .eq('id', user.id)
     .maybeSingle();
 
-  if (profileError) {
-    return response;
-  }
-
   const isTrackRoute = pathname.startsWith(BANNED_REDIRECT_PATH);
   const isAdminRoute = pathname.startsWith('/admin');
 
+  if (profileError) {
+    if (isAdminRoute) {
+      return buildRedirect(request, response, '/login', {
+        unauthorized: '1',
+      });
+    }
+    return response;
+  }
+
   // 1. لو المستخدم محظور: يروح على /track فقط (لمنع loop)
   if (profile?.is_banned && !isTrackRoute) {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = BANNED_REDIRECT_PATH;
-    redirectUrl.searchParams.set('banned', '1');
-    const redirectResponse = NextResponse.redirect(redirectUrl);
-    copyCookies(response, redirectResponse);
-    return redirectResponse;
+    return buildRedirect(request, response, BANNED_REDIRECT_PATH, {
+      banned: '1',
+    });
   }
 
   // 2. حماية /admin بصلاحية الدور فقط
   if (isAdminRoute) {
     if (profile?.role !== 'admin' || profile?.is_banned) {
-      const redirectUrl = request.nextUrl.clone();
-      redirectUrl.pathname = '/login';
-      redirectUrl.searchParams.set('unauthorized', '1');
-      const redirectResponse = NextResponse.redirect(redirectUrl);
-      copyCookies(response, redirectResponse);
-      return redirectResponse;
+      return buildRedirect(request, response, '/login', {
+        unauthorized: '1',
+      });
     }
   }
 
   // 3. فحص رقم الفون الإجباري (مؤقتًا لحد ما نربط واجهة الفون الفعلية)
   if (!profile?.is_banned && !hasValidPhone(profile?.phone)) {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = PHONE_FALLBACK_PATH;
-    redirectUrl.searchParams.set('phone_required', '1');
-    redirectUrl.searchParams.set('next', pathname);
-    const redirectResponse = NextResponse.redirect(redirectUrl);
-    copyCookies(response, redirectResponse);
-    return redirectResponse;
+    return buildRedirect(request, response, PHONE_FALLBACK_PATH, {
+      phone_required: '1',
+      next: safeNext,
+    });
   }
 
   return response;

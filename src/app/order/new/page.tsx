@@ -1097,9 +1097,7 @@ function NewOrderContent() {
     };
 
     if (!nav.contacts || typeof nav.contacts.select !== 'function') {
-setContactNotice(
-  'متصفحك (مثل Brave أو Safari/iOS أو الكمبيوتر) لا يدعم فتح جهات الاتصال مباشرة؛ اكتب الرقم يدوياً .',
-);
+setContactNotice('المتصفح لا يدعم جهات الاتصال؛ اكتب الرقم يدوياً.');
       return;
     }
 
@@ -1142,13 +1140,9 @@ setContactNotice(
         errorName === 'NotAllowedError' ||
         errorName === 'NotSupportedError'
       ) {
-        setContactNotice(
-          'المتصفح حجب الوصول لجهات الاتصال لأسباب خصوصية (شائع في Brave)؛ استخدم «لصق» أو اكتب الرقم.',
-        );
+setContactNotice('المتصفح لا يدعم جهات الاتصال؛ اكتب الرقم يدوياً.');
       } else {
-        setContactNotice(
-          'تعذر فتح جهات الاتصال حالياً؛ استخدم «لصق» أو أدخل رقم المستفيد يدوياً.',
-        );
+setContactNotice('المتصفح لا يدعم جهات الاتصال؛ اكتب الرقم يدوياً.');
       }
     }
   }
@@ -2845,7 +2839,7 @@ setContactNotice(
             <strong className='text-amber-300 font-bold'>
               كود أمان واحد من 4 أرقام
             </strong>{' '}
-            تلقائياً؛ لا تنسَ حفظه وإعطاءه للسائق لأنه مطلوب لإنهاء الرحلة.
+            تلقائياً بعد الطلب ؛ لا تنسَ حفظه وإعطاءه للسائق لأنه مطلوب لإنهاء الرحلة.
           </span>
         </div>
 

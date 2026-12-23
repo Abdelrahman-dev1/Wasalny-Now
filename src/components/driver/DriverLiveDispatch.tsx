@@ -863,6 +863,10 @@ export default function DriverLiveDispatch({
   // =========================
   // =========================
   // =========================
+  const [pendingAcceptRide, setPendingAcceptRide] = useState<{
+    id: string;
+    price: number | null | undefined;
+  } | null>(null);
   // =========================
   // =========================
   // =========================
@@ -2537,334 +2541,388 @@ export default function DriverLiveDispatch({
               ? 'border-r-[3px] border-r-sky-400/70'
               : 'border-r-[3px] border-r-emerald-400/70';
 
-          const offerDelta =
-            Number(currentOfferVal) - Number(r.offered_price_egp);
-          const isHighlighted = String(r.id) === String(highlightedRideId);
+            const offerDelta =
+              Number(currentOfferVal) - Number(r.offered_price_egp);
+            const isHighlighted = String(r.id) === String(highlightedRideId);
 
-          return (
-            <div
-              key={r.id}
-              id={`ride-card-${r.id}`}
-              className={`w-full max-w-full min-w-0 space-y-2.5 rounded-2xl border p-3 sm:p-4 transition-all duration-300 ${
-                isHighlighted
-                  ? 'border-emerald-400 bg-emerald-950/40 ring-2 ring-emerald-400/60 shadow-[0_0_24px_rgba(52,211,153,0.22)] border-r-[3px] border-r-emerald-300'
-                  : `${cardSurfaceClass} ${cardAccentBorder}`
-              }`}
-            >
-              {/* الرأس: كود الطلب + النوع + القرية + السعر */}
-              {/* الرأس: كود الطلب + النوع + القرية + السعر */}
-              <div className='flex flex-wrap items-center justify-between gap-2 border-b border-slate-700/50 pb-2'>
-                <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
-                  <span
-                    dir='ltr'
-                    className='rounded-lg border border-sky-400/30 bg-sky-500/15 px-2 py-0.5 text-xs font-extrabold text-sky-200 tabular-nums'
-                  >
-                    {r.tracking_code}
-                  </span>
-
-                  <span className='inline-flex items-center gap-1 rounded-lg bg-slate-800/90 px-2 py-0.5 text-[11px] font-bold text-slate-100'>
-                    {r.ride_type === 'home_orders' ? (
-                      <>
-                        <Package className='h-3 w-3 shrink-0 text-emerald-300' />
-                        <span>طلبات البيت</span>
-                      </>
-                    ) : r.ride_type === 'parcel' ? (
-                      <>
-                        <Package className='h-3 w-3 shrink-0 text-amber-300' />
-                        <span>أمانة</span>
-                      </>
-                    ) : (
-                      <>
-                        <Users className='h-3 w-3 shrink-0 text-emerald-300' />
-                        <span>ركاب</span>
-                      </>
-                    )}
-                  </span>
-
-                  {r.villages?.name ? (
-                    <span className='rounded-lg bg-slate-800/70 px-2 py-0.5 text-[11px] text-slate-300'>
-                      {r.villages.name}
+            return (
+              <div
+                key={r.id}
+                id={`ride-card-${r.id}`}
+                className={`w-full max-w-full min-w-0 space-y-2.5 rounded-2xl border p-3 sm:p-4 transition-all duration-300 ${
+                  isHighlighted
+                    ? 'border-emerald-400 bg-emerald-950/40 ring-2 ring-emerald-400/60 shadow-[0_0_24px_rgba(52,211,153,0.22)] border-r-[3px] border-r-emerald-300'
+                    : `${cardSurfaceClass} ${cardAccentBorder}`
+                }`}
+              >
+                {/* الرأس: كود الطلب + النوع + القرية + السعر */}
+                {/* الرأس: كود الطلب + النوع + القرية + السعر */}
+                {/* ========= */}
+                {/* ========= */}
+                {/* ========= */}
+                {/* ========= */}
+                {/* ========= */}
+                {/* ========= */}
+                {/* ========= */}
+                {/* ========= */}
+                {/* ========= */}
+                <div className='flex flex-col gap-2 border-b border-slate-700/50 pb-2.5'>
+                  {/* السطر 1: كود التتبع + السعر المميز */}
+                  <div className='flex items-center justify-between gap-2 min-w-0'>
+                    <span
+                      dir='ltr'
+                      className='truncate rounded-lg border border-sky-400/30 bg-sky-500/15 px-2 py-0.5 text-xs font-extrabold text-sky-200 tabular-nums'
+                    >
+                      {r.tracking_code}
                     </span>
+
+                    <span className='inline-flex shrink-0 items-baseline gap-1 rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-3 py-1 text-sm sm:text-base font-black text-emerald-200 tabular-nums shadow-sm shadow-emerald-950/40'>
+                      <Banknote className='h-4 w-4 shrink-0 self-center text-emerald-300' />
+                      <span>{r.offered_price_egp}</span>
+                      <span className='text-[11px] sm:text-xs font-bold text-emerald-300/85'>
+                        جنيه
+                      </span>
+                    </span>
+                  </div>
+
+                  {/* السطر 2: النوع + القرية + حجز مسبق */}
+                  <div className='flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0'>
+                    <span className='inline-flex shrink-0 items-center gap-1 rounded-lg bg-slate-800/90 px-2 py-0.5 text-[11px] font-bold text-slate-100 whitespace-nowrap'>
+                      {r.ride_type === 'home_orders' ? (
+                        <>
+                          <Package className='h-3 w-3 shrink-0 text-emerald-300' />
+                          <span>طلبات البيت</span>
+                        </>
+                      ) : r.ride_type === 'parcel' ? (
+                        <>
+                          <Package className='h-3 w-3 shrink-0 text-amber-300' />
+                          <span>أمانة</span>
+                        </>
+                      ) : (
+                        <>
+                          <Users className='h-3 w-3 shrink-0 text-emerald-300' />
+                          <span>ركاب</span>
+                        </>
+                      )}
+                    </span>
+
+                    {r.villages?.name ? (
+                      <span className='shrink-0 rounded-lg bg-slate-800/70 px-2 py-0.5 text-[11px] text-slate-300 whitespace-nowrap'>
+                        {r.villages.name}
+                      </span>
+                    ) : null}
+
+                    {r.scheduled_for ? (
+                      <span className='shrink-0 rounded-lg border border-blue-400/30 bg-blue-500/15 px-2 py-0.5 text-[11px] font-bold text-blue-200 tabular-nums whitespace-nowrap'>
+                        حجز مسبق:{' '}
+                        {new Date(r.scheduled_for).toLocaleTimeString('ar-EG', {
+                          hour: 'numeric',
+                          minute: '2-digit',
+                          hour12: true,
+                        })}
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+                {/* ====== */}
+                {/* ====== */}
+                {/* ====== */}
+                {/* ====== */}
+                {/* ====== */}
+                {/* ====== */}
+                {/* ====== */}
+                {/* العميل وسجل الالتزام + تفاصيل الطلب (بدون صناديق متداخلة ثقيلة) */}
+                <div className='rounded-xl bg-slate-950/55 px-3 py-2.5 text-xs space-y-2'>
+                  <div className='flex flex-wrap items-center justify-between gap-2'>
+                    <span className='inline-flex min-w-0 items-center gap-1.5 font-extrabold text-white'>
+                      <User className='h-3.5 w-3.5 shrink-0 text-sky-400' />
+                      <span className='break-words'>
+                        العميل: {customerName}
+                      </span>
+                    </span>
+
+                    {otherPersonName ? (
+                      <span className='inline-flex items-center gap-1 text-[11px] font-semibold text-purple-300'>
+                        <UserPlus className='h-3.5 w-3.5 shrink-0' />
+                        <span className='break-words'>
+                          نيابة عن: {otherPersonName}
+                        </span>
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className='flex flex-wrap items-center gap-1.5 text-[11px] tabular-nums'>
+                    <span className='rounded-md bg-emerald-500/12 px-2 py-0.5 font-bold text-emerald-200'>
+                      مكتملة: {completedCount}
+                    </span>
+                    <span
+                      className={`rounded-md px-2 py-0.5 font-bold ${
+                        cancelledCount >= 3
+                          ? 'bg-rose-500/20 text-rose-200'
+                          : 'bg-slate-800/80 text-slate-300'
+                      }`}
+                    >
+                      إلغاءات: {cancelledCount}
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-bold ${
+                        strikesCount > 0
+                          ? 'bg-amber-500/20 text-amber-200'
+                          : 'bg-slate-800/80 text-slate-300'
+                      }`}
+                    >
+                      {strikesCount > 0 ? (
+                        <AlertTriangle className='h-3 w-3 shrink-0' />
+                      ) : null}
+                      إنذارات: {strikesCount}
+                    </span>
+                  </div>
+
+                  {hasOrderDetails ? (
+                    <div className='border-t border-slate-800/80 pt-2 space-y-0.5'>
+                      <p className='text-[11px] font-bold text-emerald-300'>
+                        {r.ride_type === 'home_orders'
+                          ? 'تفاصيل طلبات البيت:'
+                          : 'تفاصيل الأمانة أو الطرد:'}
+                      </p>
+                      <p className='whitespace-pre-line break-words text-xs leading-relaxed text-slate-200'>
+                        {r.home_order_details}
+                      </p>
+                    </div>
                   ) : null}
+                </div>
+
+                {/* المسار في صفين نظيفين بفواصل خفيفة */}
+                <div className='grid grid-cols-1 gap-2 text-xs sm:grid-cols-2'>
+                  <div className='min-w-0 rounded-xl bg-slate-950/45 px-3 py-2 space-y-1'>
+                    <span className='inline-flex items-center gap-1 text-[11px] text-slate-400'>
+                      <MapPin className='h-3.5 w-3.5 shrink-0 text-emerald-400' />
+                      نقطة البداية
+                    </span>
+                    <p className='break-words font-bold leading-snug text-slate-100'>
+                      {cleanOpenPickupTitle}
+                    </p>
+                    <div className='flex flex-wrap items-center gap-2'>
+                      {openMapHref ? (
+                        <a
+                          href={openMapHref}
+                          target='_blank'
+                          rel='noopener noreferrer'
+                          className='inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/25'
+                        >
+                          افتح الخريطة
+                        </a>
+                      ) : null}
+                      {r.pickup_landmark ? (
+                        <span className='break-words text-[11px] text-amber-300'>
+                          علامة اللقاء: {r.pickup_landmark}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className='min-w-0 rounded-xl bg-slate-950/45 px-3 py-2 space-y-1'>
+                    <span className='inline-flex items-center gap-1 text-[11px] text-slate-400'>
+                      <Navigation className='h-3.5 w-3.5 shrink-0 text-sky-400' />
+                      نقطة النهاية
+                    </span>
+                    <p className='break-words font-bold leading-snug text-slate-100'>
+                      {r.dropoff_address}
+                    </p>
+                  </div>
+                </div>
+
+                {/* الانتظار ونوع التحرك والملاحظات */}
+                <div className='flex flex-wrap items-center gap-1.5 text-[11px]'>
+                  <span className='inline-flex items-center gap-1 rounded-md bg-slate-950/60 px-2 py-1 font-semibold text-slate-200'>
+                    <Clock className='h-3 w-3 shrink-0 text-amber-300' />
+                    {formatWaitLabel(r)}
+                  </span>
 
                   {r.scheduled_for ? (
-                    <span className='rounded-lg border border-blue-400/30 bg-blue-500/15 px-2 py-0.5 text-[11px] font-bold text-blue-200 tabular-nums'>
-                      حجز مسبق:{' '}
-                      {new Date(r.scheduled_for).toLocaleTimeString('ar-EG', {
+                    <span className='rounded-md bg-sky-500/15 px-2 py-1 font-bold text-sky-200 tabular-nums'>
+                      حجز مسبق —{' '}
+                      {new Date(r.scheduled_for).toLocaleString('ar-EG', {
+                        weekday: 'short',
+                        day: 'numeric',
+                        month: 'short',
                         hour: 'numeric',
                         minute: '2-digit',
                         hour12: true,
                       })}
                     </span>
-                  ) : null}
-                </div>
-
-                <span className='inline-flex shrink-0 items-center gap-1 rounded-lg bg-emerald-500/15 px-2.5 py-1 text-xs sm:text-sm font-extrabold text-emerald-300 tabular-nums'>
-                  <Banknote className='h-3.5 w-3.5 shrink-0' />
-                  {r.offered_price_egp} جنيه
-                </span>
-              </div>
-
-              {/* العميل وسجل الالتزام + تفاصيل الطلب (بدون صناديق متداخلة ثقيلة) */}
-              <div className='rounded-xl bg-slate-950/55 px-3 py-2.5 text-xs space-y-2'>
-                <div className='flex flex-wrap items-center justify-between gap-2'>
-                  <span className='inline-flex min-w-0 items-center gap-1.5 font-extrabold text-white'>
-                    <User className='h-3.5 w-3.5 shrink-0 text-sky-400' />
-                    <span className='break-words'>العميل: {customerName}</span>
-                  </span>
-
-                  {otherPersonName ? (
-                    <span className='inline-flex items-center gap-1 text-[11px] font-semibold text-purple-300'>
-                      <UserPlus className='h-3.5 w-3.5 shrink-0' />
-                      <span className='break-words'>
-                        نيابة عن: {otherPersonName}
-                      </span>
-                    </span>
-                  ) : null}
-                </div>
-
-                <div className='flex flex-wrap items-center gap-1.5 text-[11px] tabular-nums'>
-                  <span className='rounded-md bg-emerald-500/12 px-2 py-0.5 font-bold text-emerald-200'>
-                    مكتملة: {completedCount}
-                  </span>
-                  <span
-                    className={`rounded-md px-2 py-0.5 font-bold ${
-                      cancelledCount >= 3
-                        ? 'bg-rose-500/20 text-rose-200'
-                        : 'bg-slate-800/80 text-slate-300'
-                    }`}
-                  >
-                    إلغاءات: {cancelledCount}
-                  </span>
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-bold ${
-                      strikesCount > 0
-                        ? 'bg-amber-500/20 text-amber-200'
-                        : 'bg-slate-800/80 text-slate-300'
-                    }`}
-                  >
-                    {strikesCount > 0 ? (
-                      <AlertTriangle className='h-3 w-3 shrink-0' />
-                    ) : null}
-                    إنذارات: {strikesCount}
-                  </span>
-                </div>
-
-                {hasOrderDetails ? (
-                  <div className='border-t border-slate-800/80 pt-2 space-y-0.5'>
-                    <p className='text-[11px] font-bold text-emerald-300'>
-                      {r.ride_type === 'home_orders'
-                        ? 'تفاصيل طلبات البيت:'
-                        : 'تفاصيل الأمانة أو الطرد:'}
-                    </p>
-                    <p className='whitespace-pre-line break-words text-xs leading-relaxed text-slate-200'>
-                      {r.home_order_details}
-                    </p>
-                  </div>
-                ) : null}
-              </div>
-
-              {/* المسار في صفين نظيفين بفواصل خفيفة */}
-              <div className='grid grid-cols-1 gap-2 text-xs sm:grid-cols-2'>
-                <div className='min-w-0 rounded-xl bg-slate-950/45 px-3 py-2 space-y-1'>
-                  <span className='inline-flex items-center gap-1 text-[11px] text-slate-400'>
-                    <MapPin className='h-3.5 w-3.5 shrink-0 text-emerald-400' />
-                    نقطة البداية
-                  </span>
-                  <p className='break-words font-bold leading-snug text-slate-100'>
-                    {cleanOpenPickupTitle}
-                  </p>
-                  <div className='flex flex-wrap items-center gap-2'>
-                    {openMapHref ? (
-                      <a
-                        href={openMapHref}
-                        target='_blank'
-                        rel='noopener noreferrer'
-                        className='inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/25'
-                      >
-                        افتح الخريطة
-                      </a>
-                    ) : null}
-                    {r.pickup_landmark ? (
-                      <span className='break-words text-[11px] text-amber-300'>
-                        علامة اللقاء: {r.pickup_landmark}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-
-                <div className='min-w-0 rounded-xl bg-slate-950/45 px-3 py-2 space-y-1'>
-                  <span className='inline-flex items-center gap-1 text-[11px] text-slate-400'>
-                    <Navigation className='h-3.5 w-3.5 shrink-0 text-sky-400' />
-                    نقطة النهاية
-                  </span>
-                  <p className='break-words font-bold leading-snug text-slate-100'>
-                    {r.dropoff_address}
-                  </p>
-                </div>
-              </div>
-
-              {/* الانتظار ونوع التحرك والملاحظات */}
-              <div className='flex flex-wrap items-center gap-1.5 text-[11px]'>
-                <span className='inline-flex items-center gap-1 rounded-md bg-slate-950/60 px-2 py-1 font-semibold text-slate-200'>
-                  <Clock className='h-3 w-3 shrink-0 text-amber-300' />
-                  {formatWaitLabel(r)}
-                </span>
-
-                {r.scheduled_for ? (
-                  <span className='rounded-md bg-sky-500/15 px-2 py-1 font-bold text-sky-200 tabular-nums'>
-                    حجز مسبق —{' '}
-                    {new Date(r.scheduled_for).toLocaleString('ar-EG', {
-                      weekday: 'short',
-                      day: 'numeric',
-                      month: 'short',
-                      hour: 'numeric',
-                      minute: '2-digit',
-                      hour12: true,
-                    })}
-                  </span>
-                ) : (
-                  <span className='rounded-md bg-emerald-500/15 px-2 py-1 font-semibold text-emerald-200'>
-                    تحرك فوري
-                  </span>
-                )}
-
-                {r.change_note ? (
-                  <span className='break-words rounded-md bg-amber-500/15 px-2 py-1 font-semibold text-amber-200'>
-                    {r.change_note}
-                  </span>
-                ) : null}
-              </div>
-
-              {/* حالة التفاوض */}
-              {isOfferActive ? (
-                <div className='space-y-2 rounded-xl border border-purple-400/30 bg-purple-950/30 p-2.5 text-xs'>
-                  <div className='flex flex-wrap items-center justify-between gap-2'>
-                    <span className='inline-flex items-center gap-1.5 font-bold text-purple-200 tabular-nums'>
-                      <MessageSquare className='h-3.5 w-3.5 shrink-0 text-purple-300' />
-                      <span>
-                        عرضك الحالي: {existingOffer.proposed_price_egp} جنيه
-                      </span>
-                    </span>
-
-                    <button
-                      type='button'
-                      disabled={busyRideId === r.id}
-                      onClick={() =>
-                        void handleWithdrawOffer(existingOffer.id, r.id)
-                      }
-                      className='inline-flex cursor-pointer items-center gap-1 text-[11px] font-bold text-rose-300 hover:underline active:scale-95'
-                    >
-                      <X className='h-3 w-3' /> سحب العرض
-                    </button>
-                  </div>
-
-                  {existingOffer.counter_price_egp ? (
-                    <div className='flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-950/75 p-2'>
-                      <span className='font-bold text-amber-200 tabular-nums'>
-                        العميل فاصل بسعر:{' '}
-                        <strong className='text-sm text-amber-300'>
-                          {existingOffer.counter_price_egp} جنيه
-                        </strong>
-                      </span>
-
-                      <div className='flex flex-wrap items-center gap-2'>
-                        <button
-                          type='button'
-                          disabled={busyRideId === r.id}
-                          onClick={() =>
-                            void handleAcceptRide(
-                              r.id,
-                              Number(existingOffer.counter_price_egp),
-                            )
-                          }
-                          className='inline-flex cursor-pointer items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 font-extrabold text-white hover:bg-emerald-500 active:scale-95'
-                        >
-                          <Check className='h-3.5 w-3.5' />
-                          <span>
-                            قبول فصال العميل ({existingOffer.counter_price_egp}{' '}
-                            ج)
-                          </span>
-                        </button>
-
-                        <button
-                          type='button'
-                          disabled={busyRideId === r.id}
-                          onClick={() =>
-                            void handleRejectCounter(existingOffer.id, r.id)
-                          }
-                          className='inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/15 px-3 py-1.5 font-bold text-rose-200 hover:bg-rose-500/25 active:scale-95'
-                        >
-                          <X className='h-3.5 w-3.5' />
-                          <span>رفض الفصال</span>
-                        </button>
-                      </div>
-                    </div>
                   ) : (
-                    <p className='text-[11px] text-slate-300'>
-                      في انتظار رد العميل على عرضك أو إرساله سعراً مضاداً...
-                    </p>
+                    <span className='rounded-md bg-emerald-500/15 px-2 py-1 font-semibold text-emerald-200'>
+                      تحرك فوري
+                    </span>
                   )}
+
+                  {r.change_note ? (
+                    <span className='break-words rounded-md bg-amber-500/15 px-2 py-1 font-semibold text-amber-200'>
+                      {r.change_note}
+                    </span>
+                  ) : null}
                 </div>
-              ) : existingOffer?.status === 'rejected' ? (
-                <p className='rounded-lg border border-rose-400/25 bg-rose-950/25 px-3 py-1.5 text-[11px] text-rose-200 tabular-nums'>
-                  رفض العميل عرضك السابق ({existingOffer.proposed_price_egp} ج)
-                  — يمكنك قبول السعر الأساسي أو إرسال عرض جديد.
-                </p>
-              ) : null}
 
-              {/* أزرار القبول وعرض السعر + مؤشر فرق السعر */}
-              <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-t border-slate-700/50 pt-2.5'>
-                <button
-                  type='button'
-                  disabled={busyRideId === r.id}
-                  onClick={() =>
-                    void handleAcceptRide(r.id, r.offered_price_egp)
-                  }
-                  className='cursor-pointer rounded-xl bg-emerald-600 px-3.5 py-2 text-xs sm:text-sm font-extrabold text-white transition hover:bg-emerald-500 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:opacity-60'
-                >
-                  {busyRideId === r.id
-                    ? 'جاري القبول...'
-                    : `قبول بالسعر الأساسي (${r.offered_price_egp} ج)`}
-                </button>
+                {/* حالة التفاوض */}
+                {isOfferActive ? (
+                  <div className='space-y-2 rounded-xl border border-purple-400/30 bg-purple-950/30 p-2.5 text-xs'>
+                    <div className='flex flex-wrap items-center justify-between gap-2'>
+                      <span className='inline-flex items-center gap-1.5 font-bold text-purple-200 tabular-nums'>
+                        <MessageSquare className='h-3.5 w-3.5 shrink-0 text-purple-300' />
+                        <span>
+                          عرضك الحالي: {existingOffer.proposed_price_egp} جنيه
+                        </span>
+                      </span>
 
-                <div className='flex items-center gap-2'>
-                  <input
-                    type='number'
-                    inputMode='numeric'
-                    min={minFare}
-                    max={maxFare}
-                    value={currentOfferVal}
-                    onChange={(e) =>
-                      setOfferPriceMap((prev) => ({
-                        ...prev,
-                        [r.id]: e.target.value,
-                      }))
-                    }
-                    title={`حدود القرية: ${minFare} إلى ${maxFare} جنيه`}
-                    className='w-20 rounded-xl border border-slate-600/80 bg-slate-950 px-2.5 py-2 text-center text-xs font-bold text-white tabular-nums outline-none focus:border-sky-400'
-                  />
+                      <button
+                        type='button'
+                        disabled={busyRideId === r.id}
+                        onClick={() =>
+                          void handleWithdrawOffer(existingOffer.id, r.id)
+                        }
+                        className='inline-flex cursor-pointer items-center gap-1 text-[11px] font-bold text-rose-300 hover:underline active:scale-95'
+                      >
+                        <X className='h-3 w-3' /> سحب العرض
+                      </button>
+                    </div>
+
+                    {existingOffer.counter_price_egp ? (
+                      <div className='flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-950/75 p-2'>
+                        <span className='font-bold text-amber-200 tabular-nums'>
+                          العميل فاصل بسعر:{' '}
+                          <strong className='text-sm text-amber-300'>
+                            {existingOffer.counter_price_egp} جنيه
+                          </strong>
+                        </span>
+
+                        <div className='flex flex-wrap items-center gap-2'>
+                          <button
+                            type='button'
+                            disabled={busyRideId === r.id}
+                            onClick={() =>
+                              void handleAcceptRide(
+                                r.id,
+                                Number(existingOffer.counter_price_egp),
+                              )
+                            }
+                            className='inline-flex cursor-pointer items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 font-extrabold text-white hover:bg-emerald-500 active:scale-95'
+                          >
+                            <Check className='h-3.5 w-3.5' />
+                            <span>
+                              قبول فصال العميل (
+                              {existingOffer.counter_price_egp} ج)
+                            </span>
+                          </button>
+
+                          <button
+                            type='button'
+                            disabled={busyRideId === r.id}
+                            onClick={() =>
+                              void handleRejectCounter(existingOffer.id, r.id)
+                            }
+                            className='inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/15 px-3 py-1.5 font-bold text-rose-200 hover:bg-rose-500/25 active:scale-95'
+                          >
+                            <X className='h-3.5 w-3.5' />
+                            <span>رفض الفصال</span>
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className='text-[11px] text-slate-300'>
+                        في انتظار رد العميل على عرضك أو إرساله سعراً مضاداً...
+                      </p>
+                    )}
+                  </div>
+                ) : existingOffer?.status === 'rejected' ? (
+                  <p className='rounded-lg border border-rose-400/25 bg-rose-950/25 px-3 py-1.5 text-[11px] text-rose-200 tabular-nums'>
+                    رفض العميل عرضك السابق ({existingOffer.proposed_price_egp}{' '}
+                    ج) — يمكنك قبول السعر الأساسي أو إرسال عرض جديد.
+                  </p>
+                ) : null}
+
+                {/* أزرار القبول وعرض السعر + مؤشر فرق السعر */}
+                <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-t border-slate-700/50 pt-2.5'>
+                  {/* ==== */}
+                  {/* ==== */}
+                  {/* ==== */}
+                  {/* ==== */}
+                  {/* ==== */}
+                  {/* ==== */}
+                  {/* ==== */}
+                  {/* ==== */}
+                  {/* ==== */}
+                  {/* ==== */}
+                  {/* ==== */}
+                  {/* ==== */}
+                  {/* ==== */}
+                  {/* ==== */}
+                  {/* ==== */}
+                  {/* ==== */}
                   <button
                     type='button'
                     disabled={busyRideId === r.id}
-                    onClick={() => void handleSendOffer(r)}
-                    className='cursor-pointer rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-sky-500 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 disabled:opacity-60'
+                    onClick={() =>
+                      setPendingAcceptRide({
+                        id: r.id,
+                        price: r.offered_price_egp,
+                      })
+                    }
+                    className='cursor-pointer rounded-xl bg-emerald-600 px-3.5 py-2 text-xs sm:text-sm font-extrabold text-white transition hover:bg-emerald-500 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:opacity-60'
                   >
-                    {isOfferActive ? 'تعديل العرض' : 'عرض سعر'}
+                    {busyRideId === r.id
+                      ? 'جاري القبول...'
+                      : `قبول بالسعر الأساسي (${r.offered_price_egp} ج)`}
                   </button>
-                  {!Number.isNaN(offerDelta) && offerDelta !== 0 ? (
-                    <span
-                      className={`text-[11px] font-bold tabular-nums ${
-                        offerDelta > 0 ? 'text-amber-300' : 'text-emerald-300'
-                      }`}
+                  {/* ============ */}
+                  {/* ============ */}
+                  {/* ============ */}
+                  {/* ============ */}
+                  {/* ============ */}
+                  {/* ============ */}
+                  {/* ============ */}
+                  {/* ============ */}
+                  {/* ============ */}
+                  {/* ============ */}
+                  {/* ============ */}
+                  {/* ============ */}
+                  <div className='flex items-center gap-2'>
+                    <input
+                      type='number'
+                      inputMode='numeric'
+                      min={minFare}
+                      max={maxFare}
+                      value={currentOfferVal}
+                      onChange={(e) =>
+                        setOfferPriceMap((prev) => ({
+                          ...prev,
+                          [r.id]: e.target.value,
+                        }))
+                      }
+                      title={`حدود القرية: ${minFare} إلى ${maxFare} جنيه`}
+                      className='w-20 rounded-xl border border-slate-600/80 bg-slate-950 px-2.5 py-2 text-center text-xs font-bold text-white tabular-nums outline-none focus:border-sky-400'
+                    />
+                    <button
+                      type='button'
+                      disabled={busyRideId === r.id}
+                      onClick={() => void handleSendOffer(r)}
+                      className='cursor-pointer rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-sky-500 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 disabled:opacity-60'
                     >
-                      {offerDelta > 0 ? `+${offerDelta}` : offerDelta}
-                    </span>
-                  ) : null}
+                      {isOfferActive ? 'تعديل العرض' : 'عرض سعر'}
+                    </button>
+                    {!Number.isNaN(offerDelta) && offerDelta !== 0 ? (
+                      <span
+                        className={`text-[11px] font-bold tabular-nums ${
+                          offerDelta > 0 ? 'text-amber-300' : 'text-emerald-300'
+                        }`}
+                      >
+                        {offerDelta > 0 ? `+${offerDelta}` : offerDelta}
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
               </div>
-            </div>
-          );
+            );
           })}
           {/* =============== */}
           {/* =============== */}
@@ -2894,6 +2952,65 @@ export default function DriverLiveDispatch({
       {/* ================== */}
       {/* ================== */}
       {/* ================== */}
+      {pendingAcceptRide ? (
+        <div
+          dir='rtl'
+          role='dialog'
+          aria-modal='true'
+          aria-labelledby='confirm-accept-title'
+          className='fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-[2px]'
+          onClick={() => {
+            if (busyRideId !== pendingAcceptRide.id) {
+              setPendingAcceptRide(null);
+            }
+          }}
+        >
+          <div
+            className='w-full max-w-xs rounded-2xl border border-slate-700/80 bg-slate-900 p-4 text-slate-100 shadow-2xl'
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3
+              id='confirm-accept-title'
+              className='text-sm font-extrabold text-white'
+            >
+              تأكيد قبول الطلب
+            </h3>
+            <p className='mt-1.5 text-xs leading-relaxed text-slate-300'>
+              هل أنت متأكد من قبول الطلب بالسعر الأساسي (
+              <span className='font-bold text-emerald-300 tabular-nums'>
+                {pendingAcceptRide.price} ج
+              </span>
+              )؟
+            </p>
+
+            <div className='mt-4 flex items-center gap-2'>
+              <button
+                type='button'
+                disabled={busyRideId === pendingAcceptRide.id}
+                onClick={() => {
+                  const target = pendingAcceptRide;
+                  setPendingAcceptRide(null);
+                  void handleAcceptRide(target.id, target.price);
+                }}
+                className='flex-1 cursor-pointer rounded-xl bg-emerald-600 px-3 py-2 text-xs font-extrabold text-white transition hover:bg-emerald-500 active:scale-95 disabled:opacity-60'
+              >
+                {busyRideId === pendingAcceptRide.id
+                  ? 'جاري القبول...'
+                  : 'تأكيد القبول'}
+              </button>
+
+              <button
+                type='button'
+                disabled={busyRideId === pendingAcceptRide.id}
+                onClick={() => setPendingAcceptRide(null)}
+                className='cursor-pointer rounded-xl border border-slate-700 bg-slate-800/80 px-3 py-2 text-xs font-bold text-slate-200 transition hover:bg-slate-700 disabled:opacity-60'
+              >
+                إلغاء
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       {/* ================== */}
       {/* ================== */}
       {/* ================== */}

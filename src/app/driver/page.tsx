@@ -35,6 +35,7 @@ import {
 } from '@/lib/driver-docs';
 import DriverLiveDispatch from '@/components/driver/DriverLiveDispatch';
 import UnifiedAdBanner from '@/components/ads/UnifiedAdBanner';
+import { NiceSelect } from '@/components/NiceSelect';
 
 interface VillageOption {
   id: string;
@@ -134,6 +135,16 @@ function validateCardImageFile(
   return null;
 }
 
+
+
+
+
+
+
+
+
+
+
 export default function DriverPortalPage() {
   const supabase = useMemo(() => createClient(), []);
 
@@ -168,6 +179,28 @@ export default function DriverPortalPage() {
     null,
   );
   const hasScrolledToRideRef = useRef(false);
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  const villageOptions = villages.map((v) => ({
+    value: v.id,
+    label: v.name,
+  }));
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  const vehicleTypeOptions: Array<{ value: VehicleType; label: string }> = [
+    { value: 'toktok', label: 'توك توك' },
+    { value: 'motorcycle', label: 'موتوسيكل' },
+    { value: 'car', label: 'سيارة' },
+  ];
+  // ==============
+  // ==============
+  // ==============
+  // ==============
   // ==============
   // ==============
   // ==============
@@ -975,13 +1008,23 @@ useEffect(() => {
                       </span>
                     </div>
                   ) : (
-                    <div className='flex max-w-full items-start sm:items-center gap-1.5 rounded-xl border border-emerald-500/45 bg-emerald-950/55 px-2.5 py-1 sm:px-3 sm:py-1.5 text-[10px] sm:text-xs font-bold leading-snug text-emerald-200'>
+                    // ===
+                    // ===
+                    // ===
+                    // ===
+                    <div className='flex max-w-full items-start sm:items-center gap-1.5 rounded-xl border border-slate-700/70 bg-slate-900/70 px-2.5 py-1 sm:px-3 sm:py-1.5 text-[10px] sm:text-xs font-bold leading-snug text-slate-200'>
                       <CheckCircle2 className='h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 mt-0.5 sm:mt-0 text-emerald-400' />
                       <span className='min-w-0 break-words'>
                         تم قبول حسابك كسائق بنجاح، يمكنك الآن استقبال الطلبات في
                         قريتك.
                       </span>
                     </div>
+                    // ====
+                    // ====
+                    // ====
+                    // ====
+                    // ====
+                    // ====
                   )
                 ) : driver.approval_status === 'pending' ? (
                   <div className='flex max-w-full items-start sm:items-center gap-1.5 rounded-xl border border-blue-500/45 bg-blue-950/55 px-2.5 py-1 sm:px-3 sm:py-1.5 text-[10px] sm:text-xs font-bold leading-snug text-blue-200'>
@@ -1073,9 +1116,14 @@ useEffect(() => {
                       </a>
                     </div>
                   ) : (
-                    <div className='flex items-center justify-between sm:justify-start gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-950/50 px-2 py-1 text-[10px] sm:text-xs text-emerald-100'>
+                    // =====
+                    // =====
+                    // =====
+                    // =====
+                    // =====
+                    <div className='flex items-center justify-between sm:justify-start gap-1.5 rounded-lg border border-sky-400/25 bg-sky-950/35 px-2 py-1 text-[10px] sm:text-xs text-sky-100'>
                       <span className='inline-flex items-center gap-1 min-w-0'>
-                        <CheckCircle2 className='h-3 w-3 shrink-0 text-emerald-400' />
+                        <CheckCircle2 className='h-3 w-3 shrink-0 text-sky-300/90' />
                         <span className='truncate'>
                           منضم ({selectedVillage?.name || 'القرية'})
                         </span>
@@ -1090,6 +1138,13 @@ useEffect(() => {
                         <span>فتح</span>
                       </a>
                     </div>
+                    // ====
+                    // ====
+                    // ====
+                    // ====
+                    // ====
+                    // ====
+                    // ====
                   )}
                 </div>
               ) : (
@@ -1357,6 +1412,10 @@ useEffect(() => {
           </h2>
 
           <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
+            {/* ========== */}
+            {/* ========== */}
+            {/* =====1===== */}
+            {/* ========== */}
             <div className='space-y-1.5'>
               <label
                 htmlFor='village-select'
@@ -1364,26 +1423,32 @@ useEffect(() => {
               >
                 القرية <span className='text-rose-400'>*</span>
               </label>
-              <select
-                id='village-select'
-                value={villageId}
-                onChange={(e) => setVillageId(e.target.value)}
-                required
-                disabled={villages.length === 0 || submitting}
-                className='w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-400/20 text-white text-sm disabled:opacity-60'
-              >
-                {villages.length === 0 ? (
-                  <option value=''>لا توجد قرى مضافة بعد من الأدمن</option>
-                ) : (
-                  villages.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name}
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
 
+              <NiceSelect<string>
+                value={villageId}
+                onChange={(val) => setVillageId(val)}
+                options={villageOptions}
+                title='اختر القرية'
+                placeholder={
+                  villages.length === 0
+                    ? 'لا توجد قرى مضافة بعد من الأدمن'
+                    : 'اختر القرية'
+                }
+                searchable={villages.length > 8}
+                disabled={villages.length === 0 || submitting}
+                className='block w-full'
+                buttonClassName='w-full min-h-[42px] px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-400/20 text-white text-sm text-right whitespace-normal break-words leading-snug disabled:opacity-60 focus:outline-none focus:border-blue-500/50'
+                align='right'
+              />
+            </div>
+            {/* ===== */}
+            {/* ===== */}
+            {/* ===== */}
+            {/* ===== */}
+            {/* ===== */}
+            {/* ===== */}
+            {/* ===== */}
+            {/* ===== */}
             <div className='space-y-1.5'>
               <label
                 htmlFor='vehicle-type-select'
@@ -1391,19 +1456,31 @@ useEffect(() => {
               >
                 نوع المركبة <span className='text-rose-400'>*</span>
               </label>
-              <select
-                id='vehicle-type-select'
-                value={vehicleType}
-                onChange={(e) => setVehicleType(e.target.value as VehicleType)}
-                disabled={submitting}
-                className='w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-400/20 text-white text-sm disabled:opacity-60'
-              >
-                <option value='toktok'>توك توك</option>
-                <option value='motorcycle'>موتوسيكل</option>
-                <option value='car'>سيارة</option>
-              </select>
-            </div>
 
+              <NiceSelect<VehicleType>
+                value={vehicleType}
+                onChange={(val) => setVehicleType(val)}
+                options={vehicleTypeOptions}
+                title='نوع المركبة'
+                placeholder='اختر نوع المركبة'
+                searchable={false}
+                disabled={submitting}
+                className={
+                  submitting
+                    ? 'block w-full pointer-events-none opacity-60'
+                    : 'block w-full'
+                }
+                buttonClassName='w-full min-h-[42px] px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-400/20 text-white text-sm text-right whitespace-normal break-words leading-snug disabled:opacity-60 focus:outline-none focus:border-blue-500/50'
+                align='right'
+              />
+            </div>
+            {/* ===== */}
+            {/* ===== */}
+            {/* ===== */}
+            {/* ===== */}
+            {/* ===== */}
+            {/* ===== */}
+            {/* ===== */}
             <div className='space-y-1.5'>
               <label
                 htmlFor='national-id-input'
@@ -1480,22 +1557,49 @@ useEffect(() => {
               >
                 صورة وجه البطاقة <span className='text-rose-400'>*</span>
               </label>
-              <input
-                id='front-card-input'
-                type='file'
-                accept='image/jpeg,image/png,image/webp,image/heic,image/heif'
-                required
-                disabled={submitting}
-                onChange={(e) =>
-                  handleCardFilesChange(
-                    e.target.files?.[0] || null,
-                    backCardFile,
-                  )
-                }
-                className='w-full text-xs text-slate-200 file:ml-3 file:px-3 file:py-2 file:rounded-lg file:border-0 file:bg-purple-600 file:text-white file:font-bold disabled:opacity-60'
-              />
-            </div>
 
+              <div
+                className={`flex items-center gap-3 w-full px-2 py-2 rounded-xl bg-slate-900/70 border border-slate-400/20 ${
+                  submitting ? 'opacity-60' : ''
+                }`}
+              >
+                <input
+                  id='front-card-input'
+                  type='file'
+                  accept='image/jpeg,image/png,image/webp,image/heic,image/heif'
+                  required
+                  disabled={submitting}
+                  onChange={(e) =>
+                    handleCardFilesChange(
+                      e.target.files?.[0] || null,
+                      backCardFile,
+                    )
+                  }
+                  className='sr-only'
+                />
+
+                <label
+                  htmlFor='front-card-input'
+                  className={`shrink-0 px-3 py-2 rounded-lg bg-purple-600 text-white text-xs font-bold ${
+                    submitting
+                      ? 'pointer-events-none'
+                      : 'cursor-pointer hover:bg-purple-500'
+                  }`}
+                >
+                  اختر صورة
+                </label>
+
+                <span className='text-xs text-slate-300 truncate'>
+                  {frontCardFile ? frontCardFile.name : 'لم يتم اختيار ملف'}
+                </span>
+              </div>
+            </div>
+            {/* ======== */}
+            {/* ======== */}
+            {/* ======== */}
+            {/* ======== */}
+            {/* ======== */}
+            {/* ======== */}
             <div className='space-y-1.5'>
               <label
                 htmlFor='back-card-input'
@@ -1503,21 +1607,52 @@ useEffect(() => {
               >
                 صورة ظهر البطاقة <span className='text-rose-400'>*</span>
               </label>
-              <input
-                id='back-card-input'
-                type='file'
-                accept='image/jpeg,image/png,image/webp,image/heic,image/heif'
-                required
-                disabled={submitting}
-                onChange={(e) =>
-                  handleCardFilesChange(
-                    frontCardFile,
-                    e.target.files?.[0] || null,
-                  )
-                }
-                className='w-full text-xs text-slate-200 file:ml-3 file:px-3 file:py-2 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white file:font-bold disabled:opacity-60'
-              />
+
+              <div
+                className={`flex items-center gap-2.5 w-full min-w-0 p-1.5 sm:px-2.5 sm:py-2 rounded-xl bg-slate-900/70 border border-slate-400/20 ${
+                  submitting ? 'opacity-60' : ''
+                }`}
+              >
+                <input
+                  id='back-card-input'
+                  type='file'
+                  accept='image/jpeg,image/png,image/webp,image/heic,image/heif'
+                  required
+                  disabled={submitting}
+                  onChange={(e) =>
+                    handleCardFilesChange(
+                      frontCardFile,
+                      e.target.files?.[0] || null,
+                    )
+                  }
+                  className='sr-only'
+                />
+
+                <label
+                  htmlFor='back-card-input'
+                  className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg bg-blue-600 text-white text-[11px] sm:text-xs font-bold ${
+                    submitting
+                      ? 'pointer-events-none'
+                      : 'cursor-pointer hover:bg-blue-500 active:scale-[0.99]'
+                  }`}
+                >
+                  اختر صورة
+                </label>
+
+                <span
+                  title={backCardFile?.name}
+                  className='min-w-0 flex-1 text-[11px] sm:text-xs text-slate-300 truncate text-right'
+                >
+                  {backCardFile ? backCardFile.name : 'لم يتم اختيار ملف'}
+                </span>
+              </div>
             </div>
+            {/* ==== */}
+            {/* ==== */}
+            {/* ==== */}
+            {/* ==== */}
+            {/* ==== */}
+            {/* ==== */}
           </div>
 
           {mergedCardPreview ? (
@@ -1537,9 +1672,9 @@ useEffect(() => {
           <button
             type='submit'
             disabled={submitting || villages.length === 0}
-            className='w-full py-3 rounded-xl font-bold text-white bg-gradient-to-r from-purple-600 via-blue-600 to-emerald-600 hover:opacity-95 disabled:opacity-60 transition-all cursor-pointer'
+            className='w-full py-3 rounded-xl font-bold text-white bg-blue-600 hover:bg-blue-500 active:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer'
           >
-            {submitting ? 'Submitting...' : 'Submit Application'}
+            {submitting ? 'جاري إرسال الطلب...' : 'إرسال طلب الانضمام'}
           </button>
         </form>
       )}
