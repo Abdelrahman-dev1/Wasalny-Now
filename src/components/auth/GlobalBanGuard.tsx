@@ -15,7 +15,8 @@ import { createClient } from '@/lib/supabase/client';
 const ADMIN_WHATSAPP_NUMBER = '201016605189';
 
 // مسارات مسموح للعميل المحظور تصفحها (البروفايل، الرئيسية، الدخول)
-const ALLOWED_BANNED_PREFIXES = ['/', '/track', '/auth'];
+// const ALLOWED_BANNED_PREFIXES = ['/', '/track', '/auth'];
+const ALLOWED_BANNED_PREFIXES = ['/', '/track', '/auth', '/ads'];
 
 function isPathAllowedForBannedUser(pathname: string | null): boolean {
   if (!pathname) return true;

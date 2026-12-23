@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
 } from 'react';
@@ -161,6 +162,17 @@ export default function DriverPortalPage() {
   // ==============
   // ==============
   // ==============
+  // ==============
+  // ==============
+  const [highlightedRideId, setHighlightedRideId] = useState<string | null>(
+    null,
+  );
+  const hasScrolledToRideRef = useRef(false);
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  // ==============
   const [qrNoteOpen, setQrNoteOpen] = useState(false);
   // ==============
   // ==============
@@ -290,6 +302,45 @@ export default function DriverPortalPage() {
   // ==============
   // ==============
   // ==============
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+  // ==============
+useEffect(() => {
+  if (typeof window === 'undefined') return;
+  const targetId = new URLSearchParams(window.location.search).get('rideId');
+  if (!targetId) return;
+
+  setHighlightedRideId(targetId);
+
+  // نستنى لحظة بسيطة عشان الكروت تكون اترسمت في الصفحة
+  const tryScroll = (attempts = 0) => {
+    if (hasScrolledToRideRef.current) return;
+
+    const el = document.getElementById(`ride-card-${targetId}`);
+    if (el) {
+      hasScrolledToRideRef.current = true;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    if (attempts < 10) {
+      setTimeout(() => tryScroll(attempts + 1), 250);
+    }
+  };
+
+  const startTimer = setTimeout(() => tryScroll(0), 200);
+  const clearHighlightTimer = setTimeout(() => {
+    setHighlightedRideId(null);
+  }, 6000);
+
+  return () => {
+    clearTimeout(startTimer);
+    clearTimeout(clearHighlightTimer);
+  };
+}, []);
+
   // ==============
   // ==============
   // ==============
@@ -832,8 +883,8 @@ export default function DriverPortalPage() {
             بوابة السائق
           </h1>
           <p className='text-sm text-slate-300'>
-            إدارة حساب السائق، ربط الإشعارات، وطباعة بطاقة الكود الخاصة
-            بالماكينة
+            إدارة حساب السائق، ربط الإشعارات، وطباعة بطاقة الكود الخاصة بالمكنة
+            بتاعتك
           </p>
         </div>
 
@@ -860,12 +911,15 @@ export default function DriverPortalPage() {
       {/* ================ */}
       {/* ================ */}
       {/* ================ */}
+      {/* ================ */}
+      {/* ================ */}
+      {/* ================ */}
       {errorMsg ? (
         <div
           role='alert'
-          className='flex max-w-full items-start sm:items-center gap-2 rounded-xl sm:rounded-2xl bg-rose-500/15 border border-rose-400/30 px-3 py-2.5 sm:p-4 text-[11px] leading-snug sm:text-sm text-rose-200'
+          className='flex max-w-full items-start sm:items-center gap-2 rounded-xl bg-rose-950/60 border border-rose-500/45 px-2.5 py-2 sm:px-3.5 sm:py-2.5 text-[10px] sm:text-xs font-semibold leading-snug text-rose-200'
         >
-          <AlertTriangle className='w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 mt-0.5 sm:mt-0' />
+          <AlertTriangle className='w-3.5 h-3.5 shrink-0 mt-0.5 sm:mt-0 text-rose-400' />
           <span className='min-w-0 flex-1 break-words'>{errorMsg}</span>
         </div>
       ) : null}
@@ -874,9 +928,9 @@ export default function DriverPortalPage() {
       {successMsg ? (
         <div
           role='status'
-          className='flex max-w-full items-start sm:items-center gap-2 rounded-xl sm:rounded-2xl bg-emerald-500/15 border border-emerald-400/30 px-3 py-2.5 sm:p-4 text-[11px] leading-snug sm:text-sm text-emerald-200'
+          className='flex max-w-full items-start sm:items-center gap-2 rounded-xl bg-emerald-950/60 border border-emerald-500/45 px-2.5 py-2 sm:px-3.5 sm:py-2.5 text-[10px] sm:text-xs font-semibold leading-snug text-emerald-200'
         >
-          <CheckCircle2 className='w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 mt-0.5 sm:mt-0' />
+          <CheckCircle2 className='w-3.5 h-3.5 shrink-0 mt-0.5 sm:mt-0 text-emerald-400' />
           <span className='min-w-0 flex-1 break-words'>{successMsg}</span>
         </div>
       ) : null}
@@ -890,288 +944,391 @@ export default function DriverPortalPage() {
       {/* ================ */}
       {/* ================ */}
       {/* ================ */}
-{driver ? (
-  <div className="rounded-2xl sm:rounded-3xl glass-panel p-3 sm:p-6 space-y-4 sm:space-y-5">
-    <div className="flex flex-col gap-3 border-b border-slate-400/15 pb-3.5 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0 space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-lg sm:text-xl font-extrabold text-white">
-            {userName}
-          </h2>
+      {driver ? (
+        <div className='rounded-2xl sm:rounded-3xl glass-panel p-3 sm:p-6 space-y-4 sm:space-y-5'>
+          {/* =========== */}
+          {/* =========== */}
+          {/* =========== */}
+          {/* =========== */}
+          {/* =========== */}
+          {/* =========== */}
+          {/* =========== */}
+          {/* =========== */}
+          {/* =========== */}
+          {/* =========== */}
+          {/* =========== */}
+          {/* =========== */}
+          {/* =========== */}
+          <div className='flex flex-col gap-2.5 border-b border-slate-400/15 pb-3 sm:flex-row sm:items-center sm:justify-between'>
+            <div className='min-w-0 space-y-1.5'>
+              <div className='flex flex-wrap items-center gap-1.5 sm:gap-2'>
+                <h2 className='text-base sm:text-xl font-extrabold text-white'>
+                  {userName}
+                </h2>
 
-          {driver.approval_status === 'approved' ? (
-            driver.subscription_active === false ? (
-              <div className="flex max-w-full items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-200">
-                <span className="min-w-0 break-words">
-                  اشتراكك الشهري غير نشط حاليًا، يرجى دفع وتفعيل الاشتراك والتواصل مع الإدارة لاستئناف العمل.
-                </span>
-              </div>
-            ) : (
-              <div className="flex max-w-full items-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-200">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" />
-                <span className="min-w-0 break-words">
-                  تم قبول حسابك كسائق بنجاح، يمكنك الآن استقبال الطلبات في قريتك.
-                </span>
-              </div>
-            )
-          ) : driver.approval_status === 'pending' ? (
-            <div className="flex max-w-full items-center gap-2 rounded-xl border border-blue-400/35 bg-blue-500/15 px-3 py-1.5 text-xs font-bold text-blue-200">
-              <Clock className="h-4 w-4 shrink-0 text-blue-300" />
-              <span className="min-w-0 break-words">
-                طلبك قيد المراجعة حالياً من الإدارة، سيتم إشعارك فور التفعيل.
-              </span>
-            </div>
-          ) : (driver.approval_status as string) === 'blocked' ||
-            driver.approval_status === 'suspended' ? (
-            <div className="flex max-w-full items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-600/20 px-3 py-1.5 text-xs font-bold text-rose-200">
-              <XCircle className="h-4 w-4 shrink-0 text-rose-300" />
-              <span className="min-w-0 break-words">
-                تم حظر حسابك كسائق من قِبل الإدارة، ولن تتمكن من استقبال الطلبات حالياً.
-              </span>
-            </div>
-          ) : (
-            <div className="flex max-w-full items-center gap-2 rounded-xl border border-rose-400/35 bg-rose-500/15 px-3 py-1.5 text-xs font-bold text-rose-200">
-              <XCircle className="h-4 w-4 shrink-0 text-rose-300" />
-              <span className="min-w-0 break-words">
-                تم رفض طلب الانضمام كسائق، يرجى مراجعة البيانات أو التواصل مع الإدارة.
-              </span>
-            </div>
-          )}
-        </div>
-
-        <p className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-slate-500/25 bg-slate-800/60 px-3 py-1.5 text-xs text-slate-200">
-          <span>
-            القرية:{' '}
-            <strong className="font-bold text-cyan-300">{currentVillageName}</strong>
-          </span>
-          <span className="text-slate-500" aria-hidden="true">•</span>
-          <span className="text-slate-300">
-            آخر 4 أرقام للبطاقة:{' '}
-            <span dir="ltr" className="inline-block font-mono font-semibold text-white">
-              ****{driver.national_id_last4}
-            </span>
-          </span>
-        </p>
-      </div>
-
-      {(driver.approval_status as string) !== 'blocked' &&
-        driver.approval_status !== 'suspended' &&
-        (villageTelegramGroupUrl ? (
-          <div className="flex w-full sm:w-auto flex-col items-stretch sm:items-end gap-2">
-            {!telegramJoined ? (
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                <a
-                  href={villageTelegramGroupUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => {
-                    if (telegramStorageKey) {
-                      setJustJoinedKey(telegramStorageKey);
-                      if (typeof window !== 'undefined') {
-                        window.localStorage.setItem(telegramStorageKey, '1');
-                      }
-                    }
-                  }}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-3.5 py-2 text-xs sm:text-sm font-bold text-white transition-colors hover:bg-blue-500"
-                >
-                  <Send className="h-4 w-4 shrink-0" />
-                  <span>انضم لجروب ({selectedVillage?.name || 'القرية'})</span>
-                </a>
-                <span className="text-[11px] text-blue-200/90">
-                  لإشعارات الطلبات الفورية
-                </span>
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-500/12 px-3 py-2 text-xs text-emerald-100">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                <span>تم الانضمام لجروب ({selectedVillage?.name || 'القرية'})</span>
-                <a
-                  href={villageTelegramGroupUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 font-bold text-white hover:bg-blue-500"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  <span>فتح الجروب</span>
-                </a>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="text-xs text-rose-300">
-            لم يتم إضافة رابط جروب تليجرام لهذه القرية بعد.
-          </div>
-        ))}
-    </div>
-
-    {driver.approval_status === 'approved' ? (
-      driver.subscription_active === false ? (
-        <div className="w-full rounded-2xl border border-amber-400/35 bg-amber-500/10 p-3.5 sm:p-4 space-y-3">
-          <div className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-200">
-            <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-            <div className="min-w-0 flex-1 space-y-1">
-              <p className="font-bold text-white">
-                تم إيقاف التشغيل مؤقتًا — مطلوب دفع وتفعيل الاشتراك الشهري
-              </p>
-              <p className="leading-relaxed">
-                حسابك مقبول كسائق، ولكن اشتراكك غير نشط حاليًا ولن تتمكن من استقبال أو تنفيذ الطلبات حتى يتم سداد وتفعيل الاشتراك الشهري مع الإدارة.
-              </p>
-              {(Number(driver.subscription_fee || 0) > 0 || driver.subscription_expires_at) && (
-                <div className="flex flex-wrap items-center gap-3 pt-1 text-xs font-semibold text-amber-200">
-                  {Number(driver.subscription_fee || 0) > 0 && (
-                    <span>
-                      قيمة الاشتراك: {Number(driver.subscription_fee).toLocaleString('ar-EG')} ج.م
+                {driver.approval_status === 'approved' ? (
+                  driver.subscription_active === false ? (
+                    <div className='flex max-w-full items-start sm:items-center gap-1.5 rounded-xl border border-amber-500/45 bg-amber-950/55 px-2.5 py-1 sm:px-3 sm:py-1.5 text-[10px] sm:text-xs font-bold leading-snug text-amber-200'>
+                      <span className='min-w-0 break-words'>
+                        اشتراكك الشهري غير نشط حاليًا، يرجى دفع وتفعيل الاشتراك
+                        والتواصل مع الإدارة لاستئناف العمل.
+                      </span>
+                    </div>
+                  ) : (
+                    <div className='flex max-w-full items-start sm:items-center gap-1.5 rounded-xl border border-emerald-500/45 bg-emerald-950/55 px-2.5 py-1 sm:px-3 sm:py-1.5 text-[10px] sm:text-xs font-bold leading-snug text-emerald-200'>
+                      <CheckCircle2 className='h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 mt-0.5 sm:mt-0 text-emerald-400' />
+                      <span className='min-w-0 break-words'>
+                        تم قبول حسابك كسائق بنجاح، يمكنك الآن استقبال الطلبات في
+                        قريتك.
+                      </span>
+                    </div>
+                  )
+                ) : driver.approval_status === 'pending' ? (
+                  <div className='flex max-w-full items-start sm:items-center gap-1.5 rounded-xl border border-blue-500/45 bg-blue-950/55 px-2.5 py-1 sm:px-3 sm:py-1.5 text-[10px] sm:text-xs font-bold leading-snug text-blue-200'>
+                    <Clock className='h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 mt-0.5 sm:mt-0 text-blue-400' />
+                    <span className='min-w-0 break-words'>
+                      طلبك قيد المراجعة حالياً من الإدارة، سيتم إشعارك فور
+                      التفعيل.
                     </span>
-                  )}
-                  {driver.subscription_expires_at && (
-                    <span>
-                      تاريخ الانتهاء: {new Date(driver.subscription_expires_at).toLocaleDateString('ar-EG')}
+                  </div>
+                ) : (driver.approval_status as string) === 'blocked' ||
+                  driver.approval_status === 'suspended' ? (
+                  <div className='flex max-w-full items-start sm:items-center gap-1.5 rounded-xl border border-rose-500/50 bg-rose-950/65 px-2.5 py-1 sm:px-3 sm:py-1.5 text-[10px] sm:text-xs font-bold leading-snug text-rose-200'>
+                    <XCircle className='h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 mt-0.5 sm:mt-0 text-rose-400' />
+                    <span className='min-w-0 break-words'>
+                      تم حظر حسابك كسائق من قِبل الإدارة، ولن تتمكن من استقبال
+                      الطلبات حالياً.
                     </span>
+                  </div>
+                ) : (
+                  <div className='flex max-w-full items-start sm:items-center gap-1.5 rounded-xl border border-rose-500/45 bg-rose-950/55 px-2.5 py-1 sm:px-3 sm:py-1.5 text-[10px] sm:text-xs font-bold leading-snug text-rose-200'>
+                    <XCircle className='h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 mt-0.5 sm:mt-0 text-rose-400' />
+                    <span className='min-w-0 break-words'>
+                      تم رفض طلب الانضمام كسائق، يرجى مراجعة البيانات أو التواصل
+                      مع الإدارة.
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <p className='flex w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-xl border border-slate-700/80 bg-slate-900/75 px-2.5 py-1 sm:px-3 sm:py-1.5 text-[10px] sm:text-xs text-slate-200'>
+                <span>
+                  القرية:{' '}
+                  <strong className='font-bold text-cyan-300'>
+                    {currentVillageName}
+                  </strong>
+                </span>
+                <span className='text-slate-500' aria-hidden='true'>
+                  •
+                </span>
+                <span className='text-slate-300'>
+                  آخر 4 أرقام للبطاقة:{' '}
+                  <span
+                    dir='ltr'
+                    className='inline-block font-mono font-semibold text-white'
+                  >
+                    ****{driver.national_id_last4}
+                  </span>
+                </span>
+              </p>
+            </div>
+
+            {(driver.approval_status as string) !== 'blocked' &&
+              driver.approval_status !== 'suspended' &&
+              (villageTelegramGroupUrl ? (
+                // ===
+                // ===
+                // ===
+                // ===
+                // ===
+                <div className='flex w-full sm:w-auto flex-col items-stretch sm:items-end gap-1'>
+                  {!telegramJoined ? (
+                    // ===
+                    // ===
+                    // ===
+                    // ===
+                    <div className='flex items-center justify-between sm:justify-start gap-2 rounded-lg border border-blue-500/30 bg-blue-950/35 px-2 py-1'>
+                      <span className='text-[10px] text-blue-200/90 leading-tight'>
+                        لإشعارات الطلبات الفورية
+                      </span>
+                      <a
+                        href={villageTelegramGroupUrl}
+                        target='_blank'
+                        rel='noopener noreferrer'
+                        onClick={() => {
+                          if (telegramStorageKey) {
+                            setJustJoinedKey(telegramStorageKey);
+                            if (typeof window !== 'undefined') {
+                              window.localStorage.setItem(
+                                telegramStorageKey,
+                                '1',
+                              );
+                            }
+                          }
+                        }}
+                        className='inline-flex shrink-0 items-center justify-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-[10px] sm:text-xs font-bold text-white transition-colors hover:bg-blue-500'
+                      >
+                        <Send className='h-3 w-3 shrink-0' />
+                        <span>انضم ({selectedVillage?.name || 'القرية'})</span>
+                      </a>
+                    </div>
+                  ) : (
+                    <div className='flex items-center justify-between sm:justify-start gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-950/50 px-2 py-1 text-[10px] sm:text-xs text-emerald-100'>
+                      <span className='inline-flex items-center gap-1 min-w-0'>
+                        <CheckCircle2 className='h-3 w-3 shrink-0 text-emerald-400' />
+                        <span className='truncate'>
+                          منضم ({selectedVillage?.name || 'القرية'})
+                        </span>
+                      </span>
+                      <a
+                        href={villageTelegramGroupUrl}
+                        target='_blank'
+                        rel='noopener noreferrer'
+                        className='inline-flex shrink-0 items-center gap-1 rounded-md bg-blue-600 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-blue-500'
+                      >
+                        <Send className='h-2.5 w-2.5' />
+                        <span>فتح</span>
+                      </a>
+                    </div>
                   )}
                 </div>
-              )}
-            </div>
+              ) : (
+                // ===
+                // ===
+                // ===
+                // ===
+                // ===
+                <div className='text-[10px] sm:text-xs text-rose-300'>
+                  لم يتم إضافة رابط جروب تليجرام لهذه القرية بعد.
+                </div>
+              ))}
           </div>
+          {/* ================= */}
+          {/* ================= */}
+          {/* ================= */}
+          {/* ================= */}
+          {/* ================= */}
+          {/* ================= */}
+          {driver.approval_status === 'approved' ? (
+            // ====
+            // ====
+            // ====
+            // ====
+            // ====
+            driver.subscription_active === false ? (
+              <div className='w-full rounded-xl sm:rounded-2xl border border-amber-500/45 bg-amber-950/55 p-3 sm:p-4 space-y-2.5'>
+                <div className='flex items-start gap-2 text-[10px] sm:text-xs text-slate-200'>
+                  <Clock className='mt-0.5 h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 text-amber-400' />
+                  <div className='min-w-0 flex-1 space-y-1'>
+                    <p className='text-[11px] sm:text-sm font-bold text-amber-100 leading-snug'>
+                      تم إيقاف التشغيل مؤقتًا — مطلوب دفع وتفعيل الاشتراك الشهري
+                    </p>
+                    <p className='leading-snug sm:leading-relaxed text-slate-200/95'>
+                      حسابك مقبول كسائق، ولكن اشتراكك غير نشط حاليًا ولن تتمكن
+                      من استقبال أو تنفيذ الطلبات حتى يتم سداد وتفعيل الاشتراك
+                      الشهري مع الإدارة.
+                    </p>
+                    {(Number(driver.subscription_fee || 0) > 0 ||
+                      driver.subscription_expires_at) && (
+                      <div className='flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[10px] sm:text-xs font-semibold text-amber-200'>
+                        {Number(driver.subscription_fee || 0) > 0 && (
+                          <span>
+                            قيمة الاشتراك:{' '}
+                            {Number(driver.subscription_fee).toLocaleString(
+                              'ar-EG',
+                            )}{' '}
+                            ج.م
+                          </span>
+                        )}
+                        {driver.subscription_expires_at && (
+                          <span>
+                            تاريخ الانتهاء:{' '}
+                            {new Date(
+                              driver.subscription_expires_at,
+                            ).toLocaleDateString('ar-EG')}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
 
-          <a
-            href={`https://wa.me/201016605189?text=${encodeURIComponent(
-              `السلام عليكم، أنا سائق (${userName || 'سائق'} - ${currentVillageName || 'قريتي'}) وأرغب في دفع وتفعيل الاشتراك الشهري على موقع وصلني ناو.`,
-            )}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs sm:text-sm font-bold text-white transition-colors hover:bg-emerald-500"
-          >
-            <MessageCircle className="h-4 w-4 shrink-0" />
-            <span>تواصل واتساب مع الإدارة لدفع وتفعيل الاشتراك</span>
-          </a>
+                <a
+                  href={`https://wa.me/201016605189?text=${encodeURIComponent(
+                    `السلام عليكم، أنا سائق (${userName || 'سائق'} - ${currentVillageName || 'قريتي'}) وأرغب في دفع وتفعيل الاشتراك الشهري على موقع وصلني ناو.`,
+                  )}`}
+                  target='_blank'
+                  rel='noopener noreferrer'
+                  className='inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-bold text-white transition-colors hover:bg-emerald-500'
+                >
+                  <MessageCircle className='h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0' />
+                  <span>تواصل واتساب مع الإدارة لدفع وتفعيل الاشتراك</span>
+                </a>
+              </div>
+            ) : (
+              // ===
+              // ===
+              // ===
+              // ===
+              // ===
+              // ===
+              <div className='w-full space-y-3 sm:space-y-4'>
+                <div className='flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-400/25 bg-emerald-950/30 px-3 py-2'>
+                  <div className='flex items-center gap-2 min-w-0'>
+                    <CheckCircle2 className='h-4 w-4 shrink-0 text-emerald-400' />
+                    <h3 className='truncate text-xs sm:text-sm font-bold text-emerald-100'>
+                      حسابك معتمد ونشط
+                    </h3>
+                    <button
+                      type='button'
+                      onClick={() => setQrNoteOpen((prev) => !prev)}
+                      aria-expanded={qrNoteOpen}
+                      aria-label='عرض أو إخفاء تعليمات بطاقة QR'
+                      className={`relative inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border transition-all active:scale-95 cursor-pointer ${
+                        qrNoteOpen
+                          ? 'border-emerald-300/70 bg-emerald-400/25 text-emerald-100'
+                          : 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                      }`}
+                    >
+                      {/* === */}
+                      {/* === */}
+                      {/* === */}
+                      {!qrNoteOpen && (
+                        <>
+                          <span className='pointer-events-none absolute -inset-0.5 rounded-md border border-emerald-400/55 bg-emerald-400/10 transition-colors group-hover:border-emerald-300 group-hover:bg-emerald-400/20' />
+                          <span className='pointer-events-none absolute -top-0.5 -end-0.5 h-1.5 w-1.5 rounded-full bg-emerald-300 ring-2 ring-slate-950' />
+                        </>
+                      )}
+                      <Info
+                        className={`relative h-3.5 w-3.5 transition-transform duration-200 group-hover:scale-110 ${
+                          qrNoteOpen
+                            ? 'rotate-180 text-emerald-200'
+                            : 'text-emerald-300'
+                        }`}
+                      />
+                      {/* === */}
+                      {/* === */}
+                      {/* === */}
+                      {/* === */}
+                    </button>
+                  </div>
+
+                  <button
+                    type='button'
+                    onClick={() =>
+                      generatePrintableQrCardPdf({
+                        driverId: driver.id,
+                        fullName: userName,
+                        phone: userPhone || '01000000000',
+                        nationalIdLast4: driver.national_id_last4,
+                        villageName: currentVillageName,
+                        vehicleType: driver.vehicle_type,
+                        profileUrl: `${window.location.origin}/`,
+                        idCardDataUrl: mergedCardPreview,
+                      })
+                    }
+                    className='inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-emerald-500'
+                  >
+                    <QrCode className='h-4 w-4 shrink-0' />
+                    <span>QR Card</span>
+                  </button>
+                </div>
+
+                {qrNoteOpen && (
+                  <p className='rounded-xl border border-emerald-400/20 bg-slate-950/50 px-3 py-2 text-xs leading-relaxed text-emerald-100/90'>
+                    يمكنك الآن الذهاب إلى{' '}
+                    <strong className='text-emerald-300'>أي مكتبة</strong>{' '}
+                    وطباعة بطاقة الـ{' '}
+                    <strong className='text-emerald-300'>QR Code</strong> الخاصة
+                    بك وتثبيتها على الماكينة/التوك توك لتسهيل وصول الركاب.
+                  </p>
+                )}
+
+                <DriverLiveDispatch
+                  driverId={driver.id}
+                  villageId={driver.village_id}
+                />
+              </div>
+            )
+          ) : (driver.approval_status as string) === 'blocked' ||
+            driver.approval_status === 'suspended' ? (
+            <div className='w-full rounded-2xl border border-rose-500/35 bg-rose-600/10 p-3.5 sm:p-4 space-y-3'>
+              <div className='flex items-start gap-2.5 text-xs sm:text-sm text-slate-200'>
+                <XCircle className='mt-0.5 h-4 w-4 shrink-0 text-rose-400' />
+                <div className='min-w-0 flex-1 space-y-1'>
+                  <p className='font-bold text-white'>
+                    حساب السائق محظور حالياً
+                  </p>
+                  <p className='leading-relaxed'>
+                    تم إيقاف استقبال الطلبات والتشغيل على هذا الحساب بواسطة
+                    الإدارة. إذا كنت ترى أن هناك خطأ، يمكنك التواصل مع الإدارة
+                    للاستفسار.
+                  </p>
+                </div>
+              </div>
+              <a
+                href={`https://wa.me/201016605189?text=${encodeURIComponent(
+                  `السلام عليكم، أنا سائق (${userName || 'سائق'} - ${currentVillageName || 'قريتي'}) وأستفسر بخصوص حالة حظر حسابي على موقع وصلني ناو.`,
+                )}`}
+                target='_blank'
+                rel='noopener noreferrer'
+                className='inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs sm:text-sm font-bold text-white transition-colors hover:bg-emerald-500'
+              >
+                <MessageCircle className='h-4 w-4 shrink-0' />
+                <span>تواصل واتساب مع الإدارة</span>
+              </a>
+            </div>
+          ) : (
+            <div className='w-full rounded-2xl border border-amber-400/30 bg-amber-500/10 p-3.5 sm:p-4 space-y-3'>
+              <div className='flex items-start gap-2.5 text-xs sm:text-sm text-slate-200'>
+                <Clock className='mt-0.5 h-4 w-4 shrink-0 text-amber-300' />
+                <div className='min-w-0 flex-1 space-y-1'>
+                  <p className='font-bold text-white'>
+                    {driver.approval_status === 'rejected'
+                      ? 'لم يتم اعتماد طلبك بعد'
+                      : 'طلبك قيد المراجعة من الإدارة'}
+                  </p>
+                  <p className='leading-relaxed'>
+                    {driver.approval_status === 'rejected'
+                      ? 'يمكنك التواصل مع الإدارة لمعرفة سبب الرفض أو إلغاء الطلب الحالي وإعادة التقديم ببيانات صحيحة.'
+                      : 'تأكد من الضغط على زر Telegram Join لإرسال طلب انضمام لجروب قريتك، وسيتم تفعيل حسابك فور مراجعة البيانات ومطابقة الصورة.'}
+                  </p>
+                </div>
+              </div>
+              <div className='flex flex-col sm:flex-row gap-2'>
+                <a
+                  href={`https://wa.me/201016605189?text=${encodeURIComponent(
+                    `السلام عليكم، أنا سائق وقدمت طلب تسجيل على موقع وصلني ناو (${userName || 'سائق'} - ${currentVillageName || 'قريتي'})، ومستني مراجعة الطلب واعتماده. شكرًا لحضراتكم.`,
+                  )}`}
+                  target='_blank'
+                  rel='noopener noreferrer'
+                  className='inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs sm:text-sm font-bold text-white transition-colors hover:bg-emerald-500'
+                >
+                  <MessageCircle className='h-4 w-4 shrink-0' />
+                  <span>تواصل واتساب مع الإدارة</span>
+                </a>
+                <button
+                  type='button'
+                  onClick={handleCancelApplication}
+                  disabled={isCancelling}
+                  className='inline-flex items-center justify-center gap-2 rounded-xl border border-red-400/30 bg-red-500/15 px-3.5 py-2 text-xs sm:text-sm font-bold text-red-200 transition-colors hover:bg-red-500/25 disabled:opacity-50'
+                >
+                  <XCircle className='h-4 w-4 shrink-0' />
+                  <span>
+                    {isCancelling
+                      ? 'جاري الإلغاء...'
+                      : 'إلغاء طلب التقديم وإعادة المحاولة'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       ) : (
-        <div className="w-full space-y-3 sm:space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-400/25 bg-emerald-950/30 px-3 py-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-              <h3 className="truncate text-xs sm:text-sm font-bold text-emerald-100">
-                حسابك معتمد ونشط
-              </h3>
-              <button
-                type="button"
-                onClick={() => setQrNoteOpen((prev) => !prev)}
-                aria-expanded={qrNoteOpen}
-                aria-label="عرض أو إخفاء تعليمات بطاقة QR"
-                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-emerald-400/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
-              >
-                <Info className="h-3.5 w-3.5" />
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() =>
-                generatePrintableQrCardPdf({
-                  driverId: driver.id,
-                  fullName: userName,
-                  phone: userPhone || '01000000000',
-                  nationalIdLast4: driver.national_id_last4,
-                  villageName: currentVillageName,
-                  vehicleType: driver.vehicle_type,
-                  profileUrl: `${window.location.origin}/`,
-                  idCardDataUrl: mergedCardPreview,
-                })
-              }
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-emerald-500"
-            >
-              <QrCode className="h-4 w-4 shrink-0" />
-              <span>QR Card</span>
-            </button>
-          </div>
-
-          {qrNoteOpen && (
-            <p className="rounded-xl border border-emerald-400/20 bg-slate-950/50 px-3 py-2 text-xs leading-relaxed text-emerald-100/90">
-              يمكنك الآن الذهاب إلى <strong className="text-emerald-300">أي مكتبة</strong> وطباعة بطاقة الـ <strong className="text-emerald-300">QR Code</strong> الخاصة بك وتثبيتها على الماكينة/التوك توك لتسهيل وصول الركاب.
-            </p>
-          )}
-
-          <DriverLiveDispatch
-            driverId={driver.id}
-            villageId={driver.village_id}
-          />
-        </div>
-      )
-    ) : (driver.approval_status as string) === 'blocked' ||
-      driver.approval_status === 'suspended' ? (
-      <div className="w-full rounded-2xl border border-rose-500/35 bg-rose-600/10 p-3.5 sm:p-4 space-y-3">
-        <div className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-200">
-          <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
-          <div className="min-w-0 flex-1 space-y-1">
-            <p className="font-bold text-white">حساب السائق محظور حالياً</p>
-            <p className="leading-relaxed">
-              تم إيقاف استقبال الطلبات والتشغيل على هذا الحساب بواسطة الإدارة. إذا كنت ترى أن هناك خطأ، يمكنك التواصل مع الإدارة للاستفسار.
-            </p>
-          </div>
-        </div>
-        <a
-          href={`https://wa.me/201016605189?text=${encodeURIComponent(
-            `السلام عليكم، أنا سائق (${userName || 'سائق'} - ${currentVillageName || 'قريتي'}) وأستفسر بخصوص حالة حظر حسابي على موقع وصلني ناو.`,
-          )}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs sm:text-sm font-bold text-white transition-colors hover:bg-emerald-500"
-        >
-          <MessageCircle className="h-4 w-4 shrink-0" />
-          <span>تواصل واتساب مع الإدارة</span>
-        </a>
-      </div>
-    ) : (
-      <div className="w-full rounded-2xl border border-amber-400/30 bg-amber-500/10 p-3.5 sm:p-4 space-y-3">
-        <div className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-200">
-          <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-          <div className="min-w-0 flex-1 space-y-1">
-            <p className="font-bold text-white">
-              {driver.approval_status === 'rejected'
-                ? 'لم يتم اعتماد طلبك بعد'
-                : 'طلبك قيد المراجعة من الإدارة'}
-            </p>
-            <p className="leading-relaxed">
-              {driver.approval_status === 'rejected'
-                ? 'يمكنك التواصل مع الإدارة لمعرفة سبب الرفض أو إلغاء الطلب الحالي وإعادة التقديم ببيانات صحيحة.'
-                : 'تأكد من الضغط على زر Telegram Join لإرسال طلب انضمام لجروب قريتك، وسيتم تفعيل حسابك فور مراجعة البيانات ومطابقة الصورة.'}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-col sm:flex-row gap-2">
-          <a
-            href={`https://wa.me/201016605189?text=${encodeURIComponent(
-              `السلام عليكم، أنا سائق وقدمت طلب تسجيل على موقع وصلني ناو (${userName || 'سائق'} - ${currentVillageName || 'قريتي'})، ومستني مراجعة الطلب واعتماده. شكرًا لحضراتكم.`,
-            )}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs sm:text-sm font-bold text-white transition-colors hover:bg-emerald-500"
-          >
-            <MessageCircle className="h-4 w-4 shrink-0" />
-            <span>تواصل واتساب مع الإدارة</span>
-          </a>
-          <button
-            type="button"
-            onClick={handleCancelApplication}
-            disabled={isCancelling}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-400/30 bg-red-500/15 px-3.5 py-2 text-xs sm:text-sm font-bold text-red-200 transition-colors hover:bg-red-500/25 disabled:opacity-50"
-          >
-            <XCircle className="h-4 w-4 shrink-0" />
-            <span>
-              {isCancelling ? 'جاري الإلغاء...' : 'إلغاء طلب التقديم وإعادة المحاولة'}
-            </span>
-          </button>
-        </div>
-      </div>
-    )}
-  </div>
-)
-
-      // ======================
-      // ======================
-      // ======================
-      // ======================
-      : (
+        // ======================
+        // ======================
+        // ======================
+        // ======================
         // =============
         // =============
         // =============

@@ -235,8 +235,8 @@ export default function Navbar() {
               priority // عشان اللوجو يحمل فوراً من غير تأخير
             />
           </div>
-          <span className='text-xs sm:text-lg font-extrabold tracking-tight bg-gradient-to-r from-slate-100 via-sky-100 to-purple-200 bg-clip-text text-transparent whitespace-nowrap'>
-            {SITE_CONFIG.name}
+          <span className='text-xs sm:text-lg font-extrabold tracking-tight text-white whitespace-nowrap'>
+            وصلني ناو
           </span>
         </Link>
 
@@ -481,15 +481,11 @@ export default function Navbar() {
               aria-current={isLoginActive ? 'page' : undefined}
               className={`p-2 sm:px-4 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-50 transition-all active:scale-95 flex items-center gap-1.5 border ${
                 isLoginActive
-                  ? 'bg-gradient-to-r from-purple-500 to-sky-500 border-sky-200/60 ring-1 ring-sky-200/40'
-                  : 'bg-gradient-to-r from-purple-600/90 to-sky-600/90 hover:from-purple-500 hover:to-sky-500 border-transparent'
+                  ? 'bg-sky-600 border-sky-300/70 ring-1 ring-sky-300/40 shadow-sm shadow-sky-950/40'
+                  : 'bg-sky-700/85 hover:bg-sky-600 border-sky-400/25'
               }`}
             >
-              {/* <ShieldCheck className='w-4 h-4 shrink-0' /> */}
               <LogIn className='w-4 h-4 shrink-0' />
-              {/* <CircleUserRound className='w-4 h-4 shrink-0' /> */}
-              {/* <UserCheck className='w-4 h-4 shrink-0' /> */}
-              {/* <ArrowRightToLine className='w-4 h-4 shrink-0' /> */}
               <span className='hidden sm:inline'>Login</span>
             </Link>
           )}

@@ -1744,7 +1744,7 @@ const adminWhatsappSubscriptionUrl = `https://wa.me/201016605189?text=${encodeUR
                   </h2>
 
                   {!loading && totalItems > 0 ? (
-                    <span className='inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-emerald-500/15 via-cyan-500/15 to-fuchsia-500/15 border border-cyan-400/30 text-[11px] font-bold text-cyan-200 tabular-nums'>
+                    <span className='inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-[11px] font-bold text-sky-200 tabular-nums'>
                       <span>
                         عرض {startIndex + 1}–{endIndex} من {totalItems}
                       </span>
@@ -1850,7 +1850,7 @@ const adminWhatsappSubscriptionUrl = `https://wa.me/201016605189?text=${encodeUR
                               onClick={() => setCurrentPage(pageNum)}
                               className={
                                 isCurrent
-                                  ? 'min-w-[28px] h-7 px-2 rounded-lg bg-gradient-to-r from-emerald-400 via-cyan-400 to-fuchsia-400 text-slate-950 font-extrabold text-[11px] shadow-sm shadow-cyan-400/25 shrink-0 cursor-pointer transition tabular-nums'
+                                  ? 'min-w-[28px] h-7 px-2 rounded-lg bg-sky-400 text-slate-950 font-extrabold text-[11px] shadow-sm shadow-sky-400/25 shrink-0 cursor-pointer transition tabular-nums'
                                   : 'min-w-[28px] h-7 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-200 font-bold text-[11px] shrink-0 cursor-pointer transition tabular-nums'
                               }
                             >

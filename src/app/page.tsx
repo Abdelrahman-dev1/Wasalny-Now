@@ -37,9 +37,15 @@ export default function HomePage() {
             <span className='block mt-0.5 sm:mt-1 text-lg sm:text-2xl md:text-3xl font-bold text-slate-200'>
               توصل بسرعة وأمان مع
             </span>
-            <span className='inline-block mt-1 sm:mt-1.5 mr-2 sm:mr-7 md:mr-11 py-1.5 text-3xl sm:text-4xl md:text-5xl font-black leading-[1.45] bg-gradient-to-r from-purple-400 via-blue-400 to-emerald-400 bg-clip-text text-transparent [-webkit-box-decoration-break:clone] [box-decoration-break:clone]'>
+            {/* === */}
+            {/* === */}
+            {/* === */}
+            <span className='inline-block mt-1 sm:mt-1.5 mr-2 sm:mr-7 md:mr-11 py-1.5 text-3xl sm:text-4xl md:text-5xl font-black leading-[1.45] text-sky-400'>
               وصلني - ناو
             </span>
+            {/* === */}
+            {/* === */}
+            {/* === */}
           </h1>
 
           <p className='text-[12.5px] sm:text-sm md:text-base text-slate-300/90 leading-relaxed sm:leading-7 max-w-xl text-right'>
@@ -86,8 +92,8 @@ export default function HomePage() {
         >
           <ul className='space-y-2.5 list-disc pr-4 sm:pr-5'>
             <li>
-              <strong>كود إنهاء الرحلة (4 أرقام):</strong> بعد قبول الطلب — سواء
-              كان توصيل ركاب أو طلبات بيت أو أمانة — احفظ كود التحقق وأعطه
+              <strong>كود إنهاء الرحلة (4 أرقام):</strong> يظهر بعد قبول الطلب —
+              سواء كان توصيل ركاب أو طلبات بيت أو أمانة — احفظ كود التحقق وأعطه
               للسائق عند التسليم أو الوصول لإنهاء الرحلة.
             </li>
             <li>

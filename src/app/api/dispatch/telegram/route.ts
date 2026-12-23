@@ -171,7 +171,19 @@ export async function POST(request: Request) {
 // =======
 // =======
     const safeBaseUrl = resolvePublicBaseUrl(request);
-    const rideUrl = `${safeBaseUrl}/orders/${ride.id}`;
+    // const rideUrl = `${safeBaseUrl}/orders/${ride.id}`;
+
+
+    const baseUrl = (
+      process.env.NEXT_PUBLIC_SITE_URL ||
+      safeBaseUrl ||
+      'https://wasalny-now.vercel.app'
+    ).replace(/\/+$/, '');
+
+    const rideUrl = `${baseUrl}/driver?rideId=${encodeURIComponent(String(ride.id))}`;
+
+
+
 
     const isScheduled = Boolean(ride.scheduled_for);
     const headerTitle = isScheduled

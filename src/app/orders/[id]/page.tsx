@@ -13,6 +13,7 @@ import {
   Flag,
   ArrowRight,
   Trash2,
+  ChevronDown,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -1201,62 +1202,84 @@ export default function OrderDetailsPage() {
       {viewerRole === 'driver' &&
       ride.status === 'cancelled' &&
       ride.cancelled_by_role === 'customer' ? (
-        <div className='rounded-3xl glass-panel p-6 border border-rose-500/45 bg-rose-950/25 space-y-4 text-xs sm:text-sm'>
-          <div className='flex items-center gap-2 text-rose-200 font-extrabold text-base'>
-            <AlertTriangle className='w-5 h-5 text-rose-400 shrink-0' />
-            <span>قام العميل بإلغاء الطلب ({ride.tracking_code})</span>
-          </div>
-
-          <div className='rounded-2xl bg-emerald-950/40 border border-emerald-400/35 p-3.5 text-xs text-emerald-200 leading-relaxed font-semibold'>
-            اطمئن يا كابتن: هذا الإلغاء تم بواسطة العميل ولا يؤثر عليك بأي شكل
-            ولا يُسجَّل عليك أي مخالفة أو خصم؛ التأثير يخص العميل فقط ويمكنك
-            التوجه فوراً لاستقبال طلبات جديدة.
-          </div>
-
-          <p className='text-slate-200'>
-            السبب المسجل: <strong>{ride.cancel_reason || 'غير محدد'}</strong>
-          </p>
-          <p className='text-slate-300 text-xs'>
-            العميل:{' '}
-            <strong>{customerProfile?.full_name || 'عميل المنصة'}</strong>{' '}
-            {customerProfile?.phone ? (
-              <span dir='ltr' className='text-emerald-300 font-bold'>
-                - {customerProfile.phone}
+        // ====
+        // ====
+        // ====
+        // ====
+        <details className='group rounded-2xl glass-panel border border-rose-500/40 bg-rose-950/30 text-xs sm:text-sm overflow-hidden'>
+          <summary className='flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 sm:px-4 sm:py-3 text-rose-200 font-extrabold select-none transition-colors hover:bg-rose-950/45'>
+            <span className='flex min-w-0 items-center gap-2'>
+              <AlertTriangle className='w-4 h-4 text-rose-400 shrink-0' />
+              <span className='truncate'>
+                قام العميل بإلغاء الطلب ({ride.tracking_code})
               </span>
-            ) : null}
-          </p>
-          <div className='flex flex-wrap items-center gap-2'>
-            {customerProfile?.phone ? (
-              <>
-                <a
-                  href={`tel:${customerProfile.phone}`}
-                  className='px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold inline-flex items-center gap-1.5 text-xs'
-                >
-                  <PhoneCall className='w-3.5 h-3.5' />
-                  <span>اتصال بالعميل</span>
-                </a>
-                {formatEgyptPhone(customerProfile.phone) ? (
-                  <a
-                    href={`https://wa.me/${formatEgyptPhone(customerProfile.phone)}`}
-                    target='_blank'
-                    rel='noopener noreferrer'
-                    className='px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold inline-flex items-center gap-1.5 text-xs'
-                  >
-                    <MessageCircle className='w-3.5 h-3.5' />
-                    <span>واتساب العميل</span>
-                  </a>
+            </span>
+            <span className='inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-400/35 bg-rose-950/60 px-2 py-0.5 text-[10px] sm:text-xs font-bold text-rose-200'>
+              <span>التفاصيل</span>
+              <ChevronDown className='w-3.5 h-3.5 text-rose-300 transition-transform duration-200 group-open:rotate-180' />
+            </span>
+          </summary>
+
+          <div className='space-y-3 border-t border-rose-500/25 px-3.5 py-3 sm:px-4 sm:py-3.5'>
+            <div className='rounded-xl bg-emerald-950/45 border border-emerald-400/35 p-2.5 sm:p-3 text-[11px] sm:text-xs text-emerald-200 leading-relaxed font-semibold'>
+              اطمئن يا كابتن: هذا الإلغاء تم بواسطة العميل ولا يؤثر عليك بأي شكل
+              ولا يُسجَّل عليك أي مخالفة أو خصم؛ التأثير يخص العميل فقط ويمكنك
+              التوجه فوراً لاستقبال طلبات جديدة.
+            </div>
+
+            <div className='space-y-1 text-xs'>
+              <p className='text-slate-200'>
+                السبب المسجل:{' '}
+                <strong>{ride.cancel_reason || 'غير محدد'}</strong>
+              </p>
+              <p className='text-slate-300'>
+                العميل:{' '}
+                <strong>{customerProfile?.full_name || 'عميل المنصة'}</strong>{' '}
+                {customerProfile?.phone ? (
+                  <span dir='ltr' className='text-emerald-300 font-bold'>
+                    - {customerProfile.phone}
+                  </span>
                 ) : null}
-              </>
-            ) : null}
-            <Link
-              href='/driver'
-              className='px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white font-bold text-xs'
-            >
-              العودة للطلبات المتاحة
-            </Link>
+              </p>
+            </div>
+
+            <div className='flex flex-wrap items-center gap-2 pt-0.5'>
+              {customerProfile?.phone ? (
+                <>
+                  <a
+                    href={`tel:${customerProfile.phone}`}
+                    className='px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold inline-flex items-center gap-1.5 text-xs'
+                  >
+                    <PhoneCall className='w-3.5 h-3.5' />
+                    <span>اتصال بالعميل</span>
+                  </a>
+                  {formatEgyptPhone(customerProfile.phone) ? (
+                    <a
+                      href={`https://wa.me/${formatEgyptPhone(customerProfile.phone)}`}
+                      target='_blank'
+                      rel='noopener noreferrer'
+                      className='px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold inline-flex items-center gap-1.5 text-xs'
+                    >
+                      <MessageCircle className='w-3.5 h-3.5' />
+                      <span>واتساب العميل</span>
+                    </a>
+                  ) : null}
+                </>
+              ) : null}
+              <Link
+                href='/driver'
+                className='px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-bold text-xs'
+              >
+                العودة للطلبات المتاحة
+              </Link>
+            </div>
           </div>
-        </div>
-      ) : null}
+        </details>
+      ) : // ====
+      // ====
+      // ====
+      // ====
+      null}
       {/* ======================= */}
       {/* ======================= */}
       {/* ======================= */}

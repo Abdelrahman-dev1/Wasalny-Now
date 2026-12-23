@@ -572,7 +572,7 @@ function LoginContent() {
                 <>
                   أضف{' '}
                   <span className='text-emerald-300 font-semibold'>
-                    رقم موبايلك المصري
+                    رقم موبايلك 
                   </span>{' '}
                   ليتمكن السائق من التواصل معك وتأكيد مشاويرك بسهولة.
                 </>

@@ -221,7 +221,8 @@ export async function notifyCustomerRideAccepted(
     `  ├ 🟢 <b>من:</b> ${escapeHtml(pickupClean)}`,
     `  └ 🔴 <b>إلى:</b> ${escapeHtml(dropoffClean)}`,
     "┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄",
-    "⏳ <i>الكابتن في طريقه إليك الآن، تابع الحالة لحظة بلحظة.</i>",
+    // "⏳ <i>الكابتن في طريقه إليك الآن، تابع الحالة لحظة بلحظة.</i>",
+    "⏳ <i>تم تأكيد السائق لطلبك، تابع التحديثات لحظة بلحظة.</i>",
   ];
 
   if (rideRow.scheduled_for) {

@@ -27,6 +27,10 @@ import {
   CalendarClock,
   ShoppingBag,
   MicOff,
+  Loader2,
+  Send,
+  Phone,
+  ClipboardPaste,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { validateEgyptianPhone } from '@/lib/validators';
@@ -57,6 +61,12 @@ function isAccountTemporarilySuspended(
 // =========================
 // =========================
 // =========================
+type SavedBeneficiary = {
+  name: string;
+  phone: string;
+};
+
+const RECENT_BENEFICIARIES_KEY = 'wasalny_now_recent_beneficiaries_v1';
 // =========================
 // =========================
 // =========================
@@ -285,21 +295,19 @@ function NewOrderContent() {
 
     return null;
   }
-// =========
-// =========
-// =========
-// =========
-// =========
-// =========
+  // =========
+  // =========
+  // =========
+  // =========
+  // =========
+  // =========
 
-
-
-// =========
-// =========
-// =========
-// =========
-// =========
-// =========
+  // =========
+  // =========
+  // =========
+  // =========
+  // =========
+  // =========
   function handleApplyExternalLocation(valueToParse?: string) {
     const sourceText = (valueToParse ?? externalLocationInput).trim();
     setExternalLocationNotice(null);
@@ -445,6 +453,71 @@ function NewOrderContent() {
   // ==========
   // ==========
   // ==========
+  // ==========
+  // ==========
+  // ==========
+  // ==========
+  // ==========
+  const [recentBeneficiaries, setRecentBeneficiaries] = useState<
+    SavedBeneficiary[]
+  >([]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(RECENT_BENEFICIARIES_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const cleaned = parsed
+          .filter((item): item is SavedBeneficiary =>
+            Boolean(
+              item && typeof item.phone === 'string' && item.phone.trim(),
+            ),
+          )
+          .slice(0, 5);
+        setRecentBeneficiaries(cleaned);
+      }
+    } catch {
+      // تجاهل أخطاء التخزين المحلي
+    }
+  }, []);
+
+  // ==========
+  // ==========
+  // ==========
+  // ==========
+  // ==========
+  function saveRecentBeneficiary(name: string, phone: string) {
+    const cleanPhone = normalizePhoneDigits(phone);
+    const cleanName = name.trim() || 'مستفيد سابق';
+    if (!cleanPhone) return;
+
+    setRecentBeneficiaries((prev) => {
+      const next = [
+        { name: cleanName, phone: cleanPhone },
+        ...prev.filter((item) => item.phone !== cleanPhone),
+      ].slice(0, 5);
+
+      try {
+        localStorage.setItem(RECENT_BENEFICIARIES_KEY, JSON.stringify(next));
+      } catch {
+        // تجاهل أخطاء التخزين المحلي
+      }
+      return next;
+    });
+  }
+
+  function removeRecentBeneficiary(phone: string) {
+    setRecentBeneficiaries((prev) => {
+      const next = prev.filter((item) => item.phone !== phone);
+      try {
+        localStorage.setItem(RECENT_BENEFICIARIES_KEY, JSON.stringify(next));
+      } catch {
+        // تجاهل أخطاء التخزين المحلي
+      }
+      return next;
+    });
+  }
   // ==========
   // ==========
   // ==========
@@ -1004,6 +1077,13 @@ function NewOrderContent() {
   // ==========================
   // ==========================
   // ==========================
+  // ==========================
+  // ==========================
+  // ==========================
+  // ==========================
+  // ==========================
+  // ==========================
+  // ==========================
   async function handlePickContact() {
     setContactNotice(null);
 
@@ -1017,9 +1097,9 @@ function NewOrderContent() {
     };
 
     if (!nav.contacts || typeof nav.contacts.select !== 'function') {
-      setContactNotice(
-        'اختيار الرقم من جهات الاتصال غير مدعوم في هذا المتصفح؛ اكتب الاسم والرقم يدوياً.',
-      );
+setContactNotice(
+  'متصفحك (مثل Brave أو Safari/iOS أو الكمبيوتر) لا يدعم فتح جهات الاتصال مباشرة؛ اكتب الرقم يدوياً .',
+);
       return;
     }
 
@@ -1028,7 +1108,10 @@ function NewOrderContent() {
         multiple: false,
       });
       const picked = selectedList?.[0];
-      if (!picked) return;
+      if (!picked) {
+        setContactNotice('لم يتم اختيار أي جهة اتصال.');
+        return;
+      }
 
       const pickedName = picked.name?.[0]?.trim() || '';
       const pickedTel = picked.tel?.[0]
@@ -1047,14 +1130,56 @@ function NewOrderContent() {
         setPhoneError(phoneCheck.isValid ? null : phoneCheck.error);
       } else {
         setContactNotice(
-          'تم اختيار الاسم، لكن لم يوجد رقم هاتف صالح لهذا الاسم.',
+          'تم اختيار الاسم، لكن هذه الجهة لا تحتوي على رقم هاتف صالح.',
         );
       }
-    } catch {
-      setContactNotice('لم يتم اختيار جهة اتصال.');
+    } catch (err) {
+      const errorName = err instanceof Error ? err.name : '';
+      if (errorName === 'AbortError') {
+        setContactNotice('تم إلغاء نافذة جهات الاتصال.');
+      } else if (
+        errorName === 'SecurityError' ||
+        errorName === 'NotAllowedError' ||
+        errorName === 'NotSupportedError'
+      ) {
+        setContactNotice(
+          'المتصفح حجب الوصول لجهات الاتصال لأسباب خصوصية (شائع في Brave)؛ استخدم «لصق» أو اكتب الرقم.',
+        );
+      } else {
+        setContactNotice(
+          'تعذر فتح جهات الاتصال حالياً؛ استخدم «لصق» أو أدخل رقم المستفيد يدوياً.',
+        );
+      }
     }
   }
-  // ==========================
+
+  async function handlePastePhone() {
+    setContactNotice(null);
+
+    if (!navigator.clipboard?.readText) {
+      setContactNotice(
+        'المتصفح لا يسمح باللصق التلقائي؛ اضغط مطولاً داخل حقل الرقم واختر «لصق».',
+      );
+      return;
+    }
+
+    try {
+      const text = await navigator.clipboard.readText();
+      const normalized = normalizePhoneDigits(text || '');
+      if (!normalized) {
+        setContactNotice('الحافظة لا تحتوي على رقم هاتف صالح.');
+        return;
+      }
+
+      setBeneficiaryPhone(normalized);
+      const check = validateEgyptianPhone(normalized);
+      setPhoneError(check.isValid ? null : check.error);
+    } catch {
+      setContactNotice(
+        'لم يُسمح بقراءة الحافظة؛ اضغط مطولاً داخل حقل الرقم واختر «لصق».',
+      );
+    }
+  }
   // ==========================
   // ==========================
   // ==========================
@@ -1496,12 +1621,8 @@ function NewOrderContent() {
             lng: Number(dropoffCoords.lng.toFixed(6)),
           }
         : null;
-    // ===============
-    // ===============
-    // ===============
-    // ===============
+
     // 3.5 التحقق من تفاصيل طلبات البيت إذا كان نوع الطلب home_orders
-    // const isHomeOrders = rideType === 'home_orders';
     const isSpecialCargoOrHome =
       rideType === 'home_orders' || rideType === 'parcel';
     const cleanHomeOrderDetails = homeOrderDetails.trim();
@@ -1516,10 +1637,7 @@ function NewOrderContent() {
       setErrorMsg(msg);
       return;
     }
-    // ===============
-    // ===============
-    // ===============
-    // ===============
+
     // 4. التحقق من بيانات المستفيد إذا كان الطلب لشخص آخر
     let cleanBeneficiaryName: string | null = null;
     let cleanBeneficiaryPhone: string | null = null;
@@ -1606,30 +1724,7 @@ function NewOrderContent() {
 
       const cleanNote =
         typeof changeNote === 'string' ? changeNote.trim().slice(0, 120) : '';
-      // ==================
-      // ==================
-      // ==================
-      // ==================
-      // ==================
-      // ==================
-      // const isHomeOrders = rideType === 'home_orders';
-      // const cleanHomeOrderDetails = homeOrderDetails.trim();
-      // setHomeOrderValidationError(null);
 
-      // if (isHomeOrders && !cleanHomeOrderDetails) {
-      //   setHomeOrderValidationError(
-      //     'من فضلك اكتب أو سجّل تفاصيل طلبات البيت أولاً قبل إرسال الطلب.',
-      //   );
-      //   return;
-      // }
-      // ==================
-      // ==================
-      // ==================
-      // ==================
-      // ==================
-      // ==================
-      // ==================
-      // ==================
       const { data: insertedRide, error } = await supabase
         .from('rides')
         .insert({
@@ -1657,42 +1752,50 @@ function NewOrderContent() {
         .select('id')
         .single();
 
-if (error || !insertedRide) {
-  const errObj =
-    error && typeof error === 'object'
-      ? (error as Record<string, unknown>)
-      : null;
+      if (error || !insertedRide) {
+        const errObj =
+          error && typeof error === 'object'
+            ? (error as Record<string, unknown>)
+            : null;
 
-  const message =
-    (typeof errObj?.message === 'string' && errObj.message) ||
-    (error instanceof Error ? error.message : null) ||
-    (!insertedRide && !error
-      ? 'تم رفض أو إخفاء الصف المُدرج (تحقق من سياسات RLS الخاصة بـ INSERT و SELECT على جدول الرحلات).'
-      : 'خطأ غير معروف من Supabase');
+        const message =
+          (typeof errObj?.message === 'string' && errObj.message) ||
+          (error instanceof Error ? error.message : null) ||
+          (!insertedRide && !error
+            ? 'تم رفض أو إخفاء الصف المُدرج (تحقق من سياسات RLS الخاصة بـ INSERT و SELECT على جدول الرحلات).'
+            : 'خطأ غير معروف من Supabase');
 
-  const code = typeof errObj?.code === 'string' ? errObj.code : undefined;
-  const details =
-    typeof errObj?.details === 'string' ? errObj.details : undefined;
-  const hint = typeof errObj?.hint === 'string' ? errObj.hint : undefined;
+        const code = typeof errObj?.code === 'string' ? errObj.code : undefined;
+        const details =
+          typeof errObj?.details === 'string' ? errObj.details : undefined;
+        const hint = typeof errObj?.hint === 'string' ? errObj.hint : undefined;
 
-  console.error(
-    'Supabase ride insert error:',
-    message,
-    '| code:',
-    code ?? 'none',
-    '| details:',
-    details ?? 'none',
-    '| hint:',
-    hint ?? 'none',
-    '| insertedRide:',
-    insertedRide,
-  );
+        console.error(
+          'Supabase ride insert error:',
+          message,
+          '| code:',
+          code ?? 'none',
+          '| details:',
+          details ?? 'none',
+          '| hint:',
+          hint ?? 'none',
+          '| insertedRide:',
+          insertedRide,
+        );
 
-  setErrorMsg(
-    `تعذر تسجيل الطلب: ${message}${code ? ` [${code}]` : ''}${hint ? ` — ${hint}` : ''}`,
-  );
-  return;
-}
+        setErrorMsg(
+          `تعذر تسجيل الطلب: ${message}${code ? ` [${code}]` : ''}${hint ? ` — ${hint}` : ''}`,
+        );
+        return;
+      }
+
+      // حفظ آخر مستفيد محلياً بعد نجاح تسجيل الطلب فقط
+      if (!isSpecialCargoOrHome && forSomeoneElse && cleanBeneficiaryPhone) {
+        saveRecentBeneficiary(
+          cleanBeneficiaryName || beneficiaryName,
+          cleanBeneficiaryPhone,
+        );
+      }
 
       // 8. تحديث القرية والكاش المحلي وإرسال إشعار تيليجرام في الخلفية دون تعطيل التوجيه
       void supabase
@@ -1710,18 +1813,18 @@ if (error || !insertedRide) {
         updatedAt: new Date().toISOString(),
       });
 
-void fetch('/api/dispatch/telegram', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ rideId: insertedRide.id }),
-})
-  .then(async (res) => {
-    const data = await res.json().catch(() => null);
-    console.log('Telegram dispatch response:', res.status, data);
-  })
-  .catch((err) => {
-    console.error('Telegram dispatch fetch failed:', err);
-  });
+      void fetch('/api/dispatch/telegram', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rideId: insertedRide.id }),
+      })
+        .then(async (res) => {
+          const data = await res.json().catch(() => null);
+          console.log('Telegram dispatch response:', res.status, data);
+        })
+        .catch((err) => {
+          console.error('Telegram dispatch fetch failed:', err);
+        });
 
       router.push(`/orders/${insertedRide.id}`);
     } catch {
@@ -1827,11 +1930,11 @@ void fetch('/api/dispatch/telegram', {
                 : 'متاحون لاستقبال طلبك الآن'}
             </p>
           </div>
-{/* ======= */}
-{/* ======= */}
-{/* ======= */}
-{/* ======= */}
-{/* ======= */}
+          {/* ======= */}
+          {/* ======= */}
+          {/* ======= */}
+          {/* ======= */}
+          {/* ======= */}
           {/* اليسار: عدد السائقين المتاحين */}
           <div className='flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 transition-transform duration-300 hover:scale-[1.03]'>
             <span className='text-xs font-medium text-slate-200'>
@@ -1841,10 +1944,10 @@ void fetch('/api/dispatch/telegram', {
               {onlineDriversCount}
             </span>
           </div>
-        {/* ====================== */}
-        {/* ====================== */}
-        {/* ====================== */}
-        {/* ====================== */}
+          {/* ====================== */}
+          {/* ====================== */}
+          {/* ====================== */}
+          {/* ====================== */}
         </div>
         {/* ====================== */}
         {/* ====================== */}
@@ -2918,7 +3021,14 @@ void fetch('/api/dispatch/telegram', {
                   <UserPlus className='w-4 h-4 text-blue-300' />
                   <span>اطلب لغيرك (شخص آخر لا يملك إنترنت)</span>
                 </label>
-
+                {/* === */}
+                {/* === */}
+                {/* === */}
+                {/* === */}
+                {/* === */}
+                {/* === */}
+                {/* === */}
+                {/* === */}
                 {forSomeoneElse ? (
                   <div className='space-y-2.5 pt-1'>
                     <div className='grid grid-cols-1 sm:grid-cols-2 gap-3'>
@@ -2968,7 +3078,7 @@ void fetch('/api/dispatch/telegram', {
 
                         {/* اختيارات سريعة للحفاظ على الخصوصية */}
                         <div className='flex flex-wrap items-center gap-1.5 pt-0.5'>
-                          {['راكب أساسي', 'ضيف  العائلة', 'فرد من الأسرة'].map(
+                          {['راكب أساسي', 'ضيف العائلة', 'فرد من الأسرة'].map(
                             (presetLabel) => {
                               const isSelected =
                                 beneficiaryName.trim() === presetLabel;
@@ -3051,6 +3161,47 @@ void fetch('/api/dispatch/telegram', {
                           </button>
                         </div>
 
+                        {/* آخر المستفيدين المحفوظين محلياً */}
+                        {recentBeneficiaries.length > 0 ? (
+                          <div className='flex flex-wrap items-center gap-1 pt-0.5'>
+                            <span className='text-[9px] text-slate-400'>
+                              الأخيرة:
+                            </span>
+                            {recentBeneficiaries.map((item) => (
+                              <div
+                                key={item.phone}
+                                className='inline-flex items-center gap-0.5 rounded bg-slate-800/75 border border-slate-600/40 ps-1.5 pe-0.5 py-[1px] text-[9px] leading-tight text-slate-200'
+                              >
+                                <button
+                                  type='button'
+                                  onClick={() => {
+                                    setBeneficiaryName(item.name);
+                                    setBeneficiaryPhone(item.phone);
+                                    setNameError(null);
+                                    setPhoneError(null);
+                                    setContactNotice(null);
+                                  }}
+                                  title={`${item.name} - ${item.phone}`}
+                                  className='truncate max-w-[78px] hover:text-sky-300 cursor-pointer'
+                                >
+                                  {item.name} · {item.phone.slice(-4)}
+                                </button>
+                                <button
+                                  type='button'
+                                  onClick={() =>
+                                    removeRecentBeneficiary(item.phone)
+                                  }
+                                  aria-label={`حذف ${item.name}`}
+                                  title='حذف من القائمة'
+                                  className='rounded p-[1px] text-slate-400 hover:bg-rose-500/20 hover:text-rose-300 cursor-pointer'
+                                >
+                                  <X className='w-2 h-2' />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        ) : null}
+
                         <p className='text-[11px] text-slate-400 px-1'>
                           يمكنك كتابة رقمك إذا لم ترغب في كتابة رقم المستفيد.
                         </p>
@@ -3070,6 +3221,12 @@ void fetch('/api/dispatch/telegram', {
                     ) : null}
                   </div>
                 ) : null}
+                {/* ==== */}
+                {/* ==== */}
+                {/* ==== */}
+                {/* ==== */}
+                {/* ==== */}
+                {/* ==== */}
               </div>
             </div>
           </CollapsibleSection>
@@ -3088,9 +3245,16 @@ void fetch('/api/dispatch/telegram', {
         <button
           type='submit'
           disabled={submitting || villages.length === 0}
-          className='w-full py-3.5 rounded-2xl font-extrabold text-white bg-gradient-to-r from-purple-600 via-blue-600 to-emerald-600 hover:opacity-95 disabled:opacity-60 transition-all cursor-pointer text-base'
+          className='w-full py-3.5 rounded-2xl font-extrabold text-white bg-blue-600 hover:bg-blue-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:border disabled:border-slate-700 disabled:cursor-not-allowed active:scale-[0.99] transition-all cursor-pointer text-base flex items-center justify-center gap-2 shadow-sm shadow-blue-950/40'
         >
-          {submitting ? 'Sending Request...' : 'Send Order Now'}
+          {submitting ? (
+            <>
+              <span>جاري إرسال الطلب...</span>
+              <Loader2 className='w-5 h-5 shrink-0 animate-spin' />
+            </>
+          ) : (
+            'إرسال الطلب الآن'
+          )}
         </button>
       </form>
       {/* ================================== */}

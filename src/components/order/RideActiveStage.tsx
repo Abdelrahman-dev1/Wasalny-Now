@@ -20,6 +20,7 @@ import {
   Car,
   Star,
   Award,
+  X,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import UnifiedAdBanner from '../ads/UnifiedAdBanner';
@@ -204,6 +205,54 @@ export function RideActiveStage({
   // ===========================
   // ===========================
   // ===========================
+  // ===========================
+  // ===========================
+
+  type FloatingToast = {
+    id: number;
+    message: string;
+    tone: 'success' | 'error' | 'info';
+  };
+
+  const [floatingToast, setFloatingToast] = useState<FloatingToast | null>(
+    null,
+  );
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function showFloatingToast(
+    message: string,
+    tone: FloatingToast['tone'] = 'info',
+    durationMs = 4000,
+  ) {
+    setFloatingToast({ id: Date.now(), message, tone });
+
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+
+    toastTimerRef.current = setTimeout(() => {
+      setFloatingToast(null);
+    }, durationMs);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  // ===========================
+  // ===========================
+  // ===========================
+  // ===========================
+  // ===========================
+  // ===========================
+  // ===========================
+  // ===========================
+  // ===========================
+  // ===========================
   const waitText =
     (ride.wait_minutes || 0) > 0
       ? `ذهاب وعودة (انتظار ${ride.wait_minutes} دقيقة)`
@@ -226,74 +275,116 @@ export function RideActiveStage({
     setCopiedPhone(true);
     setTimeout(() => setCopiedPhone(false), 1800);
   }
+  // ====
+  // ====
+  // ====
+  // ====
+  // ====
+  // ====
+  // ===
+  async function handleSosClick() {
+    setSendingSos(true);
+    try {
+      const coords = await getLiveLocation();
+      await onTriggerSos(coords);
 
+      const hasCoords = coords.lat !== null && coords.lng !== null;
+      showFloatingToast(
+        hasCoords
+          ? 'تم إرسال بلاغ الطوارئ SOS مع موقعك الحالي.'
+          : 'تم إرسال بلاغ الطوارئ SOS (بدون إحداثيات GPS).',
+        'success',
+        4500,
+      );
+    } catch {
+      showFloatingToast(
+        'تعذر إرسال بلاغ الطوارئ؛ حاول مرة أخرى.',
+        'error',
+        4500,
+      );
+    } finally {
+      setSendingSos(false);
+    }
+  }
+  // ===
+
+  // ====
   async function handleShareWithFamily() {
     setSharingFamily(true);
-    const coords = await getLiveLocation();
-    const orderUrl =
-      typeof window !== 'undefined'
-        ? `${window.location.origin}/orders/${ride.id}`
-        : `/orders/${ride.id}`;
+    try {
+      const coords = await getLiveLocation();
+      const orderUrl =
+        typeof window !== 'undefined'
+          ? `${window.location.origin}/orders/${ride.id}`
+          : `/orders/${ride.id}`;
 
-    const cleanPickup =
-      String(ride.pickup_address || '')
-        .replace(/https?:\/\/\S+/gi, '')
-        .replace(/📍/g, '')
-        .replace(/\|/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim() || 'غير محدد';
+      const cleanPickup =
+        String(ride.pickup_address || '')
+          .replace(/https?:\/\/\S+/gi, '')
+          .replace(/📍/g, '')
+          .replace(/\|/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim() || 'غير محدد';
 
-    const beneficiaryName = String(
-      (ride as unknown as Record<string, unknown>)?.for_other_name ||
-        (ride as unknown as Record<string, unknown>)?.beneficiary_name ||
-        '',
-    ).trim();
+      const beneficiaryName = String(
+        (ride as unknown as Record<string, unknown>)?.for_other_name ||
+          (ride as unknown as Record<string, unknown>)?.beneficiary_name ||
+          '',
+      ).trim();
 
-    const gpsLine =
-      coords.lat !== null && coords.lng !== null
+      const hasCoords = coords.lat !== null && coords.lng !== null;
+      const gpsLine = hasCoords
         ? `• الموقع وقت إرسال الرسالة (GPS): https://www.google.com/maps?q=${coords.lat},${coords.lng}`
         : '• الموقع وقت إرسال الرسالة (GPS): لم يُمنح إذن الموقع حالياً';
 
-    const message = [
-      `تفاصيل رحلتي على Wasalny-Now`,
-      `────────────────────`,
-      `• كود الرحلة: ${ride.tracking_code}`,
-      `• القرية: ${ride.village_name || 'غير محدد'}`,
-      `• من: ${cleanPickup}`,
-      ride.pickup_landmark ? `• علامة اللقاء: ${ride.pickup_landmark}` : null,
-      `• إلى: ${ride.dropoff_address}`,
-      beneficiaryName ? `• المستفيد / الراكب: ${beneficiaryName}` : null,
-      `• السعر المتفق عليه: ${agreedPrice} جنيه`,
-      `• السائق: ${driverProfile?.full_name || 'سائق المنصة'}`,
-      driverPhone ? `• تليفون السائق: ${driverPhone}` : null,
-      driverProfile?.vehicle_type
-        ? `• المركبة: ${driverProfile.vehicle_type}`
-        : null,
-      gpsLine,
-      `• رابط متابعة حالة الرحلة: ${orderUrl}`,
-      `────────────────────`,
-      `ملاحظة: الموقع المرفق هو موقع وقت إرسال الرسالة فقط؛ ويمكنكم فتح رابط المتابعة للاطلاع على حالة الرحلة داخل الموقع.`,
-    ]
-      .filter(Boolean)
-      .join('\n');
+      const message = [
+        `تفاصيل رحلتي على Wasalny-Now`,
+        `────────────────────`,
+        `• كود الرحلة: ${ride.tracking_code}`,
+        `• القرية: ${ride.village_name || 'غير محدد'}`,
+        `• من: ${cleanPickup}`,
+        ride.pickup_landmark ? `• علامة اللقاء: ${ride.pickup_landmark}` : null,
+        `• إلى: ${ride.dropoff_address}`,
+        beneficiaryName ? `• المستفيد / الراكب: ${beneficiaryName}` : null,
+        `• السعر المتفق عليه: ${agreedPrice} جنيه`,
+        `• السائق: ${driverProfile?.full_name || 'سائق المنصة'}`,
+        driverPhone ? `• تليفون السائق: ${driverPhone}` : null,
+        driverProfile?.vehicle_type
+          ? `• المركبة: ${driverProfile.vehicle_type}`
+          : null,
+        gpsLine,
+        `• رابط متابعة حالة الرحلة: ${orderUrl}`,
+        `────────────────────`,
+        `ملاحظة: الموقع المرفق هو موقع وقت إرسال الرسالة فقط؛ ويمكنكم فتح رابط المتابعة للاطلاع على حالة الرحلة داخل الموقع.`,
+      ]
+        .filter(Boolean)
+        .join('\n');
 
-    setSharingFamily(false);
-    if (typeof window !== 'undefined') {
-      window.open(
-        `https://wa.me/?text=${encodeURIComponent(message)}`,
-        '_blank',
-        'noopener,noreferrer',
+      if (typeof window !== 'undefined') {
+        window.open(
+          `https://wa.me/?text=${encodeURIComponent(message)}`,
+          '_blank',
+          'noopener,noreferrer',
+        );
+      }
+
+      showFloatingToast(
+        hasCoords
+          ? 'تم تجهيز رسالة المشاركة مع الموقع الحالي.'
+          : 'تم تجهيز الرسالة بدون موقع GPS؛ يمكنك فتح واتساب.',
+        'info',
       );
+    } catch {
+      showFloatingToast('تعذر تجهيز رسالة المشاركة؛ حاول مرة أخرى.', 'error');
+    } finally {
+      setSharingFamily(false);
     }
   }
-
-  async function handleSosClick() {
-    setSendingSos(true);
-    const coords = await getLiveLocation();
-    await onTriggerSos(coords);
-    setSendingSos(false);
-  }
-
+  // ===
+  // ===
+  // ===
+  // ===
+  // ===
   function handleCompleteSubmit() {
     setPinError(null);
 
@@ -407,42 +498,46 @@ export function RideActiveStage({
         {/* ========== */}
         {/* ========== */}
         {/* ========== */}
+        <div className='space-y-2'>
+          {/* رسالة الحالة الواضحة للخطوة الجارية */}
+          <div className='px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-400/30 text-emerald-100 text-xs font-bold leading-snug'>
+            {currentStepInfo.activeMessage}
+          </div>
 
-        {/* رسالة الحالة الواضحة للخطوة الجارية */}
-        <div className='p-3 rounded-2xl bg-emerald-500/10 border border-emerald-400/30 text-emerald-100 text-xs sm:text-sm font-bold'>
-          {currentStepInfo.activeMessage}
+          <div className='grid grid-cols-3 gap-1.5 sm:gap-2 text-center font-bold'>
+            {ACTIVE_STEPS.map((st, idx) => {
+              const isCurrent = idx === currentStepIndex;
+              const isDone = idx < currentStepIndex;
+
+              return (
+                <div
+                  key={st.key}
+                  className={`px-1.5 py-2 sm:px-2.5 sm:py-2.5 rounded-xl border transition flex flex-col items-center justify-center gap-0.5 min-w-0 ${
+                    isCurrent
+                      ? 'bg-emerald-600/20 border-emerald-400/80 text-emerald-100'
+                      : isDone
+                        ? 'bg-emerald-950/35 border-emerald-500/30 text-emerald-300/90'
+                        : 'bg-slate-900/60 border-slate-800 text-slate-400'
+                  }`}
+                >
+                  <span className='text-[11px] sm:text-xs font-extrabold leading-tight truncate w-full'>
+                    {st.label}
+                  </span>
+                  <span className='text-[9px] sm:text-[10px] font-medium opacity-85'>
+                    {isCurrent ? 'الحالية' : isDone ? 'تمت' : 'انتظار'}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
         </div>
-
-        <div className='grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-center text-xs font-bold'>
-          {ACTIVE_STEPS.map((st, idx) => {
-            const isCurrent = idx === currentStepIndex;
-            const isDone = idx < currentStepIndex;
-
-            return (
-              <div
-                key={st.key}
-                className={`p-3 rounded-2xl border transition flex flex-col items-center justify-center gap-1 ${
-                  isCurrent
-                    ? 'bg-emerald-600/25 border-emerald-400 text-emerald-100 shadow-sm'
-                    : isDone
-                      ? 'bg-emerald-950/35 border-emerald-500/30 text-emerald-300/90'
-                      : 'bg-slate-900/60 border-slate-800 text-slate-400'
-                }`}
-              >
-                <span className='font-extrabold'>{st.label}</span>
-                <span className='text-[11px] font-medium opacity-90'>
-                  {isCurrent
-                    ? 'الحالة الحالية'
-                    : isDone
-                      ? 'تمت هذه الخطوة'
-                      : 'بانتظار التنفيذ'}
-                </span>
-              </div>
-            );
-          })}
-        </div>
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
+        {/* ================= */}
       </div>
-      {/* ================= */}
       {/* ================= */}
       {/* ================= */}
       {/* ================= */}
@@ -454,21 +549,24 @@ export function RideActiveStage({
       {/* ================= */}
       {viewerRole === 'customer' &&
         completionCode &&
-        ['accepted', 'arrived', 'in_progress'].includes(ride?.status || '') && (
-          <div className='p-4 rounded-2xl bg-emerald-950/45 border border-emerald-400/35 flex flex-wrap items-center justify-between gap-3'>
-            <div className='space-y-1'>
-              <span className='text-[11px] font-bold text-emerald-300 block'>
-                كود إنهاء الرحلة / تأكيد الاستلام
+        // ==
+        // ==
+        // ==
+        // ==
+     ['accepted', 'arrived', 'in_progress'].includes(ride?.status || '') && (
+          <div className='px-3.5 py-3 sm:p-4 rounded-2xl bg-emerald-950/45 border border-emerald-400/35 flex items-center justify-between gap-2.5 sm:gap-4'>
+            <div className='min-w-0 flex-1 space-y-0.5'>
+              <span className='text-[10px] sm:text-[11px] font-bold text-emerald-300 block leading-tight'>
+                كود إنهاء الرحلة / التسليم
               </span>
-              <p className='text-xs text-slate-200 leading-relaxed'>
-                أعطِ هذا الكود للسائق <strong>عند الوصول أو التسليم فقط</strong>
-                ؛ السائق لا يستطيع إنهاء الرحلة بدونه.
+              <p className='text-[11px] sm:text-xs text-slate-200 leading-snug'>
+                أعطه للسائق <strong className='text-emerald-200'>عند الوصول فقط</strong>؛ لا ينهي الرحلة بدونه.
               </p>
             </div>
 
             <div
               dir='ltr'
-              className='px-4 py-2 rounded-2xl bg-slate-950/90 border border-emerald-400/50 text-emerald-300 font-black text-xl tracking-[0.35em] tabular-nums select-all'
+              className='shrink-0 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-slate-950/90 border border-emerald-400/50 text-emerald-300 font-black text-base sm:text-xl tracking-[0.25em] sm:tracking-[0.35em] tabular-nums select-all'
             >
               {completionCode}
             </div>
@@ -521,78 +619,70 @@ export function RideActiveStage({
                     ? `2${cleanedPhone}`
                     : `20${cleanedPhone}`
                 : '');
-
+            // ====
+            // ====
+            // ====
+            // ====
+            // ====
+            // ====
             return (
-              <div className='rounded-3xl glass-panel p-5 sm:p-6 border border-blue-400/30 bg-gradient-to-br from-slate-900/90 to-blue-950/25 space-y-4'>
-                <div className='flex flex-wrap items-center justify-between gap-3'>
-                  <div className='space-y-1'>
-                    {/* ============================ */}
-                    {/* ============================ */}
-                    {/* ============================ */}
-                    {/* ============================ */}
+              <div className='rounded-2xl glass-panel p-4 sm:p-5 border border-slate-700/70 bg-slate-900/90 space-y-3'>
+                <div className='space-y-1.5'>
+                  <span className='text-[11px] font-bold text-sky-300 block'>
+                    السائق المعتمد
+                  </span>
+                  <h2 className='text-base sm:text-lg font-extrabold text-white leading-snug'>
+                    {driverName}
+                  </h2>
 
-                    <span className='text-[11px] font-bold text-blue-300 block'>
-                      بروفايل السائق المعتمد للرحلة
-                    </span>
-                    <h2 className='text-lg sm:text-xl font-extrabold text-white'>
-                      {driverName}
-                    </h2>
-                    {/* ============================ */}
-                    {/* ============================ */}
-                    {/* ============================ */}
-                    {/* ============================ */}
-                    {/* ============================ */}
-                    {/* ============================ */}
-                    {/* ============================ */}
-                    <div className='flex flex-wrap items-center gap-2 pt-1 text-[11px]'>
-                      <span className='px-2.5 py-1 rounded-xl bg-slate-900/90 border border-slate-700/80 text-sky-200 font-bold inline-flex items-center gap-1'>
-                        <Car className='w-3.5 h-3.5 text-sky-400' />
-                        <span>{vehicleType}</span>
-                        {vehiclePlate ? (
-                          <span
-                            dir='ltr'
-                            className='text-slate-300 font-extrabold'
-                          >
-                            - {vehiclePlate}
-                          </span>
-                        ) : null}
-                      </span>
-
-                      <span className='px-2.5 py-1 rounded-xl bg-amber-500/10 border border-amber-400/25 text-amber-200 font-bold inline-flex items-center gap-1'>
-                        <Star className='w-3.5 h-3.5 text-amber-400 fill-amber-400' />
-                        <span>
-                          {ratingAvg > 0
-                            ? ratingCount > 0
-                              ? `${ratingAvg.toFixed(1)} (${ratingCount})`
-                              : ratingAvg.toFixed(1)
-                            : 'تقييم جديد'}
-                        </span>
-                      </span>
-
-                      <span className='px-2.5 py-1 rounded-xl bg-emerald-500/10 border border-emerald-400/25 text-emerald-200 font-bold inline-flex items-center gap-1'>
-                        <Award className='w-3.5 h-3.5 text-emerald-400' />
-                        <span>رحلات مكتملة: {completedRides}</span>
-                      </span>
-
-                      {villageName ? (
-                        <span className='px-2.5 py-1 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-300 font-bold'>
-                          القرية: {villageName}
+                  <div className='flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]'>
+                    <span className='px-2 py-0.5 rounded-lg bg-slate-800/90 border border-slate-700 text-sky-200 font-bold inline-flex items-center gap-1'>
+                      <Car className='w-3 h-3 text-sky-400 shrink-0' />
+                      <span>{vehicleType}</span>
+                      {vehiclePlate ? (
+                        <span
+                          dir='ltr'
+                          className='text-slate-300 font-extrabold'
+                        >
+                          - {vehiclePlate}
                         </span>
                       ) : null}
-                    </div>
+                    </span>
+
+                    <span className='px-2 py-0.5 rounded-lg bg-amber-500/10 border border-amber-400/25 text-amber-200 font-bold inline-flex items-center gap-1'>
+                      <Star className='w-3 h-3 text-amber-400 fill-amber-400 shrink-0' />
+                      <span>
+                        {ratingAvg > 0
+                          ? ratingCount > 0
+                            ? `${ratingAvg.toFixed(1)} (${ratingCount})`
+                            : ratingAvg.toFixed(1)
+                          : 'جديد'}
+                      </span>
+                    </span>
+
+                    <span className='px-2 py-0.5 rounded-lg bg-emerald-500/10 border border-emerald-400/25 text-emerald-200 font-bold inline-flex items-center gap-1'>
+                      <Award className='w-3 h-3 text-emerald-400 shrink-0' />
+                      <span>{completedRides} رحلة</span>
+                    </span>
+
+                    {villageName ? (
+                      <span className='px-2 py-0.5 rounded-lg bg-slate-800/80 border border-slate-700/80 text-slate-300 font-bold'>
+                        {villageName}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
 
-                {/* أزرار اتصال مباشر وواتساب ونسخ رقم السائق */}
-                <div className='flex flex-wrap items-center gap-2.5 pt-1'>
+                {/* أزرار اتصال وواتساب ونسخ */}
+                <div className='flex flex-wrap items-center gap-2 pt-0.5'>
                   {rawDriverPhone ? (
                     <>
                       <a
                         href={`tel:${rawDriverPhone}`}
-                        className='px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 transition'
+                        className='flex-1 sm:flex-initial justify-center px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 transition'
                       >
-                        <PhoneCall className='w-4 h-4' />
-                        <span>اتصال مباشر بالسائق</span>
+                        <PhoneCall className='w-4 h-4 shrink-0' />
+                        <span>اتصال</span>
                       </a>
 
                       {waPhone ? (
@@ -600,10 +690,10 @@ export function RideActiveStage({
                           href={`https://wa.me/${waPhone}`}
                           target='_blank'
                           rel='noopener noreferrer'
-                          className='px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 transition'
+                          className='flex-1 sm:flex-initial justify-center px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 transition'
                         >
-                          <MessageCircle className='w-4 h-4' />
-                          <span>واتساب السائق</span>
+                          <MessageCircle className='w-4 h-4 shrink-0' />
+                          <span>واتساب</span>
                         </a>
                       ) : null}
 
@@ -611,30 +701,36 @@ export function RideActiveStage({
                         <button
                           type='button'
                           onClick={() => handleCopy(rawDriverPhone)}
-                          className='px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition'
+                          aria-label='نسخ رقم السائق'
+                          title='نسخ رقم السائق'
+                          className='px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition'
                         >
                           {copiedPhone ? (
                             <>
                               <Check className='w-3.5 h-3.5 text-emerald-300' />
-                              <span>تم نسخ الرقم</span>
+                              <span>تم</span>
                             </>
                           ) : (
-                            <>
-                              <Copy className='w-3.5 h-3.5' />
-                              <span dir='ltr'>{rawDriverPhone}</span>
-                            </>
+                            <Copy className='w-3.5 h-3.5' />
                           )}
                         </button>
                       ) : null}
                     </>
                   ) : (
                     <span className='text-xs text-amber-200'>
-                      رقم السائق غير مسجل في البروفايل حالياً.
+                      الرقم غير مسجل حالياً.
                     </span>
                   )}
                 </div>
               </div>
             );
+            // =====
+            // =====
+            // =====
+            // =====
+            // =====
+            // =====
+            // =====
           })()
         : null}
 
@@ -964,19 +1060,17 @@ export function RideActiveStage({
       {/* =================== */}
       {/* =================== */}
       {/* مشاركة مع الأهل + طوارئ SOS */}
-      <div className='rounded-3xl glass-panel p-5 border border-slate-400/20 space-y-3'>
-        <div className='flex flex-wrap items-center justify-between gap-3'>
+      <div className='rounded-2xl glass-panel p-3.5 sm:p-4 border border-slate-700/70 bg-slate-900/85 space-y-2'>
+        <div className='flex items-center gap-2'>
           <button
             type='button'
             disabled={sharingFamily}
             onClick={handleShareWithFamily}
-            className='px-4 py-2.5 rounded-xl bg-blue-600/25 hover:bg-blue-600/40 disabled:opacity-50 border border-blue-400/35 text-blue-200 font-extrabold inline-flex items-center gap-2 text-xs cursor-pointer transition'
+            className='flex-1 min-w-0 justify-center px-3 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/35 disabled:opacity-50 border border-blue-400/30 text-blue-200 font-extrabold inline-flex items-center gap-1.5 text-xs cursor-pointer transition'
           >
-            <Share2 className='w-4 h-4 shrink-0' />
-            <span>
-              {sharingFamily
-                ? 'جاري تحديد الموقع الحي...'
-                : 'مشاركة مع الأهل (بيانات كاملة + موقع حي)'}
+            <Share2 className='w-3.5 h-3.5 shrink-0' />
+            <span className='truncate'>
+              {sharingFamily ? 'جاري الموقع...' : 'مشاركة مع الأهل'}
             </span>
           </button>
 
@@ -984,22 +1078,27 @@ export function RideActiveStage({
             type='button'
             disabled={sendingSos}
             onClick={handleSosClick}
-            className='px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-black inline-flex items-center gap-2 text-xs shadow-lg cursor-pointer transition'
+            className='shrink-0 justify-center px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-black inline-flex items-center gap-1.5 text-xs cursor-pointer transition'
           >
-            <ShieldAlert className='w-4 h-4 shrink-0' />
-            <span>
-              {sendingSos ? 'جاري إرسال الطوارئ...' : 'طوارئ SOS للإدارة'}
-            </span>
+            <ShieldAlert className='w-3.5 h-3.5 shrink-0' />
+            <span>{sendingSos ? 'جاري الإرسال...' : 'طوارئ SOS'}</span>
           </button>
         </div>
 
-        <p className='text-[11px] text-slate-400 leading-relaxed'>
-          يتم إرسال بيانات الرحلة الفعلية ({ride?.tracking_code || '—'})
-          {ride?.village_name ? ` في ${ride.village_name}` : ''} مع موقعك الحالي
-          عند الطلب أو في حالات الطوارئ.
+        <p className='text-[10px] sm:text-[11px] text-slate-400 leading-snug'>
+          يرسل بيانات الرحلة ({ride?.tracking_code || '—'})
+          {ride?.village_name ? ` · ${ride.village_name}` : ''} وموقعك الحالي
+          عند الطلب أو الطوارئ.
         </p>
       </div>
-
+      {/* ====== */}
+      {/* ====== */}
+      {/* ====== */}
+      {/* ====== */}
+      {/* ====== */}
+      {/* ====== */}
+      {/* ====== */}
+      {/* ====== */}
       {/* أزرار تنفيذ الرحلة للسائق */}
       {viewerRole === 'driver' ? (
         <div className='rounded-3xl glass-panel p-5 border border-emerald-400/25 space-y-4'>
@@ -1127,6 +1226,65 @@ export function RideActiveStage({
         {/* ======================= */}
         {/* ======================= */}
       </div>
+      {/* ======== */}
+      {/* ======== */}
+      {/* ======== */}
+      {/* ======== */}
+      {floatingToast ? (
+        <div
+          key={floatingToast.id}
+          role='status'
+          aria-live='polite'
+          className='fixed bottom-4 inset-x-3 z-50 flex justify-center pointer-events-none'
+        >
+          <div
+            className={`pointer-events-auto max-w-md w-full px-4 py-3 rounded-2xl border shadow-xl text-xs sm:text-sm font-extrabold flex items-center justify-between gap-3 transition-all ${
+              floatingToast.tone === 'success'
+                ? 'bg-emerald-950/95 border-emerald-500/50 text-emerald-100'
+                : floatingToast.tone === 'error'
+                  ? 'bg-rose-950/95 border-rose-500/50 text-rose-100'
+                  : 'bg-slate-900/95 border-sky-500/40 text-slate-100'
+            }`}
+          >
+            <span className='leading-snug'>{floatingToast.message}</span>
+            <button
+              type='button'
+              onClick={() => setFloatingToast(null)}
+              aria-label='إغلاق التنبيه'
+              className='shrink-0 rounded-lg p-1 text-current/70 hover:text-current hover:bg-white/10 cursor-pointer'
+            >
+              <X className='w-4 h-4' />
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {/* ======== */}
+      {/* ======== */}
+      {/* ======== */}
+      {/* ======== */}
+      {/* ======== */}
+      {/* ======== */}
+      {/* ======== */}
     </div>
+    // ===========
+    // ===========
+    // ===========
+
+    // ===========
+    // ===========
+    // ===========
+    // ===========
+    // ===========
   );
+  // =======
+  // =======
+  // =======
+  // =======
+  // =======
+
+  // =======
+  // =======
+  // =======
+  // =======
+  // =======
 }
